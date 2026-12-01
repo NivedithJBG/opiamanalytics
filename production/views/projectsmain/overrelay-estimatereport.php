@@ -1458,16 +1458,26 @@
   /* Same call the real screen's .resourcesearch / #resourcegroup1 keyup
      handlers make — returns a ready-to-insert Bootstrap panel accordion
      (Resource Type fixed to the active tab; grouped by Resource Group). */
-  function loadErraAllocationSearch(){
+  function loadErraAllocationSearch(keep){
     var wrap = document.getElementById('erra-accordion');
     var searchTerm = document.getElementById('erra-search').value.trim();
+    // keep: refresh after adding a resource — the open groups and the scroll position stay as they were.
+    var openGroups = {}, scrollEls = [];
+    if (keep) {
+      wrap.querySelectorAll('.panel').forEach(function(p){
+        var h = p.querySelector('.panel-heading'), b = p.querySelector('.panel-collapse');
+        if (h && b && b.style.display !== 'none') openGroups[h.textContent.trim()] = 1;
+      });
+      for (var el = wrap; el; el = el.parentElement) if (el.scrollTop) scrollEls.push([el, el.scrollTop]);
+    } else
     wrap.innerHTML = '<p style="color:#aaa;padding:16px 4px;font-size:13px;">Loading…</p>';
     $.ajax({
       type: 'POST', url: '../projects/allocationsearch', dataType: 'json',
       data: { activity_id: _erraActivityId, restypeid: _erraActiveTypeId, resgroup: searchTerm, accordion_parent: 'erra-accordion' },
       success: function(d){
         wrap.innerHTML = d.result || '<p style="color:#aaa;padding:16px 4px;font-size:13px;">No resources found.</p>';
-        bindErraGroupToggles(wrap, !!searchTerm);
+        bindErraGroupToggles(wrap, !!searchTerm, keep ? openGroups : null);
+        scrollEls.forEach(function(x){ x[0].scrollTop = x[1]; });
       },
       error: function(){ wrap.innerHTML = '<p style="color:#aaa;padding:16px 4px;font-size:13px;">Failed to load.</p>'; }
     });
@@ -1481,7 +1491,7 @@
      which element the click landed on, each group's .panel-heading gets
      its own onclick bound directly here, right after the HTML is
      inserted, toggling its panel-body's inline display directly. */
-  function bindErraGroupToggles(wrap, keepOpen){
+  function bindErraGroupToggles(wrap, keepOpen, openGroups){
     // While a search term is active, every returned group is already a
     // filtered match — start it expanded so results are visible right
     // away instead of forcing another click per keystroke (that click
@@ -1492,7 +1502,7 @@
       var heading = panel.querySelector('.panel-heading');
       var body = panel.querySelector('.panel-collapse');
       if (!heading || !body) return;
-      body.style.display = keepOpen ? 'block' : 'none';
+      body.style.display = (keepOpen || (openGroups && openGroups[heading.textContent.trim()])) ? 'block' : 'none';
       heading.style.cursor = 'pointer';
       heading.onclick = function(e){
         e.preventDefault();
@@ -1668,7 +1678,7 @@
       success: function(d){
         addBtn.disabled = false;
         loadErraAllocationList();
-        loadErraAllocationSearch();
+        loadErraAllocationSearch(true);
         loadReport();
       },
       error: function(){ addBtn.disabled = false; alert('Failed to add. Please try again.'); }
