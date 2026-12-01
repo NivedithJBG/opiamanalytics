@@ -3820,7 +3820,7 @@ function _cfRedrawBillsRecvBreakdown(){
     var cyc = (s.history || []).map(function(h){ return { end_date: h.end_date, act: +h.br || 0 }; });
     if (cyc.length) cyc[cyc.length - 1].prj = cyc[cyc.length - 1].act;
     (s.cycles || []).forEach(function(c){ if ((c.end_date || '') > today) cyc.push({ cycle: c.cycle, end_date: c.end_date, prj: +c.target || 0 }); });
-    $('#cf-billsrecv-breakdown-chart').html(_cfBankTiLinesSvg(cyc, [ { key: 'act', col: AC, name: 'Actual Bills Receivable' }, { key: 'prj', col: PC, name: 'Projected Bills Receivable' } ]));
+    $('#cf-billsrecv-breakdown-chart').html(_cfBankTiLinesSvg(cyc, [ { key: 'act', col: AC, name: 'Actual Bills Receivable' }, { key: 'prj', col: PC, name: 'Projected Bills Receivable' } ], { fitW: window.innerWidth - 80 }));   // fits the window: no scrolling
 }
 
 function _cfShowBillsRecvBreakdown(){
