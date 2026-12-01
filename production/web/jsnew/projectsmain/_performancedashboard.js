@@ -4297,7 +4297,7 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     W = _cfChartW(W, padL + padR, cyc.length, opts.slot || (bank ? 72 : 96));   // bank: a little wider
     // Bank popup: the whole chart fits the screen width (no scrolling); when the cycles
     // get crowded only every 2nd (3rd, ...) value and month label is written.
-    if (bank) W = Math.min(W, Math.max(360, window.innerWidth - 80));
+    if (bank) W = Math.min(W, 1100, Math.max(360, window.innerWidth - 80));
     var slot = (W - padL - padR) / cyc.length;
     var lblEvery = bank ? Math.max(1, Math.ceil(46 / slot)) : 1;
     var showLbl = function(i){ return i % lblEvery === 0 || i === cyc.length - 1; };
