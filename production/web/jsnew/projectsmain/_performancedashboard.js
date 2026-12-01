@@ -4295,7 +4295,12 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     minV = Math.floor(minV / tick) * tick; maxV = Math.ceil(maxV / tick) * tick;
     if (maxV === minV) maxV = minV + tick;
     W = _cfChartW(W, padL + padR, cyc.length, opts.slot || (bank ? 72 : 96));   // bank: a little wider
+    // Bank popup: the whole chart fits the screen width (no scrolling); when the cycles
+    // get crowded only every 2nd (3rd, ...) value and month label is written.
+    if (bank) W = Math.min(W, Math.max(360, window.innerWidth - 80));
     var slot = (W - padL - padR) / cyc.length;
+    var lblEvery = bank ? Math.max(1, Math.ceil(46 / slot)) : 1;
+    var showLbl = function(i){ return i % lblEvery === 0 || i === cyc.length - 1; };
     var xOf = function(i){ return padL + (i + 0.5) * slot; };
     var yOf = function(v){ return base - ((v - minV) / (maxV - minV)) * (base - top); };
     var L = function(v){ return (v / 100000).toFixed(2); };
@@ -4329,17 +4334,17 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
                 seg(p0[0], p0[1], xm, ym, d0 > 0 ? RED : GRN); seg(xm, ym, p1[0], p1[1], d1 > 0 ? RED : GRN);
             }
         } else if (pts.length > 1) out += '<polyline points="' + pts.map(function(p){ return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + s.col + '" stroke-width="3"/>';
-        pts.forEach(function(p){
+        pts.forEach(function(p, pi){
             var pc = (bank && s.key === 'bal') ? (gapOf(p[3]) > 0 ? RED : GRN) : s.col;
             out += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="5" fill="' + (p[3].actual ? '#fff' : pc) + '" stroke="' + pc + '" stroke-width="' + (p[3].actual ? 2.5 : 0) + '"><title>' + s.name + ' ' + L(p[2]) + ' L' + (p[3].actual ? ' (actual)' : ' (projected)') + '</title></circle>'
                 // At each cycle the higher value is labelled above its point, the other below.
-                + '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + (function(){ var o = SER.length > 1 ? +p[3][SER[1 - si].key] || 0 : -Infinity; return (p[2] > o || (p[2] === o && si === 0)) ? -10 : 19; })()).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="' + pc + '">' + L(p[2]) + '</text>';
+                + (!showLbl(pi) ? '' : '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + (function(){ var o = SER.length > 1 ? +p[3][SER[1 - si].key] || 0 : -Infinity; return (p[2] > o || (p[2] === o && si === 0)) ? -10 : 19; })()).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="' + pc + '">' + L(p[2]) + '</text>');
         });
     });
     cyc.forEach(function(c, i){
         var x = xOf(i);
         out += '<line x1="' + x.toFixed(1) + '" y1="' + base + '" x2="' + x.toFixed(1) + '" y2="' + (base + 5) + '" stroke="#555"/>'
-            + '<text x="' + x.toFixed(1) + '" y="' + (base + 40) + '" text-anchor="middle" font-size="12" fill="#111"' + (c.current ? ' font-weight="700"' : '') + '>' + lbl(c) + '</text>';
+            + (!showLbl(i) ? '' : '<text x="' + x.toFixed(1) + '" y="' + (base + 40) + '" text-anchor="middle" font-size="12" fill="#111"' + (c.current ? ' font-weight="700"' : '') + '>' + lbl(c) + '</text>');
     });
     return '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg"' + _cfChartAttr(W) + ' style="display:block;overflow:visible;">' + out + '</svg>';
 }
