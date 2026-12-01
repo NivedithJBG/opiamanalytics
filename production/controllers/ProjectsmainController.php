@@ -2557,7 +2557,7 @@ class ProjectsmainController extends Controller
         $pid = (int)$projuser->projectid;
         // Agreed cashflow rules: Bank = bank heads' balance from cash and bank vouchers (no contra, no journals).
         $fg = $this->_cfFlowGroups($pid); $bal = $fg['bank'];
-        return json_encode(['error' => 'No', 'has_bank' => abs($bal) > 0.004, 'total_debit' => 0, 'total_credit' => 0,
+        return json_encode(['error' => 'No', 'has_bank' => true, 'total_debit' => 0, 'total_credit' => 0,
             'balance_type' => $bal < 0 ? 'credit' : 'debit', 'availed' => $bal < 0 ? round(-$bal, 2) : 0, 'balance' => round($bal, 2)]);
 
         $sum = function($sql) use ($pid) {
@@ -3068,7 +3068,12 @@ class ProjectsmainController extends Controller
             $vendorAcc = array_flip(array_map('intval', $db->createCommand("SELECT DISTINCT account_id FROM vendors WHERE account_id > 0")->queryColumn()));
             $brIds = $db->createCommand("SELECT id FROM accounts_item WHERE name='Bills Receivable'")->queryColumn();
         }
-        $g = ['bank' => 0.0, 'cash' => 0.0, 'adv' => 0.0, 'wip_cost' => 0.0, 'received' => 0.0, 'refunds' => 0.0, 'wip_acc' => [], 'adv_acc' => []];
+        // Bank starts from the Opening Balance entered in the Bank box (Lakhs, + or -);
+        // every bank receipt and payment is added to / taken from it.
+        static $opening = [];
+        if (!isset($opening[$pid])) $opening[$pid] = 100000 * (float)$db->createCommand(
+            "SELECT target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key = 'bank_opening'", [':p' => $pid])->queryScalar();
+        $g = ['bank' => $opening[$pid], 'cash' => 0.0, 'adv' => 0.0, 'wip_cost' => 0.0, 'received' => 0.0, 'refunds' => 0.0, 'wip_acc' => [], 'adv_acc' => []];
         foreach ($cash as $id => $b) {
             $id = (int)$id; $b = (float)$b; $t = (int)($types[$id] ?? 0);
             if ($t === 2)      { $g['bank'] += $b; }

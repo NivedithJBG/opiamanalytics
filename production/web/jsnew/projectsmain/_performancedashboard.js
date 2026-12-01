@@ -4031,12 +4031,14 @@ function _cfDrawBankDial(){
     // to Availed's own magnitude only when Allocated is 0/unset), so the
     // two numbers stay comparable at a glance rather than each floating
     // independently between Lakhs and Crores.
+    // Opening Balance (Lakhs, + or -) replaces the old Target: Actual = Opening Balance
+    // + bank receipts - bank payments (worked out on the server).
     var wcapitalRupees = _cfEnteredToRupees(s.wcapital);
     var availedRupees = (+s.availed || 0) * 10000000;
     var fmt = wcapitalRupees !== 0 ? _cfFmtMoney(Math.abs(wcapitalRupees)) : _cfFmtMoney(Math.abs(availedRupees));
     var divisor = fmt.unit === 'Crores' ? 10000000 : 100000;
     var wcCell = s.editing
-        ? '<input class="cf-bank-input" data-field="wcapital" type="number" step="any" value="' + s.wcapital + '" style="width:54px;font-size:13px;padding:0 3px;border:1px solid #b0bec5;border-radius:2px;color:#5a5a5a;font-weight:700;">'
+        ? '<input class="cf-bank-input" data-field="wcapital" type="number" step="any" value="' + s.wcapital + '" title="Opening bank balance in Lakhs (use - for an overdraft)" style="width:64px;font-size:13px;padding:0 3px;border:1px solid #b0bec5;border-radius:2px;color:#5a5a5a;font-weight:700;">'
         : '<span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + (wcapitalRupees / divisor).toFixed(2) + '</span>';
     // Actual (Availed) legend colour/swatch always matches whichever arc
     // half the needle is currently pointing into (grey up to target,
@@ -4046,7 +4048,7 @@ function _cfDrawBankDial(){
         + _cfBankDialSvg(s.wcapital, s.availed)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
         + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:' + needleCol + ';border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (availedRupees / divisor).toFixed(2) + '</span></span>'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + wcCell + ' <button class="cf-bank-pencil" title="Edit Target" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;">&#9998;</button></span>'
+        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#9aa6b8;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Opening Balance: ' + wcCell + ' <button class="cf-bank-pencil" title="Edit Opening Balance (Lakhs)" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;">&#9998;</button></span>'
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
@@ -4055,7 +4057,7 @@ function renderCfBankDial(){
     var gen = _cfLoadGen;
     _cfBankState = { wcapital: 0, availed: 0, editing: false };
     _cfDrawBankDial();
-    _cfFetchTarget('bank_wcapital', function(d){
+    _cfFetchTarget('bank_opening', function(d){
         if (gen === _cfLoadGen) { _cfBankState.wcapital = +d.target || 0; _cfDrawBankDial(); }
     });
     // Availed = the project's linked bank account's current balance, only
@@ -4084,8 +4086,8 @@ $(document).on('click', '.cf-bank-pencil', function(e){
         _cfDrawBankDial();
         $.ajax({
             type: 'POST', url: '../projectsmain/cfsavetarget', dataType: 'json',
-            data: { metric_key: 'bank_wcapital', target_value: val },
-            success: function(){ renderCfBars(); }
+            data: { metric_key: 'bank_opening', target_value: val },
+            success: function(){ renderCfBankDial(); renderCfBars(); }
         });
     } else {
         s.editing = true;
