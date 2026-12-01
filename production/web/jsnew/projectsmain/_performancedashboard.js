@@ -4297,6 +4297,7 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     if (bank) { var M = Math.max(Math.abs(minV), Math.abs(maxV)) || 100000; minV = -M; maxV = M; }
     // X axis = period (billing cycles), Y axis = value in Lakhs, with tick marks.
     var W = 660, H = 362, base = 270, top = 30, padL = bank ? 56 : 70, padR = bank ? 14 : 24;
+    if (bank) { H = 450; base = 358; }   // Bank popup: a taller chart
     var rawStep = Math.max(1, (maxV - minV) / 100000 / 5), mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
     var tick = [1, 2, 2.5, 5, 10].map(function(m){ return m * mag; }).filter(function(t){ return t >= rawStep; })[0] * 100000;
     minV = Math.floor(minV / tick) * tick; maxV = Math.ceil(maxV / tick) * tick;
@@ -4304,7 +4305,7 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     W = _cfChartW(W, padL + padR, cyc.length, opts.slot || (bank ? 72 : 96));   // bank: a little wider
     // Bank popup: the whole chart fits the screen width (no scrolling); when the cycles
     // get crowded only every 2nd (3rd, ...) value and month label is written.
-    if (bank) W = Math.min(W, 1100, Math.max(360, window.innerWidth - 80));
+    if (bank) W = Math.min(W, 1400, Math.max(360, window.innerWidth - 80));
     var slot = (W - padL - padR) / cyc.length;
     var lblEvery = bank ? Math.max(1, Math.ceil(46 / slot)) : 1;
     var showLbl = function(i){ return i % lblEvery === 0 || i === cyc.length - 1; };
