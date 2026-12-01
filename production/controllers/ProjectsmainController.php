@@ -2646,7 +2646,8 @@ class ProjectsmainController extends Controller
              WHERE v.contra = 0 AND v.project_id = :p AND ai.name = 'Bills Receivable' AND date(v.date) < CURDATE() ORDER BY 1", [':p' => $pid])->queryColumn() as $e) {
             $history[] = ['end_date' => $e, 'bal' => round((float)$this->_cfFlowGroups($pid, $e)['bank'], 2)];
         }
-        return ['error' => 'No', 'cycles' => $out, 'history' => $history, 'bank_now' => round($bankNow, 2), 'adv_target' => round($advTarget, 2), 'adv_due' => round($advDue, 2)];
+        $projStart = (string)$db->createCommand("SELECT start_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar();
+        return ['error' => 'No', 'cycles' => $out, 'history' => $history, 'bank_now' => round($bankNow, 2), 'proj_start' => $projStart, 'adv_target' => round($advTarget, 2), 'adv_due' => round($advDue, 2)];
     }
 
     // Bank/Working Capital panel breakdown (Cashflow Dashboard popup):

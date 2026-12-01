@@ -4308,7 +4308,8 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     var L = function(v){ return (v / 100000).toFixed(2); };
     var mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     // Actual points: day and month (two past cycles can end in the same month); today: "Today".
-    var lbl = function(c){ if (c.actual && c.current) return 'Today'; if (c.actual) { var a = /^\d{4}-(\d{2})-(\d{2})/.exec(c.end_date || ''); if (a) return (+a[2]) + ' ' + mon[+a[1] - 1]; } var m = /^(\d{2})(\d{2})-(\d{2})/.exec(c.end_date || ''); return m ? mon[+m[3] - 1] + ' ' + m[2] : (c.end_label || c.name); };
+    // The opening point is labelled with the project's start month (e.g. Jan 27).
+    var lbl = function(c){ if (c.actual && c.current) return c.start_label || 'Today'; if (c.actual) { var a = /^\d{4}-(\d{2})-(\d{2})/.exec(c.end_date || ''); if (a) return (+a[2]) + ' ' + mon[+a[1] - 1]; } var m = /^(\d{2})(\d{2})-(\d{2})/.exec(c.end_date || ''); return m ? mon[+m[3] - 1] + ' ' + m[2] : (c.end_label || c.name); };
     var out = '';
     for (var tv = minV; tv <= maxV + 1; tv += tick) {
         var ty = yOf(tv).toFixed(1);
@@ -4404,13 +4405,14 @@ function _cfBankNetBarsSvg(cyc, bankNow){
     if (minV < 0) out += '<line x1="' + padL + '" y1="' + yOf(0).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yOf(0).toFixed(1) + '" stroke="#222" stroke-width="1.6"/>';
     return '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg"' + _cfChartAttr(W) + ' style="display:block;overflow:visible;">' + out + '</svg>';
 }
+function _cfMonYY(d){ var m = /^(\d{2})(\d{2})-(\d{2})/.exec(d || ''); return m ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m[3] - 1] + ' ' + m[2] : ''; }
 function _cfShowBankTiLines(cycles, note, d){
     d = d || {};
     // Actual balances first (hollow dots: end of each past cycle, then today), then the
     // projected balance after each cycle still to come (solid dots).
     var today = new Date().toISOString().slice(0, 10);
     cycles = (d.history || []).map(function(h){ return { end_date: h.end_date, bal: +h.bal || 0, actual: true }; })
-        .concat([{ end_date: today, bal: +d.bank_now || 0, actual: true, current: true }])
+        .concat([{ end_date: today, bal: +d.bank_now || 0, actual: true, current: true, start_label: _cfMonYY(d.proj_start) }])
         .concat((cycles || []).map(function(c){ var o = $.extend({}, c); o.current = false; return o; }));
     $('#cf-bank-ti-win').remove();
     var winW = Math.min(860, window.innerWidth - 20), winH = 470;
