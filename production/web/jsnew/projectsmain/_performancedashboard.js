@@ -4087,7 +4087,12 @@ $(document).on('click', '.cf-bank-pencil', function(e){
         $.ajax({
             type: 'POST', url: '../projectsmain/cfsavetarget', dataType: 'json',
             data: { metric_key: 'bank_opening', target_value: val },
-            success: function(){ renderCfBankDial(); renderCfBars(); }
+            success: function(){
+                renderCfBankDial(); renderCfBars();
+                // An open Bank projection chart is redrawn from the new Opening Balance.
+                if ($('#cf-bank-ti-win').length) $.ajax({ type: 'POST', url: '../projectsmain/cfbankprojection', dataType: 'json',
+                    success: function(d){ if (d && d.error === 'No') _cfShowBankTiLines(d.cycles || [], '', d); } });
+            }
         });
     } else {
         s.editing = true;
