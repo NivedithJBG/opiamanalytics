@@ -1458,6 +1458,24 @@
   /* Same call the real screen's .resourcesearch / #resourcegroup1 keyup
      handlers make — returns a ready-to-insert Bootstrap panel accordion
      (Resource Type fixed to the active tab; grouped by Resource Group). */
+  // Qty / Rate typed in the resource list are remembered (per activity and resource)
+  // and put back whenever the list is redrawn, e.g. after adding a resource.
+  var _erraEntered = {};
+  function erraEnteredKey(input){
+    var m = (input.id || '').match(/^(quantity|srate)(\d+)/);
+    return m ? { k: _erraWanId + '_' + _erraActivityId + '_' + m[2], f: m[1] } : null;
+  }
+  document.getElementById('erra-accordion').addEventListener('input', function(e){
+    var x = erraEnteredKey(e.target); if (!x) return;
+    (_erraEntered[x.k] = _erraEntered[x.k] || {})[x.f] = e.target.value;
+  });
+  function erraRestoreEntered(wrap){
+    wrap.querySelectorAll('input[id^="quantity"], input[id^="srate"]').forEach(function(inp){
+      var x = erraEnteredKey(inp); if (!x || !_erraEntered[x.k] || _erraEntered[x.k][x.f] === undefined) return;
+      inp.value = _erraEntered[x.k][x.f];
+    });
+  }
+
   function loadErraAllocationSearch(keep){
     var wrap = document.getElementById('erra-accordion');
     var searchTerm = document.getElementById('erra-search').value.trim();
@@ -1477,6 +1495,7 @@
       success: function(d){
         wrap.innerHTML = d.result || '<p style="color:#aaa;padding:16px 4px;font-size:13px;">No resources found.</p>';
         bindErraGroupToggles(wrap, !!searchTerm, keep ? openGroups : null);
+        erraRestoreEntered(wrap);
         scrollEls.forEach(function(x){ x[0].scrollTop = x[1]; });
       },
       error: function(){ wrap.innerHTML = '<p style="color:#aaa;padding:16px 4px;font-size:13px;">Failed to load.</p>'; }
