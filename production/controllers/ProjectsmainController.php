@@ -615,6 +615,29 @@ class ProjectsmainController extends Controller
         return ['error' => 'No', 'limit' => self::durationLimit($this->_cfPid())];
     }
 
+    // A Gantt activity whose quantity changed outside Edit Activities: its duration
+    // follows the new quantity by the same formula (ceil(qty x sum(task qty /
+    // productivity) / resource units)), the end date moves with it, and linked
+    // activities after it are re-planned.
+    public static function saQtyDuration($saId, $pid)
+    {
+        $db = Yii::$app->db;
+        $sa = $db->createCommand("SELECT id, quantity, start_date, resource_units, duration FROM scheduleactivities WHERE id=:id AND status=0", [':id' => $saId])->queryOne();
+        if (!$sa) return;
+        $per = (float)$db->createCommand(
+            "SELECT COALESCE(SUM(task_qty / task_productivity), 0) FROM schedule_task_new WHERE activity_Id=:s AND status=0 AND task_productivity > 0",
+            [':s' => $saId])->queryScalar();
+        $qty = (float)$sa['quantity'];
+        $ru = (float)$sa['resource_units'] > 0 ? (float)$sa['resource_units'] : 1;
+        if ($qty <= 0 || $per <= 0) return;
+        $d = max(1, (int)ceil(round($qty * $per / $ru, 6)));
+        if ($d === (int)$sa['duration']) return;
+        $start = $sa['start_date'] ?: date('Y-m-d');
+        $db->createCommand("UPDATE scheduleactivities SET duration=:d, old_duration=:d, end_date=:e WHERE id=:id",
+            [':d' => $d, ':e' => date('Y-m-d', strtotime($start . ' + ' . ($d - 1) . ' days')), ':id' => $saId])->execute();
+        Yii::$app->helper->RecalculatePlannedDates($pid);
+    }
+
     public function actionWbsactivityupdate()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
@@ -1813,6 +1836,7 @@ class ProjectsmainController extends Controller
                     "UPDATE scheduleactivities SET quantity=:q WHERE id=:id",
                     [':q' => $schQty ?: $qty, ':id' => $existingSa]
                 )->execute();
+                self::saQtyDuration((int)$existingSa, (int)$pid);
             }
             return ['error' => 'No', 'sa_id' => (int)$existingSa, 'already_exists' => true];
         }

@@ -377,6 +377,7 @@ class EstimatereportController extends Controller
                 "UPDATE scheduleactivities SET unit=:u, quantity=:q WHERE id=:id AND projectId=:p AND status=0",
                 [':u' => $unit, ':q' => $qty, ':id' => $schedId, ':p' => $projectId]
             )->execute();
+            \app\controllers\ProjectsmainController::saQtyDuration((int)$schedId, (int)$projectId);
         }
 
         return json_encode(['error' => 'No']);
