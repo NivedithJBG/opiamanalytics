@@ -1547,7 +1547,7 @@ function _cfNetInvAvgLinesHtml(cycles, info){
     (cycles || []).forEach(function(c){ if (!c.current && (c.end_date || '') > today && c.tavg !== undefined) pts.push({ end_date: c.end_date, tgt: +c.tavg }); });
     var over = cur && nowAct !== null && nowAct >= (+cur.tavg || 0);
     return _cfBankTiLinesSvg(pts, [ { key: 'tgt', col: '#3a4a5f', name: 'Target Average Investment' },
-                                     { key: 'act', col: over ? '#d84a30' : '#2ba899', name: 'Actual Average Investment' } ], { slot: 64 });
+                                     { key: 'act', col: over ? '#d84a30' : '#2ba899', name: 'Actual Average Investment' } ], { slot: 64, fitW: window.innerWidth - 80 - 300 });   // 300: the side panel
 }
 function _cfNetInvCycleBarsHtml(cyc){
     if (!cyc.length) return '<div style="padding:8px 10px;font-size:12px;color:#5a6e8c;">Set Project Duration and Billing Cycle to see the cycle targets.</div>';
@@ -4306,8 +4306,9 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     // Bank popup: the whole chart fits the screen width (no scrolling); when the cycles
     // get crowded only every 2nd (3rd, ...) value and month label is written.
     if (bank) W = Math.min(W, 1400, Math.max(360, window.innerWidth - 80));
+    if (opts.fitW) W = Math.min(W, Math.max(360, opts.fitW));   // fits its window: no scrolling
     var slot = (W - padL - padR) / cyc.length;
-    var lblEvery = bank ? Math.max(1, Math.ceil(46 / slot)) : 1;
+    var lblEvery = (bank || opts.fitW) ? Math.max(1, Math.ceil(46 / slot)) : 1;
     var showLbl = function(i){ return i % lblEvery === 0 || i === cyc.length - 1; };
     var xOf = function(i){ return padL + (i + 0.5) * slot; };
     var yOf = function(v){ return base - ((v - minV) / (maxV - minV)) * (base - top); };
