@@ -3806,10 +3806,14 @@ function _cfRedrawBillsRecvBreakdown(){
     var s = window._cfBillsRecvBreakdownState;
     if (!s) return;
     // Top: only the two-line legend, as dots.
-    var AC = '#3a4a5f', PC = '#1e8073';
+    var AC = '#3a4a5f', PC = '#1e8073', AV = '#e08a00';
+    var today0 = new Date().toISOString().slice(0, 10);
+    var prjV = (s.cycles || []).filter(function(c){ return (c.end_date || '') > today0 && (+c.target || 0) > 0; }).map(function(c){ return +c.target || 0; });
+    var avgBr = prjV.length ? prjV.reduce(function(x, y){ return x + y; }, 0) / prjV.length : 0;
     $('#cf-billsrecv-breakdown-unit').html(
         '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + AC + ';margin-right:5px;vertical-align:middle;"></span>Actual Bills Receivable &nbsp; &nbsp; '
-        + '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + PC + ';margin-right:5px;vertical-align:middle;"></span>Projected Bills Receivable'
+        + '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + PC + ';margin-right:5px;vertical-align:middle;"></span>Projected Bills Receivable &nbsp; &nbsp; '
+        + '<span style="display:inline-block;width:18px;border-top:2px dashed ' + AV + ';margin-right:5px;vertical-align:middle;"></span>Average Bills Receivable: ' + (avgBr / 100000).toFixed(2) + ' Lakhs'
         + '<span style="float:right;font-weight:700;color:#251840;">Contract Income till Today: ' + ((+s.brNow || 0) / 100000).toFixed(2) + ' Lakhs</span>'
     );
     // Actual first (hollow dots: the balance after each past bill, then today), then the
@@ -3820,7 +3824,7 @@ function _cfRedrawBillsRecvBreakdown(){
     var cyc = (s.history || []).map(function(h){ return { end_date: h.end_date, act: +h.br || 0 }; });
     if (cyc.length) cyc[cyc.length - 1].prj = cyc[cyc.length - 1].act;
     (s.cycles || []).forEach(function(c){ if ((c.end_date || '') > today) cyc.push({ cycle: c.cycle, end_date: c.end_date, prj: +c.target || 0 }); });
-    $('#cf-billsrecv-breakdown-chart').html(_cfBankTiLinesSvg(cyc, [ { key: 'act', col: AC, name: 'Actual Bills Receivable' }, { key: 'prj', col: PC, name: 'Projected Bills Receivable' } ], { fitW: window.innerWidth - 80, lblEvery: 2, yScale: 1.8 }));   // fits the window: no scrolling; alternate months
+    $('#cf-billsrecv-breakdown-chart').html(_cfBankTiLinesSvg(cyc, [ { key: 'act', col: AC, name: 'Actual Bills Receivable' }, { key: 'prj', col: PC, name: 'Projected Bills Receivable' } ], { fitW: window.innerWidth - 80, lblEvery: 2, yScale: 1.8, avgLine: avgBr ? { v: avgBr, col: AV } : null }));   // fits the window: no scrolling; alternate months
 }
 
 function _cfShowBillsRecvBreakdown(){
@@ -4332,6 +4336,10 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
         + '<line x1="' + padL + '" y1="' + yOf(0).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yOf(0).toFixed(1) + '" stroke="#222" stroke-width="1.6"/>'
         + '<text x="16" y="' + ((top + base) / 2) + '" text-anchor="middle" font-size="12" fill="#081142" font-weight="700" transform="rotate(-90 16 ' + ((top + base) / 2) + ')">Lakhs</text>'
         + '<text x="' + ((padL + W - padR) / 2) + '" y="' + (H - 4) + '" text-anchor="middle" font-size="12" fill="#081142" font-weight="700">Billing cycle (period)</text>';
+    // Optional dashed horizontal reference line (e.g. the average), labelled at the right end.
+    if (opts.avgLine) { var ay = yOf(+opts.avgLine.v || 0).toFixed(1);
+        out += '<line x1="' + padL + '" y1="' + ay + '" x2="' + (W - padR) + '" y2="' + ay + '" stroke="' + opts.avgLine.col + '" stroke-width="2" stroke-dasharray="8 5"/>'
+            + '<text x="' + (W - padR - 4) + '" y="' + (+ay - 6) + '" text-anchor="end" font-size="12" font-weight="700" fill="' + opts.avgLine.col + '">Avg ' + L(+opts.avgLine.v || 0) + '</text>'; }
     SER.forEach(function(s, si){
         var pts = [];
         cyc.forEach(function(c, i){ if (has(c) && c[s.key] !== undefined && c[s.key] !== null) pts.push([xOf(i), yOf(+c[s.key] || 0), +c[s.key] || 0, c]); });
