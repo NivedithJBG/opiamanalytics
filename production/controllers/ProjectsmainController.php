@@ -6129,13 +6129,21 @@ class ProjectsmainController extends Controller
         }
         $brNow = round($this->_cfContractIncomeBalance($pid), 2);
         $current = 1;   // the open cycle is the first of the grid
+        $currentTarget = $cycles[$current - 1]['target'];
+        // Popup (agreed 2026-12-02): the first cycle's bill is folded into the second
+        // cycle, so the chart starts with the second cycle.
+        if (count($cycles) > 1) {
+            $cycles[1]['target'] = round($cycles[1]['target'] + $cycles[0]['target'], 2);
+            $cycles[1]['actual'] = round($cycles[1]['actual'] + $cycles[0]['actual'], 2);
+            array_shift($cycles);
+        }
         return [
             'error'          => 'No',
             'cycles'         => $cycles,
             'history'        => $history,
             'br_now'         => $brNow,
             'current_cycle'  => (int)$wip['current_cycle'],
-            'current_target' => $cycles[$current - 1]['target'],
+            'current_target' => $currentTarget,
         ];
     }
 
