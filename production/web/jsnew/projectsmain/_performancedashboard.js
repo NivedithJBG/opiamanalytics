@@ -4994,7 +4994,8 @@ $(document).on('click', '#cf-contractincome', function(e){
             // Projected cycles (bill dates and revenue per cycle) for the projected cumulative line.
             $.ajax({ type: 'POST', url: '../projectsmain/cfwipcycles', dataType: 'json',
                 success: function(w){ _cfShowContractIncomeBreakdown(d.accounts || [], +d.average || 0, +d.cumulative || 0, (w && w.cycles) || []); },
-                error: function(){ _cfShowContractIncomeBreakdown(d.accounts || [], +d.average || 0, +d.cumulative || 0); } });
+                error: function(x){ _cfShowContractIncomeBreakdown(d.accounts || [], +d.average || 0, +d.cumulative || 0, []);
+                    $('#cf-ci-breakdown-unit').append('<div style="color:#c0392b;font-weight:700;">Projection could not be loaded (' + (x && x.status) + '). Please try again.</div>'); } });
         }
     });
 });
