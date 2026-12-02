@@ -4314,7 +4314,8 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     if (opts.fitW) W = Math.min(W, Math.max(360, opts.fitW));   // fits its window: no scrolling
     var slot = (W - padL - padR) / cyc.length;
     var lblEvery = opts.lblEvery ? Math.max(opts.lblEvery, Math.ceil(46 / slot)) : (bank || opts.fitW) ? Math.max(1, Math.ceil(46 / slot)) : 1;
-    var showLbl = function(i){ return i % lblEvery === 0 || i === cyc.length - 1; };
+    // The last period is always labelled; a regular label right before it is dropped so the two don't overlap.
+    var showLbl = function(i){ return i === cyc.length - 1 || (i % lblEvery === 0 && cyc.length - 1 - i >= lblEvery); };
     var xOf = function(i){ return padL + (i + 0.5) * slot; };
     var yOf = function(v){ return base - ((v - minV) / (maxV - minV)) * (base - top); };
     var L = function(v){ return (v / 100000).toFixed(2); };
@@ -4867,7 +4868,7 @@ function _cfContractIncomeCumLinesHtml(accounts, cycles){
         if (!started && pts.length) pts[pts.length - 1].prj = cum;   // the projected line starts from the actual total
         started = true;
         prj += +c.revenue || 0;
-        pts.push({ end_date: d, prj: prj });
+        pts.push({ end_date: c.end_date || d, prj: prj });   // labelled by the cycle's month, as the Bills Receivable chart
     });
     if (!pts.length) return '<div style="padding:20px;color:#8a94a3;font-size:12px;text-align:center;">No data yet</div>';
     return _cfBankTiLinesSvg(pts, [ { key: 'act', col: '#0d3f7a', name: 'Actual cumulative Contract Income' },
