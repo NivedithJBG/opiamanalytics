@@ -4846,9 +4846,38 @@ function _cfContractIncomeGroupedChartHtml(accounts, chartH){
     return { unit: unit, body: body };
 }
 
+// Contract Income popup: cumulative Contract Income — actual (each bill raised, hollow dots)
+// and projected (each coming cycle's bill = work in the cycle x quoted rate, added on).
+function _cfContractIncomeCumLinesHtml(accounts, cycles){
+    var pts = [], cum = 0, last = '';
+    (accounts || []).forEach(function(a){ cum = +a.amount || 0; last = a.date || last; pts.push({ end_date: a.date, act: cum, actual: true }); });
+    var prj = cum, started = false;
+    (cycles || []).forEach(function(c){
+        var d = c.bill_date || c.end_date;
+        if (!d || (last && d <= last)) return;
+        if (!started && pts.length) pts[pts.length - 1].prj = cum;   // the projected line starts from the actual total
+        started = true;
+        prj += +c.revenue || 0;
+        pts.push({ end_date: d, prj: prj });
+    });
+    if (!pts.length) return '<div style="padding:20px;color:#8a94a3;font-size:12px;text-align:center;">No data yet</div>';
+    return _cfBankTiLinesSvg(pts, [ { key: 'act', col: '#0d3f7a', name: 'Actual cumulative Contract Income' },
+                                     { key: 'prj', col: '#b5540a', name: 'Projected cumulative Contract Income' } ], { fitW: window.innerWidth - 80 });
+}
+
 function _cfRedrawContractIncomeBreakdown(){
     var s = window._cfContractIncomeBreakdownState;
     if (!s) return;
+    if (s.cycles) {
+        var tot = s.cycles.reduce(function(t, c){ return t + (+c.revenue || 0); }, 0);
+        var lk = function(v){ return _cfIndianComma(v / 100000); };
+        $('#cf-ci-breakdown-unit').html('<span style="font-weight:700;color:#251840;">Cumulative Contract Income (Lakhs)</span>'
+            + '<span style="margin-left:14px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#0d3f7a;margin-right:4px;vertical-align:middle;"></span>Actual</span>'
+            + '<span style="margin-left:10px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#b5540a;margin-right:4px;vertical-align:middle;"></span>Projected</span>'
+            + '<span style="float:right;font-weight:700;color:#b5540a;">Actual: ' + lk(s.cumulative) + ' L &nbsp; Projected total: ' + lk(s.cumulative + tot) + ' L</span>');
+        $('#cf-ci-breakdown-chart').html(_cfContractIncomeCumLinesHtml(s.accounts, s.cycles));
+        return;
+    }
     var chartH = Math.max(140, $('#cf-ci-breakdown-win').height() - 160);
     var r = _cfContractIncomeGroupedChartHtml(s.accounts, chartH);
     var cumFmt = _cfFmtMoney(s.cumulative);
@@ -4860,7 +4889,7 @@ function _cfRedrawContractIncomeBreakdown(){
     $('#cf-ci-breakdown-chart').html(r.body);
 }
 
-function _cfShowContractIncomeBreakdown(accounts, average, cumulative){
+function _cfShowContractIncomeBreakdown(accounts, average, cumulative, cycles){
     $('#cf-ci-breakdown-win').remove();
     // _cfInvestBreakdownChartHtml's header line reads "Total:" from
     // r.total, which is the SUM of the bars shown — that's already the
@@ -4868,9 +4897,9 @@ function _cfShowContractIncomeBreakdown(accounts, average, cumulative){
     // through separately here (currently unused by the chart itself,
     // shown instead via the Average/Cycle label built in
     // _cfRedrawContractIncomeBreakdown from s.average directly).
-    window._cfContractIncomeBreakdownState = { accounts: accounts, average: average, cumulative: cumulative };
+    window._cfContractIncomeBreakdownState = { accounts: accounts, average: average, cumulative: cumulative, cycles: cycles };
 
-    var winW = 640, winH = 380, MIN_W = 340, MIN_H = 240;
+    var winW = cycles ? Math.min(1400, window.innerWidth - 40) : 640, winH = cycles ? 500 : 380, MIN_W = 340, MIN_H = 240;
     var left = Math.max(10, (window.innerWidth - winW) / 2);
     var top = Math.max(10, (window.innerHeight - winH) / 2);
 
@@ -4961,7 +4990,11 @@ $(document).on('click', '#cf-contractincome', function(e){
     _cfQueueAjax({
         type: 'POST', url: '../projectsmain/cfcontractincomebreakdown', dataType: 'json', priority: true,
         success: function(d){
-            if (d && d.error === 'No') { _cfShowContractIncomeBreakdown(d.accounts || [], +d.average || 0, +d.cumulative || 0); }
+            if (!d || d.error !== 'No') return;
+            // Projected cycles (bill dates and revenue per cycle) for the projected cumulative line.
+            $.ajax({ type: 'POST', url: '../projectsmain/cfwipcycles', dataType: 'json',
+                success: function(w){ _cfShowContractIncomeBreakdown(d.accounts || [], +d.average || 0, +d.cumulative || 0, (w && w.cycles) || []); },
+                error: function(){ _cfShowContractIncomeBreakdown(d.accounts || [], +d.average || 0, +d.cumulative || 0); } });
         }
     });
 });

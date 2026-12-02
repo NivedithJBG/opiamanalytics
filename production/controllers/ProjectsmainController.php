@@ -4204,6 +4204,7 @@ class ProjectsmainController extends Controller
             $cumulative += $cycleAmount;
             $rows[] = [
                 'name' => date('M Y', strtotime($c['txn_date'])),
+                'date' => substr((string)$c['txn_date'], 0, 10),
                 'amount' => round($cumulative, 2),
                 // Each bill's own standalone amount for this one cycle
                 // (not summed with prior cycles) — shown as a paired bar
