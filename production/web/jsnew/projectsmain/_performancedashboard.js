@@ -3820,7 +3820,7 @@ function _cfRedrawBillsRecvBreakdown(){
     var cyc = (s.history || []).map(function(h){ return { end_date: h.end_date, act: +h.br || 0 }; });
     if (cyc.length) cyc[cyc.length - 1].prj = cyc[cyc.length - 1].act;
     (s.cycles || []).forEach(function(c){ if ((c.end_date || '') > today) cyc.push({ cycle: c.cycle, end_date: c.end_date, prj: +c.target || 0 }); });
-    $('#cf-billsrecv-breakdown-chart').html(_cfBankTiLinesSvg(cyc, [ { key: 'act', col: AC, name: 'Actual Bills Receivable' }, { key: 'prj', col: PC, name: 'Projected Bills Receivable' } ], { fitW: window.innerWidth - 80, lblEvery: 2 }));   // fits the window: no scrolling; alternate months
+    $('#cf-billsrecv-breakdown-chart').html(_cfBankTiLinesSvg(cyc, [ { key: 'act', col: AC, name: 'Actual Bills Receivable' }, { key: 'prj', col: PC, name: 'Projected Bills Receivable' } ], { fitW: window.innerWidth - 80, lblEvery: 2, yScale: 1.8 }));   // fits the window: no scrolling; alternate months
 }
 
 function _cfShowBillsRecvBreakdown(){
@@ -4294,6 +4294,7 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
         maxV = Math.max(maxV * 1.15, lo + maxV);
     }
     // Bank popup: zero line in the middle, surplus above, overdraft below (axis symmetric about 0).
+    if (opts.yScale) maxV *= opts.yScale;   // headroom above the line: gentler ups and downs
     if (bank) { var M = Math.max(Math.abs(minV), Math.abs(maxV)) || 100000; minV = -M; maxV = M; }
     // X axis = period (billing cycles), Y axis = value in Lakhs, with tick marks.
     var W = 660, H = 362, base = 270, top = 30, padL = bank ? 56 : 70, padR = bank ? 14 : 24;
