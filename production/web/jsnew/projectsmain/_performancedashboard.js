@@ -3820,7 +3820,7 @@ function _cfRedrawBillsRecvBreakdown(){
     var cyc = (s.history || []).map(function(h){ return { end_date: h.end_date, act: +h.br || 0 }; });
     if (cyc.length) cyc[cyc.length - 1].prj = cyc[cyc.length - 1].act;
     (s.cycles || []).forEach(function(c){ if ((c.end_date || '') > today) cyc.push({ cycle: c.cycle, end_date: c.end_date, prj: +c.target || 0 }); });
-    $('#cf-billsrecv-breakdown-chart').html(_cfBankTiLinesSvg(cyc, [ { key: 'act', col: AC, name: 'Actual Bills Receivable' }, { key: 'prj', col: PC, name: 'Projected Bills Receivable' } ], { fitW: window.innerWidth - 80 }));   // fits the window: no scrolling
+    $('#cf-billsrecv-breakdown-chart').html(_cfBankTiLinesSvg(cyc, [ { key: 'act', col: AC, name: 'Actual Bills Receivable' }, { key: 'prj', col: PC, name: 'Projected Bills Receivable' } ], { fitW: window.innerWidth - 80, lblEvery: 2 }));   // fits the window: no scrolling; alternate months
 }
 
 function _cfShowBillsRecvBreakdown(){
@@ -4308,7 +4308,7 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     if (bank) W = Math.min(W, 1400, Math.max(360, window.innerWidth - 80));
     if (opts.fitW) W = Math.min(W, Math.max(360, opts.fitW));   // fits its window: no scrolling
     var slot = (W - padL - padR) / cyc.length;
-    var lblEvery = (bank || opts.fitW) ? Math.max(1, Math.ceil(46 / slot)) : 1;
+    var lblEvery = opts.lblEvery ? Math.max(opts.lblEvery, Math.ceil(46 / slot)) : (bank || opts.fitW) ? Math.max(1, Math.ceil(46 / slot)) : 1;
     var showLbl = function(i){ return i % lblEvery === 0 || i === cyc.length - 1; };
     var xOf = function(i){ return padL + (i + 0.5) * slot; };
     var yOf = function(v){ return base - ((v - minV) / (maxV - minV)) * (base - top); };
