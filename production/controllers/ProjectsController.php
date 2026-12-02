@@ -3975,6 +3975,13 @@ class ProjectsController extends Controller
             $sql="UPDATE projects SET Name='".$_POST['projectname']."',start_date='".$_POST['startdate']."',end_date='".$_POST['enddates']."',duration='".$_POST['duration']."',project_value='".$_POST['projectvalue']."',client_name='".$_POST['clientname']."',location='".$location."',wrkhours='".$_POST['wrkhrs']."' where Project_Id=".$projectid." ";
             $command = $connection->createCommand($sql);
             $dataReader = $command->query();
+            // Project Overhead (unit Days) quantity follows the project duration (agreed 2026-12-02).
+            $connection->createCommand(
+                "UPDATE pricing_estimate_new pe JOIN workgroup_activities_new wa ON wa.id = pe.activity_Id AND wa.project_Id = pe.project_Id
+                 SET pe.activity_qty = :d
+                 WHERE pe.project_Id = :p AND pe.pricing_status = 0 AND wa.pr_status = 0 AND wa.iow_group_id IN (17, 18)
+                   AND LOWER(TRIM(wa.activity_Unit)) IN ('day', 'days', 'dys', 'dy')",
+                [':d' => (int)$_POST['duration'], ':p' => (int)$projectid])->execute();
 
             $uid = Yii::$app->user->Id; 
             $projuser = ProjuserSelection::find()->where(['userid' => $uid])->one();

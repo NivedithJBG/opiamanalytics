@@ -5908,7 +5908,9 @@ class ProjectsmainController extends Controller
              ORDER BY wa.sortorder ASC, wa.id ASC",
             [':p' => $pid]
         )->queryAll();
-        $cycDays = function($k) use ($gS, $gE, $n, $grid) { return max(0, ($k === $n ? max($gE[$k], $grid['total'] - 1) : $gE[$k]) - $gS[$k] + 1); };
+        // Days of the cycle inside the project window (agreed 2026-12-02): overheads stop at the
+        // project end date, so the bank charges exactly the estimate's overhead.
+        $cycDays = function($k) use ($gS, $gE, $n, $grid) { return max(0, min($k === $n ? $grid['total'] - 1 : $gE[$k], $grid['total'] - 1) - $gS[$k] + 1); };
         $duration = (int)$grid['full'];   // Project Overhead L.S items spread over the whole project
         $billDaysK = function($k) use ($gB, $n, $billDays, $grid) {
             $from = $k === 1 ? max(0, $gB[1] - $billDays + 1) : $gB[$k - 1] + 1;
