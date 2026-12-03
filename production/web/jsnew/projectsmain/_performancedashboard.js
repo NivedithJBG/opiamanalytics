@@ -4343,6 +4343,12 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
             + '<text x="' + (W - padR - 4) + '" y="' + (+ay - 6) + '" text-anchor="end" font-size="12" font-weight="700" fill="' + opts.avgLine.col + '">Avg ' + L(+opts.avgLine.v || 0) + '</text>'; }
     // Optional note inside the plot: right side, centred in the space between the 0 line and the X axis.
     if (opts.note) out += '<text x="' + (padL + (W - padL - padR) * 0.78).toFixed(1) + '" y="' + ((yOf(0) + base) / 2 + 5).toFixed(1) + '" text-anchor="middle" font-size="15" font-weight="700" fill="#251840">' + opts.note + '</text>';
+    // Optional highlighted vertical lines (e.g. financial year end) with a two-line label at the top.
+    (opts.marks || []).filter(function(mk){ return mk.i < cyc.length; }).forEach(function(mk){
+        var mx = xOf(mk.i).toFixed(1);
+        if (mk.hl) out += '<line x1="' + mx + '" y1="' + top + '" x2="' + mx + '" y2="' + base + '" stroke="#251840" stroke-width="2.5"/>';
+        if (mk.hl) out += '<text x="' + mx + '" y="' + (top - 6) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#251840">' + mk.fy + '</text>';
+    });
     SER.forEach(function(s, si){
         var pts = [];
         cyc.forEach(function(c, i){ if (has(c) && c[s.key] !== undefined && c[s.key] !== null) pts.push([xOf(i), yOf(+c[s.key] || 0), +c[s.key] || 0, c]); });
@@ -4881,8 +4887,27 @@ function _cfContractIncomeCumLinesHtml(accounts, cycles){
         pts.push({ end_date: c.end_date || d, prj: prj });   // labelled by the cycle's month, as the Bills Receivable chart
     });
     if (!pts.length) return '<div style="padding:20px;color:#8a94a3;font-size:12px;text-align:center;">No data yet</div>';
-    return _cfBankTiLinesSvg(pts, [ { key: 'act', col: '#0d3f7a', name: 'Actual cumulative Contract Income' },
-                                     { key: 'prj', col: '#b5540a', name: 'Projected cumulative Contract Income' } ], { fitW: window.innerWidth - 80 });
+    // Financial year (Apr-Mar) turnover: the March point of each year is highlighted and labelled with
+    // the Contract Income of that year = cumulative at this March less cumulative at the previous March.
+    // The project's last, part year is labelled at its last point.
+    var cumAt = function(q){ return q.prj !== undefined ? +q.prj : +q.act || 0; };
+    var marks = [], prevCum = 0;
+    pts.forEach(function(q, i){
+        var m = /^(\d{4})-(\d{2})/.exec(q.end_date || ''); if (!m) return;
+        var isMar = m[2] === '03', isLast = i === pts.length - 1;
+        if (!isMar && !isLast) return;
+        if (!isMar && Math.abs(cumAt(q) - prevCum) < 1) return;   // nothing billed after the last March
+        var y2 = isMar ? +m[1] : (+m[2] > 3 ? +m[1] + 1 : +m[1]);
+        marks.push({ i: i, hl: isMar, fy: 'FY ' + (y2 - 1) + '-' + String(y2).slice(2) + (isMar ? '' : ' (till project end)'), amt: cumAt(q) - prevCum });
+        if (isMar) prevCum = cumAt(q);
+    });
+    // Legend box: turnover of each financial year.
+    var fyBox = marks.length ? '<div style="display:flex;justify-content:flex-end;padding:2px 10px 0;"><div style="border:1.5px solid #251840;border-radius:4px;padding:5px 12px;font-family:Barlow Condensed,Arial;font-size:13px;color:#251840;background:#f7f5fb;">'
+        + '<div style="font-weight:700;margin-bottom:2px;"><span style="display:inline-block;width:3px;height:12px;background:#251840;margin-right:6px;vertical-align:middle;"></span>Financial Year Turnover (31 Mar year end)</div>'
+        + marks.map(function(mk){ return '<div style="display:flex;justify-content:space-between;gap:18px;"><span>' + mk.fy + '</span><b>' + _cfIndianComma(mk.amt / 100000) + ' L</b></div>'; }).join('')
+        + '</div></div>' : '';
+    return fyBox + _cfBankTiLinesSvg(pts, [ { key: 'act', col: '#0d3f7a', name: 'Actual cumulative Contract Income' },
+                                     { key: 'prj', col: '#b5540a', name: 'Projected cumulative Contract Income' } ], { fitW: window.innerWidth - 80, marks: marks });
 }
 
 function _cfRedrawContractIncomeBreakdown(){
