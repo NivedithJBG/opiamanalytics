@@ -1120,7 +1120,8 @@ class AccountsitemController extends Controller
                         <select id="accounttype'. $checkconditions . '" name="accounttype" class="form-control" >
                         <option value="">Select Account Type</option>';  
                
-                        $acnttypes=AccountTypes::find()->where(['Status'=>0])->andWhere(['NOT LIKE', 'name', 'Expense'])->all();
+                        // All account types, Expenses included (2026-12-03: an Expense head's own type must show when editing it).
+                        $acnttypes=AccountTypes::find()->where(['Status'=>0])->orderBy(['sortorder' => SORT_ASC])->all();
 
                         foreach($acnttypes AS $acnttype):
                             if($model->account_type == $acnttype->type_id):
@@ -1367,7 +1368,8 @@ class AccountsitemController extends Controller
 
         }
                                         
-        $groups=Accountsmaster::find()->where(['Status'=>0])->andWhere(['NOT LIKE', 'name', 'Project Expenditure'])->andWhere(['NOT LIKE', 'name', 'Corporate Expenditure'])->all();
+        // All account groups, the Expenditure groups included (2026-12-03), so an Expense head's group/sub-group shows when editing it.
+        $groups=Accountsmaster::find()->where(['Status'=>0])->all();
 
         foreach($groups AS $group):
             
@@ -1571,7 +1573,9 @@ class AccountsitemController extends Controller
                 }
 
                 //$sql = "DELETE FROM subgroup_accounts WHERE account_id='" . $model->id . "'";
-                $sql = "DELETE FROM subgroup_accounts WHERE account_id='" . $model->id . "' AND group_id!=1";
+                // Group 1 (Project Expenditure) is kept unless the edit form posts it again (it is shown
+                // in the edit form since 2026-12-03), then it is replaced like every other group.
+                $sql = "DELETE FROM subgroup_accounts WHERE account_id='" . $model->id . "'" . ((is_array($groups) && in_array('1', array_map('strval', $groups), true)) ? "" : " AND group_id!=1");
                 ///echo $sql;exit;
                 $command = $connection->createCommand($sql);            
                 $dataReader=$command->query();
