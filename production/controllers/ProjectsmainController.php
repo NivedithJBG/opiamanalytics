@@ -2647,9 +2647,7 @@ class ProjectsmainController extends Controller
             $history[] = ['end_date' => $e, 'bal' => round((float)$this->_cfFlowGroups($pid, $e)['bank'], 2)];
         }
         $projStart = (string)$db->createCommand("SELECT start_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar();
-        // Total bank credit (overdraft) limit sanctioned, in Lakhs (entered on the Bank chart).
-        $creditLimit = (float)$db->createCommand("SELECT target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key = 'bank_credit_limit'", [':p' => $pid])->queryScalar();
-        return ['error' => 'No', 'cycles' => $out, 'history' => $history, 'bank_now' => round($bankNow, 2), 'proj_start' => $projStart, 'credit_limit' => $creditLimit, 'adv_target' => round($advTarget, 2), 'adv_due' => round($advDue, 2)];
+        return ['error' => 'No', 'cycles' => $out, 'history' => $history, 'bank_now' => round($bankNow, 2), 'proj_start' => $projStart, 'adv_target' => round($advTarget, 2), 'adv_due' => round($advDue, 2)];
     }
 
     // Bank/Working Capital panel breakdown (Cashflow Dashboard popup):

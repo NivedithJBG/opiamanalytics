@@ -4104,13 +4104,6 @@ $(document).on('click', '.cf-bank-pencil', function(e){
     }
 });
 $(document).on('click', '.cf-bank-input', function(e){ e.stopPropagation(); });
-$(document).on('click', '#cf-bank-climit-save', function(e){
-    e.preventDefault(); e.stopPropagation();
-    var val = Math.abs(+$('#cf-bank-climit').val() || 0);
-    $.ajax({ type: 'POST', url: '../projectsmain/cfsavetarget', dataType: 'json', data: { metric_key: 'bank_credit_limit', target_value: val },
-        success: function(){ $.ajax({ type: 'POST', url: '../projectsmain/cfbankprojection', dataType: 'json',
-            success: function(d){ if (d && d.error === 'No') _cfShowBankTiLines(d.cycles || [], '', d); } }); } });
-});
 
 // Bank/Working Capital breakdown popup — a LINE chart (every other
 // breakdown popup on this dashboard is a bar chart), one point per
@@ -4306,7 +4299,6 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     }
     // Bank popup: zero line in the middle, surplus above, overdraft below (axis symmetric about 0).
     if (opts.yScale) maxV *= opts.yScale;   // headroom above the line: gentler ups and downs
-    if (opts.avgLine) { minV = Math.min(minV, +opts.avgLine.v || 0); maxV = Math.max(maxV, +opts.avgLine.v || 0); }
     if (bank) { var M = Math.max(Math.abs(minV), Math.abs(maxV)) || 100000; minV = -M; maxV = M; }
     // X axis = period (billing cycles), Y axis = value in Lakhs, with tick marks.
     var W = 660, H = 362, base = 270, top = 30, padL = bank ? 56 : 70, padR = bank ? 14 : 24;
@@ -4348,7 +4340,7 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     // Optional dashed horizontal reference line (e.g. the average), labelled at the right end.
     if (opts.avgLine) { var ay = yOf(+opts.avgLine.v || 0).toFixed(1);
         out += '<line x1="' + padL + '" y1="' + ay + '" x2="' + (W - padR) + '" y2="' + ay + '" stroke="' + opts.avgLine.col + '" stroke-width="2" stroke-dasharray="8 5"/>'
-            + '<text x="' + (W - padR - 4) + '" y="' + (+ay - 6) + '" text-anchor="end" font-size="12" font-weight="700" fill="' + opts.avgLine.col + '">' + (opts.avgLine.name || 'Avg') + ' ' + L(+opts.avgLine.v || 0) + '</text>'; }
+            + '<text x="' + (W - padR - 4) + '" y="' + (+ay - 6) + '" text-anchor="end" font-size="12" font-weight="700" fill="' + opts.avgLine.col + '">Avg ' + L(+opts.avgLine.v || 0) + '</text>'; }
     SER.forEach(function(s, si){
         var pts = [];
         cyc.forEach(function(c, i){ if (has(c) && c[s.key] !== undefined && c[s.key] !== null) pts.push([xOf(i), yOf(+c[s.key] || 0), +c[s.key] || 0, c]); });
@@ -4449,14 +4441,10 @@ function _cfShowBankTiLines(cycles, note, d){
         // One dot: green when the bank balance is positive, red when negative.
         + '<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;box-sizing:border-box;border:2.5px solid ' + ((+d.bank_now || 0) >= 0 ? '#1e8073' : '#d84a30') + ';background:#fff;margin-right:5px;vertical-align:middle;"></span>Actual Bank Balance</span>'
         + '<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:' + ((+d.bank_now || 0) >= 0 ? '#1e8073' : '#d84a30') + ';margin-right:5px;vertical-align:middle;"></span>Projected Bank Balance</span>'
-        // Total bank credit limit sanctioned (Lakhs): drawn as a dashed line at minus the limit.
-        + '<span><span style="display:inline-block;width:18px;border-top:2px dashed #7b3fa0;margin-right:5px;vertical-align:middle;"></span>Credit Limit (Lakhs): '
-        + '<input id="cf-bank-climit" type="number" step="any" min="0" value="' + (+d.credit_limit || 0) + '" style="width:70px;font-size:12px;padding:0 3px;border:1px solid #b0bec5;border-radius:2px;font-weight:700;">'
-        + ' <button type="button" id="cf-bank-climit-save" style="font-size:11px;padding:0 6px;cursor:pointer;">Save</button></span>'
         + '</div>'
         + '<div style="flex:1;min-height:0;display:flex;gap:12px;padding:8px 16px 16px;">'
         + '<div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;">'
-        + '<div style="flex:1;min-height:0;overflow:auto;">' + _cfBankTiLinesSvg(cycles, null, (+d.credit_limit || 0) > 0 ? { avgLine: { v: -(+d.credit_limit) * 100000, col: '#7b3fa0', name: 'Credit limit' } } : {}) + '</div></div>'
+        + '<div style="flex:1;min-height:0;overflow:auto;">' + _cfBankTiLinesSvg(cycles) + '</div></div>'
         // (Overdraft-per-cycle bar chart removed on request: only the bank balance line.)
         + '</div></div>';
     $('body').append(html);
