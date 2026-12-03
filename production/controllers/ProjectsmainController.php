@@ -2631,12 +2631,20 @@ class ProjectsmainController extends Controller
             "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key IN ('retention_pct', 'tds_pct')", [':p' => $pid]
         )->queryAll(\PDO::FETCH_KEY_PAIR);
         $netF = max(0.0, 1 - ((float)($pctR['retention_pct'] ?? 0) + (float)($pctR['tds_pct'] ?? 0)) / 100);
+        // Retention held on every projected bill is released on project completion (user, 2026-12-03):
+        // added to the receipt of the first cycle ending on/after the project end date (else the last).
+        $retPct = (float)($pctR['retention_pct'] ?? 0) / 100;
+        $gross = function($c) use ($cur, $billedOpen) { return ((int)$c['cycle'] === (int)$cur['cycle'] && $billedOpen > 0) ? $billedOpen : (float)($c['revenue'] ?? 0); };
+        $retTotal = 0.0; foreach ($cyc as $c) $retTotal += $gross($c) * $retPct;
+        $projEnd = substr((string)$db->createCommand("SELECT end_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar(), 0, 10);
+        $relCycle = (int)$cyc[count($cyc) - 1]['cycle'];
+        foreach ($cyc as $c) if ($projEnd && ($c['end_date'] ?? '') >= $projEnd) { $relCycle = (int)$c['cycle']; break; }
         $bal = $bankNow;
         $out = [];
         foreach ($cyc as $c) {
             $k = (int)$c['cycle'];
             $isOpen = $k === (int)$cur['cycle'];
-            $recv = (($isOpen && $billedOpen > 0) ? $billedOpen : (float)($c['revenue'] ?? 0)) * $netF;
+            $recv = $gross($c) * $netF + ($k === $relCycle ? $retTotal : 0);
             $cost = (float)$c['target'];
             $adv = $out ? 0.0 : $advDue;      // first projected cycle only: the unpaid part of the target
             $bal += $recv - $cost - $adv;
