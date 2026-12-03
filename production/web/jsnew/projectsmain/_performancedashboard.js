@@ -4911,7 +4911,7 @@ function _cfContractIncomeCumLinesHtml(accounts, cycles){
         if (!isMar && !isLast) return;
         if (!isMar && Math.abs(cumAt(q) - prevCum) < 1) return;   // nothing billed after the last March
         var y2 = isMar ? +m[1] : (+m[2] > 3 ? +m[1] + 1 : +m[1]);
-        marks.push({ i: i, hl: isMar, fy: 'FY ' + (y2 - 1) + '-' + String(y2).slice(2) + (isMar ? '' : ' (part year)'), amt: cumAt(q) - prevCum, amtTxt: _cfIndianComma((cumAt(q) - prevCum) / 100000) + ' L' });
+        marks.push({ i: i, hl: isMar, fy: 'FY ' + (y2 - 1) + '-' + String(y2).slice(2) + (isMar ? '' : ' (part year)'), amt: cumAt(q) - prevCum, amtTxt: ((cumAt(q) - prevCum) / 10000000).toFixed(2) + ' Cr' });
         if (isMar) prevCum = cumAt(q);
     });
     // Legend box inside the chart (upper left, above the rising line): turnover of each financial year.
