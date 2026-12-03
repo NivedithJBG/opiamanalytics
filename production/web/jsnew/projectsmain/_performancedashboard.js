@@ -4341,6 +4341,8 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     if (opts.avgLine) { var ay = yOf(+opts.avgLine.v || 0).toFixed(1);
         out += '<line x1="' + padL + '" y1="' + ay + '" x2="' + (W - padR) + '" y2="' + ay + '" stroke="' + opts.avgLine.col + '" stroke-width="2" stroke-dasharray="8 5"/>'
             + '<text x="' + (W - padR - 4) + '" y="' + (+ay - 6) + '" text-anchor="end" font-size="12" font-weight="700" fill="' + opts.avgLine.col + '">Avg ' + L(+opts.avgLine.v || 0) + '</text>'; }
+    // Optional note inside the plot: right side, centred in the space between the 0 line and the X axis.
+    if (opts.note) out += '<text x="' + (padL + (W - padL - padR) * 0.78).toFixed(1) + '" y="' + ((yOf(0) + base) / 2 + 5).toFixed(1) + '" text-anchor="middle" font-size="15" font-weight="700" fill="#251840">' + opts.note + '</text>';
     SER.forEach(function(s, si){
         var pts = [];
         cyc.forEach(function(c, i){ if (has(c) && c[s.key] !== undefined && c[s.key] !== null) pts.push([xOf(i), yOf(+c[s.key] || 0), +c[s.key] || 0, c]); });
@@ -4449,11 +4451,10 @@ function _cfShowBankTiLines(cycles, note, d){
         // Red = overdraft, green = surplus; hollow dot = the opening balance.
         + '<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#d84a30;margin-right:5px;vertical-align:middle;"></span>Overdraft</span>'
         + '<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#1e8073;margin-right:5px;vertical-align:middle;"></span>Surplus</span>'
-        + '<span style="margin-left:auto;font-weight:700;color:#251840;font-size:13px;">Average Funding Required: ' + (odAvg / 100000).toFixed(2) + ' L</span>'
         + '</div>'
         + '<div style="flex:1;min-height:0;display:flex;gap:12px;padding:8px 16px 16px;">'
         + '<div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;">'
-        + '<div style="flex:1;min-height:0;overflow:auto;">' + _cfBankTiLinesSvg(cycles) + '</div></div>'
+        + '<div style="flex:1;min-height:0;overflow:auto;">' + _cfBankTiLinesSvg(cycles, null, odAvg ? { note: 'Average Funding Required: ' + (odAvg / 100000).toFixed(2) + ' L' } : {}) + '</div></div>'
         // (Overdraft-per-cycle bar chart removed on request: only the bank balance line.)
         + '</div></div>';
     $('body').append(html);
