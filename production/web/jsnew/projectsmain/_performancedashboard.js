@@ -4283,6 +4283,8 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     var has = function(){ return true; };
     // Bank popup: projected bank balance after each cycle, red below 0 (overdraft), green at or above 0.
     var SER = ser || [ { key: 'bal', col: '#1e8073', name: 'Bank balance' } ];
+    // TEMPORARY (2026-12-03): lowest balance within each cycle (all cost out before the receipt).
+    if (!ser && cyc.some(function(c){ return c.low !== undefined; })) SER = SER.concat([ { key: 'low', col: '#7b3fa0', name: 'Lowest during cycle', dash: true } ]);
     var bank = !ser, RED = '#d84a30', GRN = '#1e8073';
     var gapOf = function(c){ return -(+c.bal || 0); };
     cyc = _cfTrimZeroTail(cyc, function(c){ return SER.map(function(s){ return c[s.key]; }); });
@@ -4353,12 +4355,12 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
                 var t = d0 / (d0 - d1), xm = p0[0] + (p1[0] - p0[0]) * t, ym = p0[1] + (p1[1] - p0[1]) * t;
                 seg(p0[0], p0[1], xm, ym, d0 > 0 ? RED : GRN); seg(xm, ym, p1[0], p1[1], d1 > 0 ? RED : GRN);
             }
-        } else if (pts.length > 1) out += '<polyline points="' + pts.map(function(p){ return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + s.col + '" stroke-width="3"/>';
+        } else if (pts.length > 1) out += '<polyline points="' + pts.map(function(p){ return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + s.col + '" stroke-width="3"' + (s.dash ? ' stroke-dasharray="7 5"' : '') + '/>';
         pts.forEach(function(p, pi){
             var pc = (bank && s.key === 'bal') ? (gapOf(p[3]) > 0 ? RED : GRN) : s.col;
             out += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="5" fill="' + (p[3].actual ? '#fff' : pc) + '" stroke="' + pc + '" stroke-width="' + (p[3].actual ? 2.5 : 0) + '"><title>' + s.name + ' ' + L(p[2]) + ' L' + (p[3].actual ? ' (actual)' : ' (projected)') + '</title></circle>'
                 // At each cycle the higher value is labelled above its point, the other below.
-                + ('<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + (function(){ var ci = cyc.indexOf(p[3]); if (lblEvery > 1 && (cyc.length - 1 - ci) % 2) return 20; var o = SER.length > 1 ? +p[3][SER[1 - si].key] || 0 : -Infinity; return (p[2] > o || (p[2] === o && si === 0)) ? -10 : 19; })()).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="' + pc + '">' + L(p[2]) + '</text>');
+                + ('<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + (function(){ var ci = cyc.indexOf(p[3]); if (SER.length === 1 && lblEvery > 1 && (cyc.length - 1 - ci) % 2) return 20; var o = SER.length > 1 ? +p[3][SER[1 - si].key] || 0 : -Infinity; return (p[2] > o || (p[2] === o && si === 0)) ? -10 : 19; })()).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="' + pc + '">' + L(p[2]) + '</text>');
         });
     });
     cyc.forEach(function(c, i){
@@ -4431,6 +4433,9 @@ function _cfShowBankTiLines(cycles, note, d){
     cycles = (d.history || []).map(function(h){ return { end_date: h.end_date, bal: +h.bal || 0, actual: true }; })
         .concat([{ end_date: today, bal: +d.bank_now || 0, actual: true, current: true, start_label: _cfMonYY(d.proj_start) }])
         .concat((cycles || []).map(function(c){ var o = $.extend({}, c); o.current = false; return o; }));
+    // TEMPORARY: lowest balance within each projected cycle = balance at its start - its cost (and advances).
+    var prevBal = +d.bank_now || 0;
+    cycles.forEach(function(c){ if (c.actual) return; c.low = prevBal - (+c.cost || 0) - (+c.adv || 0); prevBal = +c.bal || 0; });
     $('#cf-bank-ti-win').remove();
     var winW = Math.min(860, window.innerWidth - 20), winH = 470;
     var html = '<div id="cf-bank-ti-win" style="position:fixed;left:' + Math.max(10, (window.innerWidth - winW) / 2) + 'px;top:' + Math.max(10, (window.innerHeight - winH) / 2) + 'px;width:' + winW + 'px;height:' + winH + 'px;min-width:360px;min-height:260px;max-width:98vw;resize:both;background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:200600;display:flex;flex-direction:column;overflow:hidden;">'
@@ -4441,6 +4446,7 @@ function _cfShowBankTiLines(cycles, note, d){
         // One dot: green when the bank balance is positive, red when negative.
         + '<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;box-sizing:border-box;border:2.5px solid ' + ((+d.bank_now || 0) >= 0 ? '#1e8073' : '#d84a30') + ';background:#fff;margin-right:5px;vertical-align:middle;"></span>Actual Bank Balance</span>'
         + '<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:' + ((+d.bank_now || 0) >= 0 ? '#1e8073' : '#d84a30') + ';margin-right:5px;vertical-align:middle;"></span>Projected Bank Balance</span>'
+        + '<span><span style="display:inline-block;width:18px;border-top:3px dashed #7b3fa0;margin-right:5px;vertical-align:middle;"></span>Lowest during cycle (all cost paid before the receipt)</span>'
         + '</div>'
         + '<div style="flex:1;min-height:0;display:flex;gap:12px;padding:8px 16px 16px;">'
         + '<div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;">'
