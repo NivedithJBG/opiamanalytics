@@ -4346,19 +4346,19 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     // Optional highlighted vertical lines (e.g. financial year end) with a two-line label at the top.
     (opts.marks || []).filter(function(mk){ return mk.i < cyc.length; }).forEach(function(mk){
         var mx = xOf(mk.i).toFixed(1);
-        if (mk.hl) out += '<line x1="' + mx + '" y1="' + top + '" x2="' + mx + '" y2="' + base + '" stroke="#251840" stroke-width="2.5"/>';
-        if (mk.hl) out += '<text x="' + mx + '" y="' + (top - 6) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#251840">' + mk.fy + '</text>';
+        if (mk.hl) out += '<line x1="' + mx + '" y1="' + top + '" x2="' + mx + '" y2="' + base + '" stroke="#1e8073" stroke-width="1.5"/>';
+        if (mk.hl) out += '<text x="' + mx + '" y="' + (top - 6) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#1e8073">' + mk.fy + '</text>';
     });
-    // Optional legend box inside the plot, upper left (x from 14% of the plot width).
+    // Optional legend box inside the plot, bottom right: light grey, lightly bordered.
     if (opts.box) {
-        var bw = 270, bh = 26 + opts.box.rows.length * 18, bx = padL + (W - padL - padR) * 0.14, by = top + 8;
-        out += '<rect x="' + bx.toFixed(1) + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="4" fill="#f7f5fb" stroke="#251840" stroke-width="1.5"/>'
-            + '<rect x="' + (bx + 10).toFixed(1) + '" y="' + (by + 8) + '" width="3" height="12" fill="#251840"/>'
-            + '<text x="' + (bx + 18).toFixed(1) + '" y="' + (by + 18) + '" font-size="12" font-weight="700" fill="#251840">' + opts.box.title + '</text>';
+        var bw = 310, bh = 26 + opts.box.rows.length * 18, bx = W - padR - bw - 10, by = base - bh - 10;
+        out += '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw + '" height="' + bh + '" rx="4" fill="#f4f5f7" stroke="#c9ced6" stroke-width="1"/>'
+            + '<rect x="' + (bx + 10).toFixed(1) + '" y="' + (by + 8).toFixed(1) + '" width="3" height="12" fill="#1e8073"/>'
+            + '<text x="' + (bx + 18).toFixed(1) + '" y="' + (by + 18).toFixed(1) + '" font-size="12" font-weight="700" fill="#555">' + opts.box.title + '</text>';
         opts.box.rows.forEach(function(r, ri){
-            var ry = by + 38 + ri * 18;
-            out += '<text x="' + (bx + 10).toFixed(1) + '" y="' + ry + '" font-size="12" fill="#251840">' + r[0] + '</text>'
-                + '<text x="' + (bx + bw - 10).toFixed(1) + '" y="' + ry + '" text-anchor="end" font-size="12" font-weight="700" fill="#251840">' + r[1] + '</text>';
+            var ry = (by + 38 + ri * 18).toFixed(1);
+            out += '<text x="' + (bx + 10).toFixed(1) + '" y="' + ry + '" font-size="12" fill="#666">' + r[0] + '</text>'
+                + '<text x="' + (bx + bw - 10).toFixed(1) + '" y="' + ry + '" text-anchor="end" font-size="12" font-weight="700" fill="#555">' + r[1] + '</text>';
         });
     }
     SER.forEach(function(s, si){
