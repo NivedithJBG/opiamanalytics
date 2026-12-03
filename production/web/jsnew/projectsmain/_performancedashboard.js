@@ -4349,6 +4349,18 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
         if (mk.hl) out += '<line x1="' + mx + '" y1="' + top + '" x2="' + mx + '" y2="' + base + '" stroke="#251840" stroke-width="2.5"/>';
         if (mk.hl) out += '<text x="' + mx + '" y="' + (top - 6) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#251840">' + mk.fy + '</text>';
     });
+    // Optional legend box inside the plot, upper left (x from 14% of the plot width).
+    if (opts.box) {
+        var bw = 270, bh = 26 + opts.box.rows.length * 18, bx = padL + (W - padL - padR) * 0.14, by = top + 8;
+        out += '<rect x="' + bx.toFixed(1) + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="4" fill="#f7f5fb" stroke="#251840" stroke-width="1.5"/>'
+            + '<rect x="' + (bx + 10).toFixed(1) + '" y="' + (by + 8) + '" width="3" height="12" fill="#251840"/>'
+            + '<text x="' + (bx + 18).toFixed(1) + '" y="' + (by + 18) + '" font-size="12" font-weight="700" fill="#251840">' + opts.box.title + '</text>';
+        opts.box.rows.forEach(function(r, ri){
+            var ry = by + 38 + ri * 18;
+            out += '<text x="' + (bx + 10).toFixed(1) + '" y="' + ry + '" font-size="12" fill="#251840">' + r[0] + '</text>'
+                + '<text x="' + (bx + bw - 10).toFixed(1) + '" y="' + ry + '" text-anchor="end" font-size="12" font-weight="700" fill="#251840">' + r[1] + '</text>';
+        });
+    }
     SER.forEach(function(s, si){
         var pts = [];
         cyc.forEach(function(c, i){ if (has(c) && c[s.key] !== undefined && c[s.key] !== null) pts.push([xOf(i), yOf(+c[s.key] || 0), +c[s.key] || 0, c]); });
@@ -4901,13 +4913,10 @@ function _cfContractIncomeCumLinesHtml(accounts, cycles){
         marks.push({ i: i, hl: isMar, fy: 'FY ' + (y2 - 1) + '-' + String(y2).slice(2) + (isMar ? '' : ' (till project end)'), amt: cumAt(q) - prevCum });
         if (isMar) prevCum = cumAt(q);
     });
-    // Legend box: turnover of each financial year.
-    var fyBox = marks.length ? '<div style="display:flex;justify-content:flex-end;padding:2px 10px 0;"><div style="border:1.5px solid #251840;border-radius:4px;padding:5px 12px;font-family:Barlow Condensed,Arial;font-size:13px;color:#251840;background:#f7f5fb;">'
-        + '<div style="font-weight:700;margin-bottom:2px;"><span style="display:inline-block;width:3px;height:12px;background:#251840;margin-right:6px;vertical-align:middle;"></span>Financial Year Turnover (31 Mar year end)</div>'
-        + marks.map(function(mk){ return '<div style="display:flex;justify-content:space-between;gap:18px;"><span>' + mk.fy + '</span><b>' + _cfIndianComma(mk.amt / 100000) + ' L</b></div>'; }).join('')
-        + '</div></div>' : '';
-    return fyBox + _cfBankTiLinesSvg(pts, [ { key: 'act', col: '#0d3f7a', name: 'Actual cumulative Contract Income' },
-                                     { key: 'prj', col: '#b5540a', name: 'Projected cumulative Contract Income' } ], { fitW: window.innerWidth - 80, marks: marks });
+    // Legend box inside the chart (upper left, above the rising line): turnover of each financial year.
+    var fyBox = marks.length ? { title: 'Financial Year Turnover (31 Mar year end)', rows: marks.map(function(mk){ return [mk.fy, _cfIndianComma(mk.amt / 100000) + ' L']; }) } : null;
+    return _cfBankTiLinesSvg(pts, [ { key: 'act', col: '#0d3f7a', name: 'Actual cumulative Contract Income' },
+                                     { key: 'prj', col: '#b5540a', name: 'Projected cumulative Contract Income' } ], { fitW: window.innerWidth - 80, marks: marks, box: fyBox });
 }
 
 function _cfRedrawContractIncomeBreakdown(){
