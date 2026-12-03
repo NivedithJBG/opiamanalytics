@@ -2641,9 +2641,14 @@ class ProjectsmainController extends Controller
         foreach ($cyc as $c) if ($projEnd && ($c['end_date'] ?? '') >= $projEnd) { $relCycle = (int)$c['cycle']; break; }
         // TEMPORARY what-if (user, 2026-12-03): Rs 2 Cr mobilisation advance received into the bank
         // today (opening balance -2.25 Cr -> -0.25 Cr). No recovery in the first 4 months; then
-        // 9.26% of each bill (advance + interest) from the bills of months 5 to 23.
-        $mobAdv = 20000000.0; $mobPct = 0.0926;
+        // Rs 2.20 Cr (advance + interest) recovered from the bills of months 5 to 23, as one flat %
+        // of each bill (2.20 Cr / total of those bills).
+        $mobAdv = 20000000.0; $mobTotal = 22000000.0;
         $mobStart = new \DateTime(substr((string)$db->createCommand("SELECT start_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar(), 0, 10));
+        $mobMo = function($c) use ($mobStart) { $ed = new \DateTime(substr((string)$c['end_date'], 0, 10));
+            return ((int)$ed->format('Y') - (int)$mobStart->format('Y')) * 12 + (int)$ed->format('n') - (int)$mobStart->format('n') + 1; };
+        $mobBase = 0.0; foreach ($cyc as $c) { $m = $mobMo($c); if ($m >= 5 && $m <= 23) $mobBase += $gross($c); }
+        $mobPct = $mobBase > 0 ? $mobTotal / $mobBase : 0.0;
         $bankNow += $mobAdv;
         $bal = $bankNow;
         $out = [];
@@ -2651,8 +2656,7 @@ class ProjectsmainController extends Controller
             $k = (int)$c['cycle'];
             $isOpen = $k === (int)$cur['cycle'];
             $recv = $gross($c) * $netF + ($k === $relCycle ? $retTotal : 0);
-            $ed = new \DateTime(substr((string)$c['end_date'], 0, 10));
-            $mo = ((int)$ed->format('Y') - (int)$mobStart->format('Y')) * 12 + (int)$ed->format('n') - (int)$mobStart->format('n') + 1;
+            $mo = $mobMo($c);
             if ($mo >= 5 && $mo <= 23) { $recv -= $gross($c) * $mobPct; }
             $cost = (float)$c['target'];
             $adv = $out ? 0.0 : $advDue;      // first projected cycle only: the unpaid part of the target
