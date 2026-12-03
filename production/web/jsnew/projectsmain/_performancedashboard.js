@@ -4436,13 +4436,9 @@ function _cfShowBankTiLines(cycles, note, d){
     // client's payment arrives (peak funding requirement per cycle).
     var prevBal = +d.bank_now || 0;
     cycles.forEach(function(c){ if (c.actual) return; var end = +c.bal || 0; c.bal = prevBal - (+c.cost || 0) - (+c.adv || 0); prevBal = end; });
-    // Average Funding Required = mean overdraft of the projected cycles in overdraft, leaving out
-    // abrupt peaks (an overdraft deeper than 1.5 x the plain average of all overdraft cycles).
+    // Average Funding Required = mean overdraft of the projected cycles in overdraft (peaks included).
     var odv = cycles.filter(function(c){ return !c.actual && (+c.bal || 0) < 0; }).map(function(c){ return -(+c.bal); });
-    var odAvg0 = odv.length ? odv.reduce(function(a, b){ return a + b; }, 0) / odv.length : 0, odCap = odAvg0 * 1.5;
-    var odKeep = odv.filter(function(v){ return v <= odCap; });
-    var odAvg = odKeep.length ? odKeep.reduce(function(a, b){ return a + b; }, 0) / odKeep.length : 0;
-    var odNote = odKeep.length < odv.length ? ' (excl. peaks above ' + (odCap / 100000).toFixed(0) + ' L)' : '';
+    var odAvg = odv.length ? odv.reduce(function(a, b){ return a + b; }, 0) / odv.length : 0;
     $('#cf-bank-ti-win').remove();
     var winW = Math.min(860, window.innerWidth - 20), winH = 470;
     var html = '<div id="cf-bank-ti-win" style="position:fixed;left:' + Math.max(10, (window.innerWidth - winW) / 2) + 'px;top:' + Math.max(10, (window.innerHeight - winH) / 2) + 'px;width:' + winW + 'px;height:' + winH + 'px;min-width:360px;min-height:260px;max-width:98vw;resize:both;background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:200600;display:flex;flex-direction:column;overflow:hidden;">'
@@ -4451,11 +4447,9 @@ function _cfShowBankTiLines(cycles, note, d){
         + '<button type="button" id="cf-bank-ti-close" style="background:none;border:none;font-size:20px;cursor:pointer;color:#fff;line-height:1;">&times;</button></div>'
         + '<div style="flex:none;display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 16px 0;font-family:Barlow Condensed,Arial;font-size:12px;color:#111;">'
         // Red = overdraft, green = surplus; hollow dot = the opening balance.
-        + '<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;box-sizing:border-box;border:2.5px solid ' + ((+d.bank_now || 0) >= 0 ? '#1e8073' : '#d84a30') + ';background:#fff;margin-right:5px;vertical-align:middle;"></span>Opening Balance: <b>' + ((+d.bank_now || 0) / 100000).toFixed(2) + ' L</b></span>'
         + '<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#d84a30;margin-right:5px;vertical-align:middle;"></span>Overdraft</span>'
         + '<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#1e8073;margin-right:5px;vertical-align:middle;"></span>Surplus</span>'
-        + '<span style="color:#5a6e8c;">(lowest balance in each cycle, just before the client payment)</span>'
-        + '<span style="margin-left:auto;font-weight:700;color:#251840;font-size:13px;">Average Funding Required: ' + (odAvg / 100000).toFixed(2) + ' L' + odNote + '</span>'
+        + '<span style="margin-left:auto;font-weight:700;color:#251840;font-size:13px;">Average Funding Required: ' + (odAvg / 100000).toFixed(2) + ' L</span>'
         + '</div>'
         + '<div style="flex:1;min-height:0;display:flex;gap:12px;padding:8px 16px 16px;">'
         + '<div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;">'
