@@ -4348,7 +4348,7 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
         var mx = xOf(mk.i).toFixed(1);
         if (mk.hl) out += '<line x1="' + mx + '" y1="' + top + '" x2="' + mx + '" y2="' + base + '" stroke="#1e8073" stroke-width="1.5"/>';
         // Label at the top: the financial year and its turnover (the last, part year right-aligned at its point).
-        out += '<text x="' + mx + '" y="' + (mk.hl ? top - 6 : top + 14) + '" text-anchor="' + (mk.hl ? 'middle' : 'end') + '" font-size="11" font-weight="700" fill="#1e8073">' + mk.fy + (mk.amtTxt ? ': ' + mk.amtTxt : '') + '</text>';
+        out += '<text x="' + mx + '" y="' + (mk.hl ? top - 6 : top + 14) + '" text-anchor="' + (mk.hl ? 'middle' : 'end') + '" font-size="12" font-weight="500" fill="#1e8073">' + mk.fy + (mk.amtTxt ? ': <tspan font-weight="800">' + mk.amtTxt + '</tspan>' : '') + '</text>';
     });
     // Optional legend box inside the plot, bottom right: light grey, lightly bordered.
     if (opts.box) {
@@ -4908,7 +4908,7 @@ function _cfContractIncomeCumLinesHtml(accounts, cycles){
     pts.forEach(function(q, i){
         var m = /^(\d{4})-(\d{2})/.exec(q.end_date || ''); if (!m) return;
         var isMar = m[2] === '03', isLast = i === pts.length - 1;
-        if (!isMar && !isLast) return;
+        if (!isMar) return;   // March (FY end) points only; the part year after the last March is not labelled
         if (!isMar && Math.abs(cumAt(q) - prevCum) < 1) return;   // nothing billed after the last March
         var y2 = isMar ? +m[1] : (+m[2] > 3 ? +m[1] + 1 : +m[1]);
         marks.push({ i: i, hl: isMar, fy: 'FY ' + (y2 - 1) + '-' + String(y2).slice(2) + (isMar ? '' : ' (part year)'), amt: cumAt(q) - prevCum, amtTxt: ((cumAt(q) - prevCum) / 10000000).toFixed(2) + ' Cr' });
