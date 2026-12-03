@@ -2640,9 +2640,12 @@ class ProjectsmainController extends Controller
         $relCycle = (int)$cyc[count($cyc) - 1]['cycle'];
         foreach ($cyc as $c) if ($projEnd && ($c['end_date'] ?? '') >= $projEnd) { $relCycle = (int)$c['cycle']; break; }
         // TEMPORARY what-if (user, 2026-12-03): Rs 2 Cr mobilisation advance received into the bank
-        // today (opening balance -2.25 Cr -> -0.25 Cr), recovered at 17.38% of each bill from the 5th
-        // to the 23rd month of the project, until the full 2 Cr is recovered.
-        $mobAdv = 20000000.0; $mobPct = 0.1738; $mobRec = 0.0;
+        // today (opening balance -2.25 Cr -> -0.25 Cr). No recovery in the first 4 months; then
+        // 2 Cr + simple interest @10% for 19 months, in 19 equal deductions from the bills of
+        // months 5 to 23.
+        $mobAdv = 20000000.0; $mobRec = 0.0;
+        $mobTotal = $mobAdv * (1 + 0.10 * 19 / 12);
+        $mobInst = $mobTotal / 19;
         $mobStart = new \DateTime(substr((string)$db->createCommand("SELECT start_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar(), 0, 10));
         $bankNow += $mobAdv;
         $bal = $bankNow;
@@ -2653,7 +2656,7 @@ class ProjectsmainController extends Controller
             $recv = $gross($c) * $netF + ($k === $relCycle ? $retTotal : 0);
             $ed = new \DateTime(substr((string)$c['end_date'], 0, 10));
             $mo = ((int)$ed->format('Y') - (int)$mobStart->format('Y')) * 12 + (int)$ed->format('n') - (int)$mobStart->format('n') + 1;
-            if ($mo >= 5 && $mo <= 23) { $d = min($gross($c) * $mobPct, $mobAdv - $mobRec); $mobRec += $d; $recv -= $d; }
+            if ($mo >= 5 && $mo <= 23) { $d = min($mobInst, $mobTotal - $mobRec); $mobRec += $d; $recv -= $d; }
             $cost = (float)$c['target'];
             $adv = $out ? 0.0 : $advDue;      // first projected cycle only: the unpaid part of the target
             $bal += $recv - $cost - $adv;
