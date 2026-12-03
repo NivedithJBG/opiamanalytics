@@ -2625,12 +2625,12 @@ class ProjectsmainController extends Controller
         $billedOpen = $ci ? (float)$db->createCommand(
             "SELECT COALESCE(SUM(amount), 0) FROM journalvoucher WHERE creditacnt = :c AND project_id = :p AND COALESCE(delete_status, 0) = 0 AND date >= :s",
             [':c' => (int)$ci, ':p' => $pid, ':s' => $cur['start']])->queryScalar() : 0;
-        // Net receipt (agreed 2026-12-03): the client pays each bill less TDS % (project form).
-        // Retention is NOT deducted (user decision).
-        $tdsPct = (float)$db->createCommand(
-            "SELECT target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key = 'tds_pct'", [':p' => $pid]
-        )->queryScalar();
-        $netF = max(0.0, 1 - $tdsPct / 100);
+        // Net receipt (agreed 2026-12-03): the client pays each bill less Retention % and TDS %
+        // (project form). Retention is not released within the projection.
+        $pctR = $db->createCommand(
+            "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key IN ('retention_pct', 'tds_pct')", [':p' => $pid]
+        )->queryAll(\PDO::FETCH_KEY_PAIR);
+        $netF = max(0.0, 1 - ((float)($pctR['retention_pct'] ?? 0) + (float)($pctR['tds_pct'] ?? 0)) / 100);
         $bal = $bankNow;
         $out = [];
         foreach ($cyc as $c) {
