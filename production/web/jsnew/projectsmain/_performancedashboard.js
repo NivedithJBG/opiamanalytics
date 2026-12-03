@@ -4454,7 +4454,7 @@ function _cfShowBankTiLines(cycles, note, d){
         + '</div>'
         + '<div style="flex:1;min-height:0;display:flex;gap:12px;padding:8px 16px 16px;">'
         + '<div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;">'
-        + '<div style="flex:1;min-height:0;overflow:auto;">' + _cfBankTiLinesSvg(cycles, null, odAvg ? { note: 'Average Funding Required: ' + (odAvg / 100000).toFixed(2) + ' L' } : {}) + '</div></div>'
+        + '<div style="flex:1;min-height:0;overflow:auto;">' + _cfBankTiLinesSvg(cycles, null, odAvg ? { note: 'Average Funding Required: ' + (odAvg / 100000).toFixed(0) + ' L' } : {}) + '</div></div>'
         // (Overdraft-per-cycle bar chart removed on request: only the bank balance line.)
         + '</div></div>';
     $('body').append(html);
