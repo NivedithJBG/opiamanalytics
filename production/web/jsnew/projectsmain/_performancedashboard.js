@@ -4347,7 +4347,8 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     (opts.marks || []).filter(function(mk){ return mk.i < cyc.length; }).forEach(function(mk){
         var mx = xOf(mk.i).toFixed(1);
         if (mk.hl) out += '<line x1="' + mx + '" y1="' + top + '" x2="' + mx + '" y2="' + base + '" stroke="#1e8073" stroke-width="1.5"/>';
-        if (mk.hl) out += '<text x="' + mx + '" y="' + (top - 6) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#1e8073">' + mk.fy + '</text>';
+        // Label at the top: the financial year and its turnover (the last, part year right-aligned at its point).
+        out += '<text x="' + mx + '" y="' + (top - 6) + '" text-anchor="' + (mk.hl ? 'middle' : 'end') + '" font-size="11" font-weight="700" fill="#1e8073">' + mk.fy + (mk.amtTxt ? ': ' + mk.amtTxt : '') + '</text>';
     });
     // Optional legend box inside the plot, bottom right: light grey, lightly bordered.
     if (opts.box) {
@@ -4910,13 +4911,13 @@ function _cfContractIncomeCumLinesHtml(accounts, cycles){
         if (!isMar && !isLast) return;
         if (!isMar && Math.abs(cumAt(q) - prevCum) < 1) return;   // nothing billed after the last March
         var y2 = isMar ? +m[1] : (+m[2] > 3 ? +m[1] + 1 : +m[1]);
-        marks.push({ i: i, hl: isMar, fy: 'FY ' + (y2 - 1) + '-' + String(y2).slice(2) + (isMar ? '' : ' (till project end)'), amt: cumAt(q) - prevCum });
+        marks.push({ i: i, hl: isMar, fy: 'FY ' + (y2 - 1) + '-' + String(y2).slice(2) + (isMar ? '' : ' (till project end)'), amt: cumAt(q) - prevCum, amtTxt: _cfIndianComma((cumAt(q) - prevCum) / 100000) + ' L' });
         if (isMar) prevCum = cumAt(q);
     });
     // Legend box inside the chart (upper left, above the rising line): turnover of each financial year.
     var fyBox = marks.length ? { title: 'Financial Year Turnover (31 Mar year end)', rows: marks.map(function(mk){ return [mk.fy, _cfIndianComma(mk.amt / 100000) + ' L']; }) } : null;
     return _cfBankTiLinesSvg(pts, [ { key: 'act', col: '#0d3f7a', name: 'Actual cumulative Contract Income' },
-                                     { key: 'prj', col: '#b5540a', name: 'Projected cumulative Contract Income' } ], { fitW: window.innerWidth - 80, marks: marks, box: fyBox });
+                                     { key: 'prj', col: '#b5540a', name: 'Projected cumulative Contract Income' } ], { fitW: window.innerWidth - 80, marks: marks });
 }
 
 function _cfRedrawContractIncomeBreakdown(){
