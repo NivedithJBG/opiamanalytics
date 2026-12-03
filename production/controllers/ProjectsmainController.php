@@ -2625,12 +2625,18 @@ class ProjectsmainController extends Controller
         $billedOpen = $ci ? (float)$db->createCommand(
             "SELECT COALESCE(SUM(amount), 0) FROM journalvoucher WHERE creditacnt = :c AND project_id = :p AND COALESCE(delete_status, 0) = 0 AND date >= :s",
             [':c' => (int)$ci, ':p' => $pid, ':s' => $cur['start']])->queryScalar() : 0;
+        // Net receipt (agreed 2026-12-03): the client pays each bill less Retention % and TDS %
+        // (project form). Retention is not released within the projection.
+        $pctR = $db->createCommand(
+            "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key IN ('retention_pct', 'tds_pct')", [':p' => $pid]
+        )->queryAll(PDO::FETCH_KEY_PAIR);
+        $netF = max(0.0, 1 - ((float)($pctR['retention_pct'] ?? 0) + (float)($pctR['tds_pct'] ?? 0)) / 100);
         $bal = $bankNow;
         $out = [];
         foreach ($cyc as $c) {
             $k = (int)$c['cycle'];
             $isOpen = $k === (int)$cur['cycle'];
-            $recv = ($isOpen && $billedOpen > 0) ? $billedOpen : (float)($c['revenue'] ?? 0);
+            $recv = (($isOpen && $billedOpen > 0) ? $billedOpen : (float)($c['revenue'] ?? 0)) * $netF;
             $cost = (float)$c['target'];
             $adv = $out ? 0.0 : $advDue;      // first projected cycle only: the unpaid part of the target
             $bal += $recv - $cost - $adv;
