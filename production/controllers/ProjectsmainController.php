@@ -2629,7 +2629,7 @@ class ProjectsmainController extends Controller
         // (project form). Retention is not released within the projection.
         $pctR = $db->createCommand(
             "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key IN ('retention_pct', 'tds_pct')", [':p' => $pid]
-        )->queryAll(PDO::FETCH_KEY_PAIR);
+        )->queryAll(\PDO::FETCH_KEY_PAIR);
         $netF = max(0.0, 1 - ((float)($pctR['retention_pct'] ?? 0) + (float)($pctR['tds_pct'] ?? 0)) / 100);
         $bal = $bankNow;
         $out = [];
