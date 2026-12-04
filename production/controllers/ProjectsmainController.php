@@ -2648,7 +2648,7 @@ class ProjectsmainController extends Controller
         $mobMo = function($c) use ($mobStart) { $ed = new \DateTime(substr((string)$c['end_date'], 0, 10));
             return ((int)$ed->format('Y') - (int)$mobStart->format('Y')) * 12 + (int)$ed->format('n') - (int)$mobStart->format('n') + 1; };
         $mobInst = $mobTotal / 19;   // equal deduction per bill (~11.58 L)
-        $bankNow += $mobAdv;
+        // (user, 2026-12-04): the bank opening balance already includes the advance - not added again.
         $bal = $bankNow;
         $out = [];
         foreach ($cyc as $c) {
