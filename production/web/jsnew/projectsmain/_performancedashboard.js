@@ -4511,9 +4511,9 @@ function _cfShowBankTable(){
     var f = function(v){ var s = Math.abs(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); return v < -0.004 ? '<span style="color:#c0392b;">(' + s + ')</span>' : s; };
     var tot = { out: 0, gross: 0, tds: 0, mob: 0, net: 0 };
     rows.forEach(function(r){ for (var k in tot) tot[k] += r[k]; });
-    var th = 'style="position:sticky;top:0;background:#37475a;color:#fff;padding:6px 8px;border:1px solid #2a3644;font-weight:700;text-align:center;white-space:nowrap;"';
-    var td = 'padding:4px 8px;border:1px solid #d5dbe3;text-align:right;white-space:nowrap;';
-    var h = '<table style="border-collapse:collapse;font-family:Arial;font-size:12px;width:100%;">'
+    var th = 'style="position:sticky;top:0;background:#37475a;color:#fff;padding:0.35em 0.6em;border:1px solid #2a3644;font-weight:700;text-align:center;white-space:nowrap;line-height:1.15;"';
+    var td = 'padding:0.18em 0.6em;border:1px solid #d5dbe3;text-align:right;white-space:nowrap;';
+    var h = '<table id="cf-bank-tbl" style="border-collapse:collapse;font-family:Arial;font-size:12px;width:100%;">'
         + '<thead><tr><th ' + th + '>#</th><th ' + th + '>Cycle end</th><th ' + th + '>Opening<br>balance</th><th ' + th + '>Cash outflow<br>(total)</th>'
         + '<th ' + th + '>Balance before<br>receipt</th><th ' + th + '>Bills<br>receivable</th><th ' + th + '>TDS</th><th ' + th + '>Mob. advance<br>recovery</th>'
         + '<th ' + th + '>Net<br>receipt</th><th ' + th + '>Net bank<br>balance</th></tr></thead><tbody>';
@@ -4529,16 +4529,27 @@ function _cfShowBankTable(){
         + '<td ' + tf + '>' + f(tot.gross) + '</td><td ' + tf + '>' + f(tot.tds) + '</td><td ' + tf + '>' + f(tot.mob) + '</td><td ' + tf + '>' + f(tot.net) + '</td>'
         + '<td ' + tf + '>' + (rows.length ? f(rows[rows.length - 1].bal) : '') + '</td></tr></tfoot></table>';
     $('#cf-bank-tbl-win').remove();
-    var w = Math.min(1000, window.innerWidth - 20), hh = Math.min(600, window.innerHeight - 20);
+    var w = Math.min(1000, window.innerWidth - 20), hh = window.innerHeight - 20;
     $('body').append('<div id="cf-bank-tbl-win" style="position:fixed;left:' + Math.max(10, (window.innerWidth - w) / 2) + 'px;top:' + Math.max(10, (window.innerHeight - hh) / 2) + 'px;width:' + w + 'px;height:' + hh + 'px;min-width:360px;min-height:220px;max-width:98vw;resize:both;background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:200700;display:flex;flex-direction:column;overflow:hidden;">'
         + '<div id="cf-bank-tbl-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:linear-gradient(135deg,#37475a,#26313f);cursor:move;user-select:none;touch-action:none;">'
         + '<span style="font-family:Barlow Condensed,Arial;font-size:15px;font-weight:700;color:#fff;">Bank &mdash; Projected cash flow by billing cycle (Lakhs)</span>'
         + '<span style="display:flex;align-items:center;gap:12px;">'
         + '<button type="button" id="cf-bank-tbl-csv" style="background:#fff;color:#26313f;border:none;border-radius:4px;padding:3px 10px;min-width:80px;font-family:Barlow Condensed,Arial;font-size:13px;font-weight:700;cursor:pointer;">Download</button>'
         + '<button type="button" id="cf-bank-tbl-close" style="background:none;border:none;font-size:20px;cursor:pointer;color:#fff;line-height:1;">&times;</button></span></div>'
-        + '<div style="flex:1;min-height:0;overflow:auto;padding:10px 16px 16px;">' + h
+        + '<div id="cf-bank-tbl-body" style="flex:1;min-height:0;overflow:auto;padding:8px 16px 10px;">' + h
         + '<div style="margin-top:8px;font-family:Arial;font-size:11px;color:#555;">Balance before receipt = opening balance &minus; cash outflow (lowest point of the cycle). Net receipt = bill &minus; TDS &minus; mobilisation advance recovery. Net bank balance = balance before receipt + net receipt. Negative figures in brackets.</div>'
         + '</div></div>');
+    // Fit the whole table in the window without scrolling: shrink the font (padding is in em).
+    var fit = function(){
+        var b = document.getElementById('cf-bank-tbl-body'), t = document.getElementById('cf-bank-tbl'), note = b && b.lastElementChild;
+        if (!b || !t) return;
+        for (var fz = 13; fz >= 7; fz -= 0.5) {
+            t.style.fontSize = fz + 'px'; if (note) note.style.fontSize = Math.max(8, fz - 1) + 'px';
+            if (b.scrollHeight <= b.clientHeight + 1 && b.scrollWidth <= b.clientWidth + 1) break;
+        }
+    };
+    fit();
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(document.getElementById('cf-bank-tbl-win'));
     var win = document.getElementById('cf-bank-tbl-win'), hdr = document.getElementById('cf-bank-tbl-hdr'), drag = null;
     window.bindDragTouch(hdr, 'mousedown', function(e){
         if (e.target.tagName === 'BUTTON') return;
