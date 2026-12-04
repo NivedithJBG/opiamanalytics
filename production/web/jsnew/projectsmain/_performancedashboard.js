@@ -4515,7 +4515,7 @@ function _cfShowBankTable(){
     var td = 'padding:0.18em 0.6em;border:1px solid #d5dbe3;text-align:right;white-space:nowrap;';
     var h = '<table id="cf-bank-tbl" style="border-collapse:collapse;font-family:Arial;font-size:12px;width:100%;">'
         + '<thead><tr><th ' + th + '>#</th><th ' + th + '>Billing Cycle</th><th ' + th + '>Opening<br>balance</th><th ' + th + '>Cash outflow<br>(total)</th>'
-        + '<th ' + th + '>Balance before<br>receipt</th><th ' + th + '>Bills<br>receivable</th><th ' + th + '>TDS</th><th ' + th + '>Mob. advance<br>recovery</th>'
+        + '<th ' + th + '>Fund<br>Required</th><th ' + th + '>Bills<br>receivable</th><th ' + th + '>TDS</th><th ' + th + '>Mob. advance<br>recovery</th>'
         + '<th ' + th + '>Net<br>receipt</th><th ' + th + '>Net bank<br>balance</th></tr></thead><tbody>';
     rows.forEach(function(r, i){
         var bg = i % 2 ? '#f6f8fa' : '#fff';
@@ -4537,7 +4537,7 @@ function _cfShowBankTable(){
         + '<button type="button" id="cf-bank-tbl-csv" style="background:#fff;color:#26313f;border:none;border-radius:4px;padding:3px 10px;min-width:80px;font-family:Barlow Condensed,Arial;font-size:13px;font-weight:700;cursor:pointer;">Download</button>'
         + '<button type="button" id="cf-bank-tbl-close" style="background:none;border:none;font-size:20px;cursor:pointer;color:#fff;line-height:1;">&times;</button></span></div>'
         + '<div id="cf-bank-tbl-body" style="flex:1;min-height:0;overflow:auto;padding:8px 16px 10px;">' + h
-        + '<div style="margin-top:8px;font-family:Arial;font-size:11px;color:#555;">Balance before receipt = opening balance &minus; cash outflow (lowest point of the cycle). Net receipt = bill &minus; TDS &minus; mobilisation advance recovery. Net bank balance = balance before receipt + net receipt. Negative figures in brackets.</div>'
+        + '<div style="margin-top:8px;font-family:Arial;font-size:11px;color:#555;">Fund Required = opening balance &minus; cash outflow (lowest point of the cycle). Net receipt = bill &minus; TDS &minus; mobilisation advance recovery. Net bank balance = fund required + net receipt. Negative figures in brackets.</div>'
         + '</div></div>');
     // Fit the whole table in the window without scrolling: shrink the font (padding is in em).
     var fit = function(){
@@ -4566,7 +4566,7 @@ $(document).on('click', '#cf-bank-tbl-btn', function(e){ e.stopPropagation(); _c
 $(document).on('click', '#cf-bank-tbl-close', function(){ $('#cf-bank-tbl-win').remove(); });
 $(document).on('click', '#cf-bank-tbl-csv', function(){
     var rows = _cfBankTableRows(window._cfBankTblData || {});
-    var csv = [['#', 'Billing Cycle', 'Opening balance', 'Cash outflow (total)', 'Balance before receipt', 'Bills receivable', 'TDS', 'Mob. advance recovery', 'Net receipt', 'Net bank balance'].join(',')];
+    var csv = [['#', 'Billing Cycle', 'Opening balance', 'Cash outflow (total)', 'Fund Required', 'Bills receivable', 'TDS', 'Mob. advance recovery', 'Net receipt', 'Net bank balance'].join(',')];
     rows.forEach(function(r){ csv.push([r.n, '"' + r.end + '"', r.open, r.out, r.low, r.gross, r.tds, r.mob, r.net, r.bal].map(function(v){ return typeof v === 'number' ? (Math.round(v * 100) / 100) : v; }).join(',')); });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + csv.join('\r\n')], { type: 'text/csv' }));
