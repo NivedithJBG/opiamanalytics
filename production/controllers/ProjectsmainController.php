@@ -2656,12 +2656,17 @@ class ProjectsmainController extends Controller
             $isOpen = $k === (int)$cur['cycle'];
             $recv = $gross($c) * $netF + ($k === $relCycle ? $retTotal : 0);
             $mo = $mobMo($c);
-            if ($mo >= 5 && $mo <= 23) { $recv -= $mobInst; }
+            $mobD = ($mo >= 5 && $mo <= 23) ? $mobInst : 0.0;
+            $recv -= $mobD;
             $cost = (float)$c['target'];
             $adv = $out ? 0.0 : $advDue;      // first projected cycle only: the unpaid part of the target
+            $open = $bal;
             $bal += $recv - $cost - $adv;
             $out[] = ['cycle' => $k, 'end_date' => ($isOpen && !empty($cur['overdue'])) ? date('Y-m-d') : $c['end_date'],
+                      'start_date' => $c['start_date'] ?? null,
                       'current' => $isOpen, 'overdue' => $isOpen && !empty($cur['overdue']),
+                      'open' => round($open, 2), 'gross' => round($gross($c), 2), 'tds' => round($gross($c) * (1 - $netF), 2),
+                      'mob' => round($mobD, 2),
                       'receivable' => round($recv, 2), 'cost' => round($cost, 2), 'adv' => round($adv, 2), 'bal' => round($bal, 2)];
         }
         // Actual bank balance at the end of each past cycle: a cycle ends on each date the

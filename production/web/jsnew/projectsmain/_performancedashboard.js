@@ -4465,7 +4465,9 @@ function _cfShowBankTiLines(cycles, note, d){
     var html = '<div id="cf-bank-ti-win" style="position:fixed;left:' + Math.max(10, (window.innerWidth - winW) / 2) + 'px;top:' + Math.max(10, (window.innerHeight - winH) / 2) + 'px;width:' + winW + 'px;height:' + winH + 'px;min-width:360px;min-height:260px;max-width:98vw;resize:both;background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:200600;display:flex;flex-direction:column;overflow:hidden;">'
         + '<div id="cf-bank-ti-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:linear-gradient(135deg,#37475a,#26313f);cursor:move;user-select:none;touch-action:none;">'
         + '<span style="font-family:Barlow Condensed,Arial;font-size:15px;font-weight:700;color:#fff;">Bank &mdash; Project cash-flow cycle (Lakhs)</span>'
-        + '<button type="button" id="cf-bank-ti-close" style="background:none;border:none;font-size:20px;cursor:pointer;color:#fff;line-height:1;">&times;</button></div>'
+        + '<span style="display:flex;align-items:center;gap:12px;">'
+        + '<button type="button" id="cf-bank-tbl-btn" style="background:#fff;color:#26313f;border:none;border-radius:4px;padding:3px 10px;min-width:64px;font-family:Barlow Condensed,Arial;font-size:13px;font-weight:700;cursor:pointer;">Table</button>'
+        + '<button type="button" id="cf-bank-ti-close" style="background:none;border:none;font-size:20px;cursor:pointer;color:#fff;line-height:1;">&times;</button></span></div>'
         + '<div style="flex:none;display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 16px 0;font-family:Barlow Condensed,Arial;font-size:12px;color:#111;">'
         // Red = overdraft, green = surplus; hollow dot = the opening balance.
         + '<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#d84a30;margin-right:5px;vertical-align:middle;"></span>Overdraft</span>'
@@ -4477,9 +4479,10 @@ function _cfShowBankTiLines(cycles, note, d){
         // (Overdraft-per-cycle bar chart removed on request: only the bank balance line.)
         + '</div></div>';
     $('body').append(html);
+    window._cfBankTblData = d;
     var win = document.getElementById('cf-bank-ti-win'), hdr = document.getElementById('cf-bank-ti-hdr'), drag = null;
     window.bindDragTouch(hdr, 'mousedown', function(e){
-        if (e.target.id === 'cf-bank-ti-close') return;
+        if (e.target.id === 'cf-bank-ti-close' || e.target.id === 'cf-bank-tbl-btn') return;
         var r = win.getBoundingClientRect(); drag = { sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top }; e.preventDefault();
     });
     window.bindDragTouch(document, 'mousemove', function(e){
@@ -4489,7 +4492,75 @@ function _cfShowBankTiLines(cycles, note, d){
     }, { passive: false });
     window.bindDragTouch(document, 'mouseup', function(){ drag = null; });
 }
-$(document).on('click', '#cf-bank-ti-close', function(){ $('#cf-bank-ti-win').remove(); });
+$(document).on('click', '#cf-bank-ti-close', function(){ $('#cf-bank-ti-win, #cf-bank-tbl-win').remove(); });
+// Bank cash-flow table (Excel-like), cycle by cycle, in Lakhs: opening balance, cash outflow,
+// lowest balance before the client's payment, bill, deductions (TDS, mobilisation advance
+// recovery), net receipt and the net bank balance after the payment. "Download" saves a CSV.
+function _cfBankTableRows(d){
+    var L = function(v){ return (+v || 0) / 100000; };
+    var mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    var dt = function(s){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? m[3] + ' ' + mon[+m[2] - 1] + ' ' + m[1].slice(2) : ''; };
+    return (d.cycles || []).map(function(c, i){
+        var out = (+c.cost || 0) + (+c.adv || 0);
+        return { n: i + 1, end: dt(c.end_date), open: L(c.open), out: L(out), low: L((+c.open || 0) - out),
+                 gross: L(c.gross), tds: L(c.tds), mob: L(c.mob), net: L(c.receivable), bal: L(c.bal) };
+    });
+}
+function _cfShowBankTable(){
+    var d = window._cfBankTblData || {}, rows = _cfBankTableRows(d);
+    var f = function(v){ var s = Math.abs(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); return v < -0.004 ? '<span style="color:#c0392b;">(' + s + ')</span>' : s; };
+    var tot = { out: 0, gross: 0, tds: 0, mob: 0, net: 0 };
+    rows.forEach(function(r){ for (var k in tot) tot[k] += r[k]; });
+    var th = 'style="position:sticky;top:0;background:#37475a;color:#fff;padding:6px 8px;border:1px solid #2a3644;font-weight:700;text-align:center;white-space:nowrap;"';
+    var td = 'padding:4px 8px;border:1px solid #d5dbe3;text-align:right;white-space:nowrap;';
+    var h = '<table style="border-collapse:collapse;font-family:Arial;font-size:12px;width:100%;">'
+        + '<thead><tr><th ' + th + '>#</th><th ' + th + '>Cycle end</th><th ' + th + '>Opening<br>balance</th><th ' + th + '>Cash outflow<br>(total)</th>'
+        + '<th ' + th + '>Balance before<br>receipt</th><th ' + th + '>Bills<br>receivable</th><th ' + th + '>TDS</th><th ' + th + '>Mob. advance<br>recovery</th>'
+        + '<th ' + th + '>Net<br>receipt</th><th ' + th + '>Net bank<br>balance</th></tr></thead><tbody>';
+    rows.forEach(function(r, i){
+        var bg = i % 2 ? '#f6f8fa' : '#fff';
+        h += '<tr style="background:' + bg + ';"><td style="' + td + 'text-align:center;">' + r.n + '</td><td style="' + td + 'text-align:left;">' + r.end + '</td>'
+            + '<td style="' + td + '">' + f(r.open) + '</td><td style="' + td + '">' + f(r.out) + '</td><td style="' + td + '">' + f(r.low) + '</td>'
+            + '<td style="' + td + '">' + f(r.gross) + '</td><td style="' + td + '">' + f(r.tds) + '</td><td style="' + td + '">' + f(r.mob) + '</td>'
+            + '<td style="' + td + '">' + f(r.net) + '</td><td style="' + td + 'font-weight:700;">' + f(r.bal) + '</td></tr>';
+    });
+    var tf = 'style="' + td + 'font-weight:700;background:#e9edf2;"';
+    h += '</tbody><tfoot><tr><td ' + tf + '></td><td ' + tf.replace('text-align:right;', 'text-align:left;') + '>Total</td><td ' + tf + '></td><td ' + tf + '>' + f(tot.out) + '</td><td ' + tf + '></td>'
+        + '<td ' + tf + '>' + f(tot.gross) + '</td><td ' + tf + '>' + f(tot.tds) + '</td><td ' + tf + '>' + f(tot.mob) + '</td><td ' + tf + '>' + f(tot.net) + '</td>'
+        + '<td ' + tf + '>' + (rows.length ? f(rows[rows.length - 1].bal) : '') + '</td></tr></tfoot></table>';
+    $('#cf-bank-tbl-win').remove();
+    var w = Math.min(1000, window.innerWidth - 20), hh = Math.min(600, window.innerHeight - 20);
+    $('body').append('<div id="cf-bank-tbl-win" style="position:fixed;left:' + Math.max(10, (window.innerWidth - w) / 2) + 'px;top:' + Math.max(10, (window.innerHeight - hh) / 2) + 'px;width:' + w + 'px;height:' + hh + 'px;min-width:360px;min-height:220px;max-width:98vw;resize:both;background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:200700;display:flex;flex-direction:column;overflow:hidden;">'
+        + '<div id="cf-bank-tbl-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:linear-gradient(135deg,#37475a,#26313f);cursor:move;user-select:none;touch-action:none;">'
+        + '<span style="font-family:Barlow Condensed,Arial;font-size:15px;font-weight:700;color:#fff;">Bank &mdash; Projected cash flow by billing cycle (Lakhs)</span>'
+        + '<span style="display:flex;align-items:center;gap:12px;">'
+        + '<button type="button" id="cf-bank-tbl-csv" style="background:#fff;color:#26313f;border:none;border-radius:4px;padding:3px 10px;min-width:80px;font-family:Barlow Condensed,Arial;font-size:13px;font-weight:700;cursor:pointer;">Download</button>'
+        + '<button type="button" id="cf-bank-tbl-close" style="background:none;border:none;font-size:20px;cursor:pointer;color:#fff;line-height:1;">&times;</button></span></div>'
+        + '<div style="flex:1;min-height:0;overflow:auto;padding:10px 16px 16px;">' + h
+        + '<div style="margin-top:8px;font-family:Arial;font-size:11px;color:#555;">Balance before receipt = opening balance &minus; cash outflow (lowest point of the cycle). Net receipt = bill &minus; TDS &minus; mobilisation advance recovery. Net bank balance = balance before receipt + net receipt. Negative figures in brackets.</div>'
+        + '</div></div>');
+    var win = document.getElementById('cf-bank-tbl-win'), hdr = document.getElementById('cf-bank-tbl-hdr'), drag = null;
+    window.bindDragTouch(hdr, 'mousedown', function(e){
+        if (e.target.tagName === 'BUTTON') return;
+        var r = win.getBoundingClientRect(); drag = { sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top }; e.preventDefault();
+    });
+    window.bindDragTouch(document, 'mousemove', function(e){
+        if (!drag) return;
+        win.style.left = Math.max(0, Math.min(drag.ox + e.clientX - drag.sx, window.innerWidth - win.offsetWidth)) + 'px';
+        win.style.top = Math.max(0, Math.min(drag.oy + e.clientY - drag.sy, window.innerHeight - win.offsetHeight)) + 'px';
+    }, { passive: false });
+    window.bindDragTouch(document, 'mouseup', function(){ drag = null; });
+}
+$(document).on('click', '#cf-bank-tbl-btn', function(e){ e.stopPropagation(); _cfShowBankTable(); });
+$(document).on('click', '#cf-bank-tbl-close', function(){ $('#cf-bank-tbl-win').remove(); });
+$(document).on('click', '#cf-bank-tbl-csv', function(){
+    var rows = _cfBankTableRows(window._cfBankTblData || {});
+    var csv = [['#', 'Cycle end', 'Opening balance', 'Cash outflow (total)', 'Balance before receipt', 'Bills receivable', 'TDS', 'Mob. advance recovery', 'Net receipt', 'Net bank balance'].join(',')];
+    rows.forEach(function(r){ csv.push([r.n, '"' + r.end + '"', r.open, r.out, r.low, r.gross, r.tds, r.mob, r.net, r.bal].map(function(v){ return typeof v === 'number' ? (Math.round(v * 100) / 100) : v; }).join(',')); });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + csv.join('\r\n')], { type: 'text/csv' }));
+    a.download = 'bank_cashflow_lakhs.csv'; document.body.appendChild(a); a.click(); a.remove();
+});
 $(document).on('click', '#cf-bankdial', function(e){
     if (e.target.closest('.cf-bank-pencil') || e.target.closest('.cf-bank-input')) return;
     _cfQueueAjax({
