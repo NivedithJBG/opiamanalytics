@@ -4514,7 +4514,7 @@ function _cfShowBankTable(){
     var th = 'style="position:sticky;top:0;background:#37475a;color:#fff;padding:0.35em 0.6em;border:1px solid #2a3644;font-weight:700;text-align:center;white-space:nowrap;line-height:1.15;"';
     var td = 'padding:0.18em 0.6em;border:1px solid #d5dbe3;text-align:right;white-space:nowrap;';
     var h = '<table id="cf-bank-tbl" style="border-collapse:collapse;font-family:Arial;font-size:12px;width:100%;">'
-        + '<thead><tr><th ' + th + '>#</th><th ' + th + '>Cycle end</th><th ' + th + '>Opening<br>balance</th><th ' + th + '>Cash outflow<br>(total)</th>'
+        + '<thead><tr><th ' + th + '>#</th><th ' + th + '>Billing Cycle</th><th ' + th + '>Opening<br>balance</th><th ' + th + '>Cash outflow<br>(total)</th>'
         + '<th ' + th + '>Balance before<br>receipt</th><th ' + th + '>Bills<br>receivable</th><th ' + th + '>TDS</th><th ' + th + '>Mob. advance<br>recovery</th>'
         + '<th ' + th + '>Net<br>receipt</th><th ' + th + '>Net bank<br>balance</th></tr></thead><tbody>';
     rows.forEach(function(r, i){
@@ -4566,7 +4566,7 @@ $(document).on('click', '#cf-bank-tbl-btn', function(e){ e.stopPropagation(); _c
 $(document).on('click', '#cf-bank-tbl-close', function(){ $('#cf-bank-tbl-win').remove(); });
 $(document).on('click', '#cf-bank-tbl-csv', function(){
     var rows = _cfBankTableRows(window._cfBankTblData || {});
-    var csv = [['#', 'Cycle end', 'Opening balance', 'Cash outflow (total)', 'Balance before receipt', 'Bills receivable', 'TDS', 'Mob. advance recovery', 'Net receipt', 'Net bank balance'].join(',')];
+    var csv = [['#', 'Billing Cycle', 'Opening balance', 'Cash outflow (total)', 'Balance before receipt', 'Bills receivable', 'TDS', 'Mob. advance recovery', 'Net receipt', 'Net bank balance'].join(',')];
     rows.forEach(function(r){ csv.push([r.n, '"' + r.end + '"', r.open, r.out, r.low, r.gross, r.tds, r.mob, r.net, r.bal].map(function(v){ return typeof v === 'number' ? (Math.round(v * 100) / 100) : v; }).join(',')); });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + csv.join('\r\n')], { type: 'text/csv' }));
