@@ -2625,15 +2625,16 @@ class ProjectsmainController extends Controller
         $billedOpen = $ci ? (float)$db->createCommand(
             "SELECT COALESCE(SUM(amount), 0) FROM journalvoucher WHERE creditacnt = :c AND project_id = :p AND COALESCE(delete_status, 0) = 0 AND date >= :s",
             [':c' => (int)$ci, ':p' => $pid, ':s' => $cur['start']])->queryScalar() : 0;
-        // Net receipt (user, 2026-12-03): the client pays each bill less TDS % (project form).
-        // Retention is NOT deducted ($retPct = 0, so nothing is held back or released).
+        // Net receipt (user, 2026-12-05): the client pays each bill less TDS % and Retention %
+        // (project form); the retention held back is released at project completion.
         $pctR = $db->createCommand(
             "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key IN ('retention_pct', 'tds_pct')", [':p' => $pid]
         )->queryAll(\PDO::FETCH_KEY_PAIR);
-        $netF = max(0.0, 1 - (float)($pctR['tds_pct'] ?? 0) / 100);
-        // (Retention release on completion, if retention is ever deducted again: added to the receipt
-        // of the first cycle ending on/after the project end date, else the last.)
-        $retPct = 0.0;
+        $tdsPct = (float)($pctR['tds_pct'] ?? 0) / 100;
+        $retPct = (float)($pctR['retention_pct'] ?? 0) / 100;
+        $netF = max(0.0, 1 - $tdsPct - $retPct);
+        // Retention release on completion: added to the receipt of the first cycle ending on/after
+        // the project end date, else the last.
         $gross = function($c) use ($cur, $billedOpen) { return ((int)$c['cycle'] === (int)$cur['cycle'] && $billedOpen > 0) ? $billedOpen : (float)($c['revenue'] ?? 0); };
         $retTotal = 0.0; foreach ($cyc as $c) $retTotal += $gross($c) * $retPct;
         $projEnd = substr((string)$db->createCommand("SELECT end_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar(), 0, 10);
@@ -2665,7 +2666,7 @@ class ProjectsmainController extends Controller
             $out[] = ['cycle' => $k, 'end_date' => ($isOpen && !empty($cur['overdue'])) ? date('Y-m-d') : $c['end_date'],
                       'start_date' => $c['start_date'] ?? null,
                       'current' => $isOpen, 'overdue' => $isOpen && !empty($cur['overdue']),
-                      'open' => round($open, 2), 'gross' => round($gross($c), 2), 'tds' => round($gross($c) * (1 - $netF), 2),
+                      'open' => round($open, 2), 'gross' => round($gross($c), 2), 'tds' => round($gross($c) * $tdsPct, 2), 'ret' => round($gross($c) * $retPct, 2), 'ret_rel' => round($k === $relCycle ? $retTotal : 0, 2),
                       'mob' => round($mobD, 2),
                       'receivable' => round($recv, 2), 'cost' => round($cost, 2), 'adv' => round($adv, 2), 'bal' => round($bal, 2)];
         }
