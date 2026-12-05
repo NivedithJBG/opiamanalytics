@@ -2640,6 +2640,13 @@ document.addEventListener('click', function(e){
             </div>
             <div class="col-md-2">
               <div class="form-group">
+                <label>Other Deductions %</label>
+                <input type="number" min="0" max="100" step="0.01" id="gpm_otherded" class="form-control" placeholder="e.g. 1">
+                <span class="text-danger gpm-err" id="gpm_otherded_err" style="display:none;font-size:12px;"></span>
+              </div>
+            </div>
+            <div class="col-md-2">
+              <div class="form-group">
                 <label>TDS % <span style="color:red">*</span></label>
                 <input type="number" min="0" max="100" step="0.01" id="gpm_tds" class="form-control" placeholder="e.g. 2">
                 <span class="text-danger gpm-err" id="gpm_tds_err" style="display:none;font-size:12px;"></span>
@@ -2874,6 +2881,7 @@ document.addEventListener('click', function(e){
                 $('#gpm_billingcycle').val(d.billing_cycle || '');
                 $('#gpm_collectionperiod').val(d.collection_period === undefined ? '' : d.collection_period);
                 $('#gpm_retention').val(d.retention_pct === undefined ? '' : d.retention_pct);
+                $('#gpm_otherded').val(d.other_ded_pct === undefined ? '' : d.other_ded_pct);
                 $('#gpm_tds').val(d.tds_pct === undefined ? '' : d.tds_pct);
                 $('#gpm_gst').val(d.gst_pct === undefined ? '' : d.gst_pct);
                 $('.gpm-err').hide();
@@ -2945,6 +2953,7 @@ document.addEventListener('click', function(e){
         fd.append('collectionperiod', $('#gpm_collectionperiod').val());
         fd.append('retentionpct', $('#gpm_retention').val());
         fd.append('tdspct', $('#gpm_tds').val());
+        fd.append('otherdedpct', $('#gpm_otherded').val());
         fd.append('gstpct', $('#gpm_gst').val());
         if(isEdit) fd.append('project_id', pid);
 

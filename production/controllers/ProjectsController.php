@@ -700,6 +700,7 @@ class ProjectsController extends Controller
             'collection_period' => $this->_billingCycleTarget($id, 'collection_period'),
             'retention_pct' => $this->_pctTarget($id, 'retention_pct'),
             'tds_pct'       => $this->_pctTarget($id, 'tds_pct'),
+            'other_ded_pct' => $this->_pctTarget($id, 'other_ded_pct'),
             'gst_pct'       => $this->_pctTarget($id, 'gst_pct'),
         ]);
     }
@@ -730,7 +731,7 @@ class ProjectsController extends Controller
     {
         $db = \Yii::$app->db;
         foreach (['billingcycle' => 'billing_cycle', 'collectionperiod' => 'collection_period',
-                  'retentionpct' => 'retention_pct', 'tdspct' => 'tds_pct', 'gstpct' => 'gst_pct'] as $post => $key) {
+                  'retentionpct' => 'retention_pct', 'tdspct' => 'tds_pct', 'gstpct' => 'gst_pct', 'otherdedpct' => 'other_ded_pct'] as $post => $key) {
             if (!array_key_exists($post, $_POST)) continue;
             $v = trim((string)$_POST[$post]);
             if ($v === '') {

@@ -2628,11 +2628,12 @@ class ProjectsmainController extends Controller
         // Net receipt (user, 2026-12-05): the client pays each bill less TDS % and Retention %
         // (project form); the retention held back is released at project completion.
         $pctR = $db->createCommand(
-            "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key IN ('retention_pct', 'tds_pct')", [':p' => $pid]
+            "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key IN ('retention_pct', 'tds_pct', 'other_ded_pct')", [':p' => $pid]
         )->queryAll(\PDO::FETCH_KEY_PAIR);
         $tdsPct = (float)($pctR['tds_pct'] ?? 0) / 100;
         $retPct = (float)($pctR['retention_pct'] ?? 0) / 100;
-        $netF = max(0.0, 1 - $tdsPct - $retPct);
+        $othPct = (float)($pctR['other_ded_pct'] ?? 0) / 100;   // Other Deductions % (project form)
+        $netF = max(0.0, 1 - $tdsPct - $retPct - $othPct);
         // Retention release on completion: added to the receipt of the first cycle ending on/after
         // the project end date, else the last.
         $gross = function($c) use ($cur, $billedOpen) { return ((int)$c['cycle'] === (int)$cur['cycle'] && $billedOpen > 0) ? $billedOpen : (float)($c['revenue'] ?? 0); };
@@ -2666,7 +2667,7 @@ class ProjectsmainController extends Controller
             $out[] = ['cycle' => $k, 'end_date' => ($isOpen && !empty($cur['overdue'])) ? date('Y-m-d') : $c['end_date'],
                       'start_date' => $c['start_date'] ?? null,
                       'current' => $isOpen, 'overdue' => $isOpen && !empty($cur['overdue']),
-                      'open' => round($open, 2), 'gross' => round($gross($c), 2), 'tds' => round($gross($c) * $tdsPct, 2), 'ret' => round($gross($c) * $retPct, 2), 'ret_rel' => round($k === $relCycle ? $retTotal : 0, 2),
+                      'open' => round($open, 2), 'gross' => round($gross($c), 2), 'tds' => round($gross($c) * $tdsPct, 2), 'ret' => round($gross($c) * $retPct, 2), 'oth' => round($gross($c) * $othPct, 2), 'ret_rel' => round($k === $relCycle ? $retTotal : 0, 2),
                       'mob' => round($mobD, 2),
                       'receivable' => round($recv, 2), 'cost' => round($cost, 2), 'adv' => round($adv, 2), 'bal' => round($bal, 2)];
         }

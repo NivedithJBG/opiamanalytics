@@ -4503,30 +4503,30 @@ function _cfBankTableRows(d){
     return (d.cycles || []).map(function(c, i){
         var out = (+c.cost || 0) + (+c.adv || 0);
         return { n: i + 1, end: dt(c.end_date), open: L(c.open), out: L(out), low: L((+c.open || 0) - out),
-                 gross: L(c.gross), tds: L(c.tds), ret: L(c.ret), rel: L(c.ret_rel), mob: L(c.mob), net: L(c.receivable), bal: L(c.bal) };
+                 gross: L(c.gross), tds: L(c.tds), ret: L(c.ret), oth: L(c.oth), rel: L(c.ret_rel), mob: L(c.mob), net: L(c.receivable), bal: L(c.bal) };
     });
 }
 function _cfShowBankTable(){
     var d = window._cfBankTblData || {}, rows = _cfBankTableRows(d);
     var f = function(v){ var s = Math.abs(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); return v < -0.004 ? '<span style="color:#c0392b;">(' + s + ')</span>' : s; };
-    var tot = { out: 0, gross: 0, tds: 0, ret: 0, rel: 0, mob: 0, net: 0 };
+    var tot = { out: 0, gross: 0, tds: 0, ret: 0, oth: 0, rel: 0, mob: 0, net: 0 };
     rows.forEach(function(r){ for (var k in tot) tot[k] += r[k]; });
     var th = 'style="position:sticky;top:0;background:#37475a;color:#fff;padding:0.35em 0.6em;border:1px solid #2a3644;font-weight:700;text-align:center;white-space:nowrap;line-height:1.15;"';
     var td = 'padding:0.18em 0.6em;border:1px solid #d5dbe3;text-align:right;white-space:nowrap;';
     var h = '<table id="cf-bank-tbl" style="border-collapse:collapse;font-family:Arial;font-size:12px;width:100%;">'
         + '<thead><tr><th ' + th + '>#</th><th ' + th + '>Billing Cycle</th><th ' + th + '>Opening<br>balance</th><th ' + th + '>Cash outflow<br>(total)</th>'
-        + '<th ' + th + '>Fund<br>Required</th><th ' + th + '>Bills<br>receivable</th><th ' + th + '>TDS</th><th ' + th + '>Retention</th><th ' + th + '>Mob. advance<br>recovery</th><th ' + th + '>Retention<br>released</th>'
+        + '<th ' + th + '>Fund<br>Required</th><th ' + th + '>Bills<br>receivable</th><th ' + th + '>TDS</th><th ' + th + '>Retention</th><th ' + th + '>Other<br>deductions</th><th ' + th + '>Mob. advance<br>recovery</th><th ' + th + '>Retention<br>released</th>'
         + '<th ' + th + '>Net<br>receipt</th><th ' + th + '>Net bank<br>balance</th></tr></thead><tbody>';
     rows.forEach(function(r, i){
         var bg = i % 2 ? '#f6f8fa' : '#fff';
         h += '<tr style="background:' + bg + ';"><td style="' + td + 'text-align:center;">' + r.n + '</td><td style="' + td + 'text-align:left;">' + r.end + '</td>'
             + '<td style="' + td + '">' + f(r.open) + '</td><td style="' + td + '">' + f(r.out) + '</td><td style="' + td + '">' + f(r.low) + '</td>'
-            + '<td style="' + td + '">' + f(r.gross) + '</td><td style="' + td + '">' + f(r.tds) + '</td><td style="' + td + '">' + f(r.ret) + '</td><td style="' + td + '">' + f(r.mob) + '</td><td style="' + td + '">' + f(r.rel) + '</td>'
+            + '<td style="' + td + '">' + f(r.gross) + '</td><td style="' + td + '">' + f(r.tds) + '</td><td style="' + td + '">' + f(r.ret) + '</td><td style="' + td + '">' + f(r.oth) + '</td><td style="' + td + '">' + f(r.mob) + '</td><td style="' + td + '">' + f(r.rel) + '</td>'
             + '<td style="' + td + '">' + f(r.net) + '</td><td style="' + td + 'font-weight:700;">' + f(r.bal) + '</td></tr>';
     });
     var tf = 'style="' + td + 'font-weight:700;background:#e9edf2;"';
     h += '</tbody><tfoot><tr><td ' + tf + '></td><td ' + tf.replace('text-align:right;', 'text-align:left;') + '>Total</td><td ' + tf + '></td><td ' + tf + '>' + f(tot.out) + '</td><td ' + tf + '></td>'
-        + '<td ' + tf + '>' + f(tot.gross) + '</td><td ' + tf + '>' + f(tot.tds) + '</td><td ' + tf + '>' + f(tot.ret) + '</td><td ' + tf + '>' + f(tot.mob) + '</td><td ' + tf + '>' + f(tot.rel) + '</td><td ' + tf + '>' + f(tot.net) + '</td>'
+        + '<td ' + tf + '>' + f(tot.gross) + '</td><td ' + tf + '>' + f(tot.tds) + '</td><td ' + tf + '>' + f(tot.ret) + '</td><td ' + tf + '>' + f(tot.oth) + '</td><td ' + tf + '>' + f(tot.mob) + '</td><td ' + tf + '>' + f(tot.rel) + '</td><td ' + tf + '>' + f(tot.net) + '</td>'
         + '<td ' + tf + '>' + (rows.length ? f(rows[rows.length - 1].bal) : '') + '</td></tr></tfoot></table>';
     $('#cf-bank-tbl-win').remove();
     var w = Math.min(1000, window.innerWidth - 20), hh = window.innerHeight - 20;
@@ -4537,7 +4537,7 @@ function _cfShowBankTable(){
         + '<button type="button" id="cf-bank-tbl-csv" style="background:#fff;color:#26313f;border:none;border-radius:4px;padding:3px 10px;min-width:80px;font-family:Barlow Condensed,Arial;font-size:13px;font-weight:700;cursor:pointer;">Download</button>'
         + '<button type="button" id="cf-bank-tbl-close" style="background:none;border:none;font-size:20px;cursor:pointer;color:#fff;line-height:1;">&times;</button></span></div>'
         + '<div id="cf-bank-tbl-body" style="flex:1;min-height:0;overflow:auto;padding:8px 16px 10px;">' + h
-        + '<div style="margin-top:8px;font-family:Arial;font-size:11px;color:#555;">Fund Required = opening balance &minus; cash outflow (lowest point of the cycle). Net receipt = bill &minus; TDS &minus; retention &minus; mobilisation advance recovery + retention released (at project completion). Net bank balance = fund required + net receipt. Negative figures in brackets.</div>'
+        + '<div style="margin-top:8px;font-family:Arial;font-size:11px;color:#555;">Fund Required = opening balance &minus; cash outflow (lowest point of the cycle). Net receipt = bill &minus; TDS &minus; retention &minus; other deductions &minus; mobilisation advance recovery + retention released (at project completion). Net bank balance = fund required + net receipt. Negative figures in brackets.</div>'
         + '</div></div>');
     // Fit the whole table in the window without scrolling: shrink the font (padding is in em).
     var fit = function(){
@@ -4566,8 +4566,8 @@ $(document).on('click', '#cf-bank-tbl-btn', function(e){ e.stopPropagation(); _c
 $(document).on('click', '#cf-bank-tbl-close', function(){ $('#cf-bank-tbl-win').remove(); });
 $(document).on('click', '#cf-bank-tbl-csv', function(){
     var rows = _cfBankTableRows(window._cfBankTblData || {});
-    var csv = [['#', 'Billing Cycle', 'Opening balance', 'Cash outflow (total)', 'Fund Required', 'Bills receivable', 'TDS', 'Retention', 'Mob. advance recovery', 'Retention released', 'Net receipt', 'Net bank balance'].join(',')];
-    rows.forEach(function(r){ csv.push([r.n, '"' + r.end + '"', r.open, r.out, r.low, r.gross, r.tds, r.ret, r.mob, r.rel, r.net, r.bal].map(function(v){ return typeof v === 'number' ? (Math.round(v * 100) / 100) : v; }).join(',')); });
+    var csv = [['#', 'Billing Cycle', 'Opening balance', 'Cash outflow (total)', 'Fund Required', 'Bills receivable', 'TDS', 'Retention', 'Other deductions', 'Mob. advance recovery', 'Retention released', 'Net receipt', 'Net bank balance'].join(',')];
+    rows.forEach(function(r){ csv.push([r.n, '"' + r.end + '"', r.open, r.out, r.low, r.gross, r.tds, r.ret, r.oth, r.mob, r.rel, r.net, r.bal].map(function(v){ return typeof v === 'number' ? (Math.round(v * 100) / 100) : v; }).join(',')); });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + csv.join('\r\n')], { type: 'text/csv' }));
     a.download = 'bank_cashflow_lakhs.csv'; document.body.appendChild(a); a.click(); a.remove();
