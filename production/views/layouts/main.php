@@ -2659,6 +2659,20 @@ document.addEventListener('click', function(e){
                 <span class="text-danger gpm-err" id="gpm_gst_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
+            <div class="col-md-2">
+              <div class="form-group">
+                <label>Overdraft Amount (&#8377;)</label>
+                <input type="text" inputmode="decimal" id="gpm_odamt" class="form-control gpm-amt">
+                <span class="text-danger gpm-err" id="gpm_odamt_err" style="display:none;font-size:12px;"></span>
+              </div>
+            </div>
+            <div class="col-md-2">
+              <div class="form-group">
+                <label title="Interest % p.a. on the working capital used">Interest % <span style="font-weight:400;font-size:12px;color:#555;">(WC used)</span></label>
+                <input type="number" min="0" max="100" step="0.01" id="gpm_odint" class="form-control">
+                <span class="text-danger gpm-err" id="gpm_odint_err" style="display:none;font-size:12px;"></span>
+              </div>
+            </div>
           </div>
           <div class="row">
             <div class="col-md-3">
@@ -2970,6 +2984,8 @@ document.addEventListener('click', function(e){
                 $('#gpm_otherded').val(d.other_ded_pct === undefined ? '' : d.other_ded_pct);
                 $('#gpm_tds').val(d.tds_pct === undefined ? '' : d.tds_pct);
                 $('#gpm_gst').val(d.gst_pct === undefined ? '' : d.gst_pct);
+                $('#gpm_odamt').val(d.od_amount === undefined ? '' : gpmFmtAmt(d.od_amount));
+                $('#gpm_odint').val(d.od_interest_pct === undefined ? '' : d.od_interest_pct);
                 $('#gpm_mobadv').val(d.mob_advance === undefined ? '' : gpmFmtAmt(d.mob_advance));
                 $('#gpm_otheradv').val(d.other_advances === undefined ? '' : gpmFmtAmt(d.other_advances));
                 $('#gpm_dedstart').val(d.mob_ded_start || '');
@@ -3032,6 +3048,8 @@ document.addEventListener('click', function(e){
         gpmNum('gpm_gst', 'Enter GST % (0-100)', 100);
         var gpmOpt = function(id, msg, max){ var v = $.trim($('#'+id).val()).replace(/,/g,''); if(v !== '' && (isNaN(v) || +v < 0 || (max && +v > max))) { $('#'+id+'_err').text(msg).show(); err=1; } };
         gpmOpt('gpm_mobadv', 'Enter a valid amount');
+        gpmOpt('gpm_odamt', 'Enter a valid amount');
+        gpmOpt('gpm_odint', 'Enter interest % (0-100)', 100);
         gpmOpt('gpm_otheradv', 'Enter a valid amount');
         gpmOpt('gpm_interest', 'Enter interest % (0-100)', 100);
         gpmOpt('gpm_oainterest', 'Enter interest % (0-100)', 100);
@@ -3057,6 +3075,8 @@ document.addEventListener('click', function(e){
         fd.append('tdspct', $('#gpm_tds').val());
         fd.append('otherdedpct', $('#gpm_otherded').val());
         fd.append('gstpct', $('#gpm_gst').val());
+        fd.append('odamount', $('#gpm_odamt').val().replace(/,/g,''));
+        fd.append('odinterestpct', $('#gpm_odint').val());
         fd.append('mobadvance', $('#gpm_mobadv').val().replace(/,/g,''));
         fd.append('otheradvances', $('#gpm_otheradv').val().replace(/,/g,''));
         fd.append('mobdedstart', $('#gpm_dedstart').val());

@@ -701,6 +701,8 @@ class ProjectsController extends Controller
             'retention_pct' => $this->_pctTarget($id, 'retention_pct'),
             'tds_pct'       => $this->_pctTarget($id, 'tds_pct'),
             'other_ded_pct' => $this->_pctTarget($id, 'other_ded_pct'),
+            'od_amount'     => $this->_pctTarget($id, 'od_amount'),
+            'od_interest_pct' => $this->_pctTarget($id, 'od_interest_pct'),
             'mob_advance'   => $this->_pctTarget($id, 'mob_advance'),
             'other_advances' => $this->_pctTarget($id, 'other_advances'),
             'mob_ded_start' => $this->_monthTarget($id, 'mob_ded_start'),
@@ -753,7 +755,8 @@ class ProjectsController extends Controller
                   'retentionpct' => 'retention_pct', 'tdspct' => 'tds_pct', 'gstpct' => 'gst_pct', 'otherdedpct' => 'other_ded_pct',
                   'mobadvance' => 'mob_advance', 'otheradvances' => 'other_advances', 'mobinterestpct' => 'mob_interest_pct',
                   'mobdedstart' => 'mob_ded_start', 'mobdedend' => 'mob_ded_end',
-                  'oadvdedstart' => 'oadv_ded_start', 'oadvdedend' => 'oadv_ded_end', 'oadvinterestpct' => 'oadv_interest_pct'] as $post => $key) {
+                  'oadvdedstart' => 'oadv_ded_start', 'oadvdedend' => 'oadv_ded_end', 'oadvinterestpct' => 'oadv_interest_pct',
+                  'odamount' => 'od_amount', 'odinterestpct' => 'od_interest_pct'] as $post => $key) {
             if (!array_key_exists($post, $_POST)) continue;
             $v = trim((string)$_POST[$post]);
             if (in_array($key, ['mob_ded_start', 'mob_ded_end', 'oadv_ded_start', 'oadv_ded_end'], true)) $v = preg_match('/^(\d{4})-(\d{2})/', $v, $mm) ? $mm[1] . $mm[2] : '';
