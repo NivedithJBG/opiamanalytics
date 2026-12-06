@@ -1909,7 +1909,7 @@ if($action=='login')
 <!-- ── Chatbot ─────────────────────────────────────────────────────────── -->
 <style>
 /* FAB button */
-#cb-btn{position:fixed;bottom:24px;right:24px;z-index:100000;width:44px;height:44px;border-radius:50%;background:#1a2540;color:#fff;border:none;font-size:20px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
+#cb-btn{position:fixed;bottom:24px;right:24px;z-index:100000;width:190px;height:44px;border-radius:22px;padding:0 16px;white-space:nowrap;font-family:Arial,sans-serif;font-weight:600;background:#1a2540;color:#fff;border:none;font-size:14px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
 #cb-btn:hover{background:#2d3f6e}
 #cb-screen-lbl{display:flex;align-items:center;gap:5px;font-size:12px;color:#555;padding:4px 12px 0;font-family:Arial,sans-serif;cursor:pointer;user-select:none}
 
@@ -1918,7 +1918,7 @@ if($action=='login')
 
 /* Mobile: full-screen overlay */
 @media(max-width:600px){
-  #cb-btn{width:42px;height:42px;font-size:19px;bottom:16px;right:16px}
+  #cb-btn{width:176px;height:42px;font-size:13px;bottom:16px;right:16px}
   #cb-win{bottom:0;right:0;left:0;top:0;width:100%;height:100%;border-radius:0;box-shadow:none}
 }
 
@@ -1959,7 +1959,7 @@ if($action=='login')
 }
 </style>
 
-<button id="cb-btn" title="Ask Project Assistant"><span class="icon-bubbles4"></span></button>
+<button id="cb-btn" title="Ask Project Assistant">Ask Project Assistant</button>
 
 <div id="cb-win" role="dialog" aria-label="Project Assistant">
     <div id="cb-hdr">
@@ -2173,7 +2173,7 @@ if($action=='login')
      tab has been opened (remembered in this browser). Other code can add an item
      with window.cfNotify('messages' | 'alerts' | 'action_plans', title, text). -->
 <style>
-#nt-btn{position:fixed;bottom:24px;right:78px;z-index:100000;width:44px;height:44px;border-radius:50%;background:#8a94a6;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
+#nt-btn{position:fixed;bottom:24px;right:224px;z-index:100000;width:44px;height:44px;border-radius:50%;background:#8a94a6;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
 #nt-btn.nt-alert{background:#d84a30}
 #nt-btn.nt-msg{background:#1565c0}
 #nt-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#fff;color:#d84a30;font:700 11px/18px Nunito,Arial,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);display:none}
@@ -2190,7 +2190,7 @@ if($action=='login')
 .nt-item b{display:block;font-size:12px;color:#081142;margin-bottom:2px}
 .nt-item span{font-size:12px;color:#333;line-height:1.4}
 #nt-rs{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#8a94a6 50%,#8a94a6 60%,transparent 60%,transparent 72%,#8a94a6 72%,#8a94a6 82%,transparent 82%)}
-@media(max-width:600px){#nt-btn{width:42px;height:42px;bottom:16px;right:66px}}
+@media(max-width:600px){#nt-btn{width:42px;height:42px;bottom:16px;right:202px}}
 /* WhatsApp button, left of the bell: opens WhatsApp (app on phone/iPad, WhatsApp Web on a PC) to pick a contact */
 #wa-btn{position:fixed;bottom:24px;right:132px;z-index:100000;width:44px;height:44px;border-radius:50%;background:#25d366;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:0;text-decoration:none}
 #wa-btn:hover{background:#1ebe5b}
