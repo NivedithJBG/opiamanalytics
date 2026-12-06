@@ -4553,7 +4553,7 @@ function _cfShowBankTable(){
             return '<td style="' + tf + '">' + (v === null ? '' : f(v)) + '</td>'; }).join('')
         + '</tr></tfoot></table>';
     $('#cf-bank-tbl-win').remove();
-    var w = Math.min(1400, window.innerWidth - 20), hh = window.innerHeight - 20;
+    var w = Math.min(1180, window.innerWidth - 20), hh = window.innerHeight - 20;
     $('body').append('<div id="cf-bank-tbl-win" style="position:fixed;left:' + Math.max(10, (window.innerWidth - w) / 2) + 'px;top:' + Math.max(10, (window.innerHeight - hh) / 2) + 'px;width:' + w + 'px;height:' + hh + 'px;min-width:360px;min-height:220px;max-width:98vw;resize:both;background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:200700;display:flex;flex-direction:column;overflow:hidden;">'
         + '<div id="cf-bank-tbl-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:linear-gradient(135deg,#37475a,#26313f);cursor:move;user-select:none;touch-action:none;">'
         + '<span style="font-family:Barlow Condensed,Arial;font-size:15px;font-weight:700;color:#fff;">Bank &mdash; Projected cash flow by billing cycle (Lakhs)</span>'
