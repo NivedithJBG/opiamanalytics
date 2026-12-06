@@ -4505,9 +4505,9 @@ function _cfBankTableRows(d){
         var ded = (+c.tds || 0) + (+c.ret || 0) + (+c.oth || 0) + (+c.mob || 0) + (+c.mob_int || 0) + (+c.oadv || 0) + (+c.oadv_int || 0);
         var netBill = (+c.gross || 0) - ded;
         return { n: i + 1, end: dt(c.end_date), open: L(c.open), gross: L(c.gross), tds: L(c.tds), ret: L(c.ret), oth: L(c.oth), mob: L(c.mob),
-                 mobi: L(c.mob_int), oadv: L(c.oadv), oadvi: L(c.oadv_int),
-                 ded: L(ded), netb: L(netBill), rel: L(c.ret_rel), out: L(out), cf: L(netBill + (+c.ret_rel || 0) - out),
-                 low: L((+c.open || 0) - out), bal: L(c.bal) };
+                 mobi: L(c.mob_int), oadv: L(c.oadv), oadvi: L(c.oadv_int), odi: L(c.od_int),
+                 ded: L(ded), netb: L(netBill), rel: L(c.ret_rel), out: L(out), cf: L(netBill + (+c.ret_rel || 0) - out - (+c.od_int || 0)),
+                 low: L((+c.open || 0) - out), bal: L(c.bal), over: !!c.over_limit };
     });
 }
 // Table columns, in statement order: cash outflow -> bill -> deductions (incl. advance recovery +
@@ -4528,8 +4528,9 @@ function _cfBankTableCols(rows){
         { k: 'ded', h: 'Total<br>deductions', t: 'Total deductions', sum: 1, bold: 1, ded: 1 },
         { k: 'netb', h: 'Net<br>amount', t: 'Net amount', sum: 1, bold: 1 },
         any('rel') ? { k: 'rel', h: 'Retention<br>released', t: 'Retention released', sum: 1 } : null,
+        any('odi') ? { k: 'odi', h: 'Interest on<br>WC used', t: 'Interest on WC used', sum: 1 } : null,
         { k: 'cf', h: 'Surplus /<br>(shortfall)', t: 'Surplus / (shortfall)', sum: 1 },
-        { k: 'low', h: 'Fund<br>Required', t: 'Fund Required' },
+        { k: 'low', h: 'Fund<br>Required', t: 'Fund Required', flag: 1 },
         { k: 'bal', h: 'Bank<br>position', t: 'Bank position', bold: 1, last: 1 }
     ].filter(Boolean);
 }
@@ -4544,7 +4545,8 @@ function _cfShowBankTable(){
     rows.forEach(function(r, i){
         var bg = i % 2 ? '#f6f8fa' : '#fff';
         h += '<tr style="background:' + bg + ';"><td style="' + td + 'text-align:center;">' + r.n + '</td><td style="' + td + 'text-align:left;">' + r.end + '</td>'
-            + cols.map(function(c){ return '<td style="' + td + (c.bold ? 'font-weight:700;' : '') + '">' + f(r[c.k]) + '</td>'; }).join('') + '</tr>';
+            + cols.map(function(c){ var ov = c.flag && r.over;
+                return '<td style="' + td + (c.bold || ov ? 'font-weight:700;' : '') + (ov ? 'background:#fde2dc;' : '') + '"' + (ov ? ' title="Beyond the overdraft limit"' : '') + '>' + f(r[c.k]) + '</td>'; }).join('') + '</tr>';
     });
     var tf = td + 'font-weight:700;background:#e9edf2;';
     h += '</tbody><tfoot><tr><td style="' + tf + '"></td><td style="' + tf + 'text-align:left;">Total</td>'
@@ -4561,7 +4563,11 @@ function _cfShowBankTable(){
         + '<button type="button" id="cf-bank-tbl-csv" style="background:#fff;color:#26313f;border:none;border-radius:4px;padding:3px 10px;min-width:80px;font-family:Barlow Condensed,Arial;font-size:13px;font-weight:700;cursor:pointer;">Download</button>'
         + '<button type="button" id="cf-bank-tbl-close" style="background:none;border:none;font-size:20px;cursor:pointer;color:#fff;line-height:1;">&times;</button></span></div>'
         + '<div id="cf-bank-tbl-body" style="flex:1;min-height:0;overflow:auto;padding:8px 16px 10px;">' + h
-        + '<div style="margin-top:8px;font-family:Arial;font-size:11px;color:#555;">Total deductions = TDS + retention + other deductions + advance recovery and interest (equal amounts from each bill in the deduction period; interest = advance Net receipt = bill &minus; total deductions. Surplus / (shortfall) = net receipttimes; rate Net receipt = bill &minus; total deductions. Surplus / (shortfall) = net receipttimes; months / 12). Net amount = bill Net receipt = bill &minus; total deductions. Surplus / (shortfall) = net receiptminus; total deductions. Surplus / (shortfall) = net amount (+ retention released at project completion) &minus; cash outflow. Fund Required = opening balance &minus; cash outflow (lowest point of the cycle, before the payment arrives). Bank position = opening balance + surplus / (shortfall). Negative figures in brackets.</div>'
+        + '<div style="margin-top:8px;font-family:Arial;font-size:11px;color:#555;">Total deductions = TDS + retention + other deductions + advance recovery and interest (equal amounts from each bill in the deduction period; interest = advance &times; rate &times; months / 12). '
+        + 'Net amount = bill &minus; total deductions. Interest on WC used = overdraft interest % p.a. on the average working capital used in the cycle, for the days in the cycle. '
+        + 'Surplus / (shortfall) = net amount (+ retention released at project completion) &minus; cash outflow &minus; interest on WC used. Fund Required = opening balance &minus; cash outflow (lowest point of the cycle, before the payment arrives)'
+        + ((+d.od_limit || 0) > 0 ? '; shaded red where it goes beyond the overdraft limit of ' + ((+d.od_limit) / 100000).toFixed(2) + ' L' : '') + '. '
+        + 'Bank position = opening balance + surplus / (shortfall). Negative figures in brackets.</div>'
         + '</div></div>');
     // Fit the whole table in the window without scrolling: shrink the font (padding is in em).
     var fit = function(){

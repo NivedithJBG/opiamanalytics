@@ -2664,6 +2664,15 @@ class ProjectsmainController extends Controller
         $advM = $mkAdv('mob_advance', 'mob_ded_start', 'mob_ded_end', 'mob_interest_pct');
         $advO = $mkAdv('other_advances', 'oadv_ded_start', 'oadv_ded_end', 'oadv_interest_pct');
         $bankNow += $advM['amt'] + $advO['amt'];
+        // Overdraft (project form): limit = Overdraft Amount; interest @ Interest % p.a. on the working
+        // capital used (balance below zero), on the average amount used over the cycle (the balance
+        // falls in a straight line from the cycle's opening to its lowest point before the payment)
+        // for the cycle's days; charged at the end of the cycle (reduces the bank balance).
+        $odT = $db->createCommand(
+            "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key IN ('od_amount','od_interest_pct')", [':p' => $pid]
+        )->queryAll(\PDO::FETCH_KEY_PAIR);
+        $odLimit = (float)($odT['od_amount'] ?? 0); $odRate = (float)($odT['od_interest_pct'] ?? 0) / 100;
+        $prevEnd = date('Y-m-d');
         $inAdv = function($A, $c) use ($ym) { $m = $ym($c); return $A['n'] && $m >= $A['s'] && $m <= $A['e']; };
         $bal = $bankNow;
         $out = [];
@@ -2677,11 +2686,19 @@ class ProjectsmainController extends Controller
             $cost = (float)$c['target'];
             $adv = $out ? 0.0 : $advDue;      // first projected cycle only: the unpaid part of the target
             $open = $bal;
-            $bal += $recv - $cost - $adv;
+            $low = $open - $cost - $adv;
+            if ($open <= 0 && $low <= 0)    $wcAvg = -($open + $low) / 2;
+            elseif ($open > 0 && $low < 0)  $wcAvg = $low * $low / (2 * ($open - $low));
+            else                            $wcAvg = 0.0;
+            $days = max(0, (strtotime(substr((string)$c['end_date'], 0, 10)) - strtotime($prevEnd)) / 86400);
+            $prevEnd = substr((string)$c['end_date'], 0, 10);
+            $odInt = $wcAvg * $odRate * $days / 365;
+            $bal += $recv - $cost - $adv - $odInt;
             $out[] = ['cycle' => $k, 'end_date' => ($isOpen && !empty($cur['overdue'])) ? date('Y-m-d') : $c['end_date'],
                       'start_date' => $c['start_date'] ?? null,
                       'current' => $isOpen, 'overdue' => $isOpen && !empty($cur['overdue']),
                       'open' => round($open, 2), 'gross' => round($gross($c), 2), 'tds' => round($gross($c) * $tdsPct, 2), 'ret' => round($gross($c) * $retPct, 2), 'oth' => round($gross($c) * $othPct, 2), 'ret_rel' => round($k === $relCycle ? $retTotal : 0, 2),
+                      'od_int' => round($odInt, 2), 'wc_used' => round(max(0, -$low), 2), 'over_limit' => $odLimit > 0 && -$low > $odLimit,
                       'mob' => round($mobP, 2), 'mob_int' => round($mobI, 2), 'oadv' => round($oaP, 2), 'oadv_int' => round($oaI, 2),
                       'receivable' => round($recv, 2), 'cost' => round($cost, 2), 'adv' => round($adv, 2), 'bal' => round($bal, 2)];
         }
@@ -2695,6 +2712,7 @@ class ProjectsmainController extends Controller
         }
         $projStart = (string)$db->createCommand("SELECT start_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar();
         return ['error' => 'No', 'cycles' => $out, 'history' => $history, 'bank_now' => round($bankNow, 2), 'proj_start' => $projStart, 'adv_target' => round($advTarget, 2), 'adv_due' => round($advDue, 2),
+                'od_limit' => round($odLimit, 2), 'od_rate' => $odRate * 100,
                 'mob_advance' => round($advM['amt'], 2), 'mob_interest' => round($advM['int'], 2), 'other_advances' => round($advO['amt'], 2), 'oadv_interest' => round($advO['int'], 2)];
     }
 
