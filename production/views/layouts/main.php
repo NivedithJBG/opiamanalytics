@@ -682,10 +682,6 @@ if($action=='login')
                 <!-- <li><a class="icon-pie-chart" title="Dashboards" href="<?php //echo Yii::$app->urlManager->createUrl('projectsmain/dashboards')?>"> 
                     </a>
                 </li> -->
-                <li style="padding: 6px 12px 0 0;">
-                    <button type="button" id="cb-topbtn" title="Ask the Project Assistant about your projects or what is on your screen"
-                        style="background:#1a2540;color:#fff;border:none;border-radius:16px;padding:6px 14px;min-width:150px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">&#128172; Ask Project Assistant</button>
-                </li>
                 <li style="padding: 10px; padding-right:20px; font-weight: normal;">
                     <span class="glyphicon glyphicon-user"></span> &nbsp; <?php echo ucwords(Yii::$app->user->displayName) ;?>
                 </li>
@@ -2022,9 +2018,6 @@ if($action=='login')
     }
 
     document.getElementById('cb-btn').addEventListener('click', function(){
-        win.style.display === 'flex' ? closeChat() : openChat();
-    });
-    document.getElementById('cb-topbtn').addEventListener('click', function(){
         win.style.display === 'flex' ? closeChat() : openChat();
     });
 
