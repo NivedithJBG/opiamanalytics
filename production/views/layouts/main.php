@@ -2618,14 +2618,14 @@ document.addEventListener('click', function(e){
             <div class="col-md-2">
               <div class="form-group">
                 <label>Billing Days <span style="color:red">*</span></label>
-                <input type="number" min="1" step="1" id="gpm_billingcycle" class="form-control" placeholder="e.g. 30">
+                <input type="number" min="1" step="1" id="gpm_billingcycle" class="form-control">
                 <span class="text-danger gpm-err" id="gpm_billingcycle_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
             <div class="col-md-2">
               <div class="form-group">
                 <label>Collection Days <span style="color:red">*</span></label>
-                <input type="number" min="0" step="1" id="gpm_collectionperiod" class="form-control" placeholder="e.g. 15">
+                <input type="number" min="0" step="1" id="gpm_collectionperiod" class="form-control">
                 <span class="text-danger gpm-err" id="gpm_collectionperiod_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
@@ -2634,28 +2634,28 @@ document.addEventListener('click', function(e){
             <div class="col-md-2">
               <div class="form-group">
                 <label>Retention % <span style="color:red">*</span></label>
-                <input type="number" min="0" max="100" step="0.01" id="gpm_retention" class="form-control" placeholder="e.g. 5">
+                <input type="number" min="0" max="100" step="0.01" id="gpm_retention" class="form-control">
                 <span class="text-danger gpm-err" id="gpm_retention_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
             <div class="col-md-2">
               <div class="form-group">
                 <label>Other Deductions %</label>
-                <input type="number" min="0" max="100" step="0.01" id="gpm_otherded" class="form-control" placeholder="e.g. 1">
+                <input type="number" min="0" max="100" step="0.01" id="gpm_otherded" class="form-control">
                 <span class="text-danger gpm-err" id="gpm_otherded_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
             <div class="col-md-2">
               <div class="form-group">
                 <label>TDS % <span style="color:red">*</span></label>
-                <input type="number" min="0" max="100" step="0.01" id="gpm_tds" class="form-control" placeholder="e.g. 2">
+                <input type="number" min="0" max="100" step="0.01" id="gpm_tds" class="form-control">
                 <span class="text-danger gpm-err" id="gpm_tds_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
             <div class="col-md-2">
               <div class="form-group">
                 <label>GST % <span style="color:red">*</span></label>
-                <input type="number" min="0" max="100" step="0.01" id="gpm_gst" class="form-control" placeholder="e.g. 18">
+                <input type="number" min="0" max="100" step="0.01" id="gpm_gst" class="form-control">
                 <span class="text-danger gpm-err" id="gpm_gst_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
@@ -2664,14 +2664,14 @@ document.addEventListener('click', function(e){
             <div class="col-md-3">
               <div class="form-group">
                 <label>Mobilisation Advance (&#8377;)</label>
-                <input type="number" min="0" step="0.01" id="gpm_mobadv" class="form-control" placeholder="e.g. 20000000">
+                <input type="number" min="0" step="0.01" id="gpm_mobadv" class="form-control">
                 <span class="text-danger gpm-err" id="gpm_mobadv_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
             <div class="col-md-3">
               <div class="form-group">
                 <label>Other Advances (&#8377;)</label>
-                <input type="number" min="0" step="0.01" id="gpm_otheradv" class="form-control" placeholder="e.g. 0">
+                <input type="number" min="0" step="0.01" id="gpm_otheradv" class="form-control">
                 <span class="text-danger gpm-err" id="gpm_otheradv_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
@@ -2695,7 +2695,7 @@ document.addEventListener('click', function(e){
             <div class="col-md-2">
               <div class="form-group">
                 <label>Interest % <span style="font-weight:400;font-size:12px;color:#555;">(p.a.)</span></label>
-                <input type="number" min="0" max="100" step="0.01" id="gpm_interest" class="form-control" placeholder="e.g. 10">
+                <input type="number" min="0" max="100" step="0.01" id="gpm_interest" class="form-control">
                 <span class="text-danger gpm-err" id="gpm_interest_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
