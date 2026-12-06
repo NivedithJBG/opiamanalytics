@@ -2645,20 +2645,21 @@ class ProjectsmainController extends Controller
         // received into the bank now (added to today's balance), then recovered from the bills
         // whose cycle ends in the Deductions Start..End month, in equal principal deductions per bill.
         // Interest (user, 2026-12-06): simple interest @ Interest % p.a. on the OUTSTANDING balance
-        // only - from receipt (today) until each part is recovered; nothing on what is recovered.
+        // only - from the project start date (advance received) until each part is recovered; nothing on what is recovered.
         // Each recovery bill also deducts the interest accrued since the previous recovery.
         $tg = $db->createCommand(
             "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key IN
              ('mob_advance','mob_ded_start','mob_ded_end','mob_interest_pct','other_advances','oadv_ded_start','oadv_ded_end','oadv_interest_pct')", [':p' => $pid]
         )->queryAll(\PDO::FETCH_KEY_PAIR);
         $ym =function($c) { return (int)str_replace('-', '', substr((string)$c['end_date'], 0, 7)); };
-        $mkAdv = function($amtK, $sK, $eK, $rK) use ($tg, $cyc, $ym) {
+        $advFrom = substr((string)$db->createCommand("SELECT start_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar(), 0, 10) ?: date('Y-m-d');
+        $mkAdv = function($amtK, $sK, $eK, $rK) use ($tg, $cyc, $ym, $advFrom) {
             $amt = (float)($tg[$amtK] ?? 0);
             $s = (int)($tg[$sK] ?? 0); $e = (int)($tg[$eK] ?? 0);
             if ($s > 10000000) $s = intdiv($s, 100); if ($e > 10000000) $e = intdiv($e, 100);
             $n = 0; foreach ($cyc as $c) { $m = $ym($c); if ($s && $e && $m >= $s && $m <= $e) $n++; }
             return ['amt' => $amt, 's' => $s, 'e' => $e, 'n' => $n, 'int' => 0.0, 'rate' => (float)($tg[$rK] ?? 0) / 100,
-                    'out' => $amt, 'last' => date('Y-m-d'), 'pInst' => $n ? $amt / $n : 0.0];
+                    'out' => $amt, 'last' => $advFrom, 'pInst' => $n ? $amt / $n : 0.0];
         };
         $advM = $mkAdv('mob_advance', 'mob_ded_start', 'mob_ded_end', 'mob_interest_pct');
         $advO = $mkAdv('other_advances', 'oadv_ded_start', 'oadv_ded_end', 'oadv_interest_pct');
