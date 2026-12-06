@@ -2673,13 +2673,13 @@ document.addEventListener('click', function(e){
                 <label>Deductions</label>
                 <div class="row">
                   <div class="col-xs-6">
-                    <div style="font-size:12px;color:#555;margin-bottom:2px;">Start Date</div>
-                    <input type="date" id="gpm_dedstart" class="form-control">
+                    <div style="font-size:12px;color:#555;margin-bottom:2px;">Start Month</div>
+                    <input type="month" id="gpm_dedstart" class="form-control">
                     <span class="text-danger gpm-err" id="gpm_dedstart_err" style="display:none;font-size:12px;"></span>
                   </div>
                   <div class="col-xs-6">
-                    <div style="font-size:12px;color:#555;margin-bottom:2px;">End Date</div>
-                    <input type="date" id="gpm_dedend" class="form-control">
+                    <div style="font-size:12px;color:#555;margin-bottom:2px;">End Month</div>
+                    <input type="month" id="gpm_dedend" class="form-control">
                     <span class="text-danger gpm-err" id="gpm_dedend_err" style="display:none;font-size:12px;"></span>
                   </div>
                 </div>
@@ -2706,13 +2706,13 @@ document.addEventListener('click', function(e){
                 <label>Deductions</label>
                 <div class="row">
                   <div class="col-xs-6">
-                    <div style="font-size:12px;color:#555;margin-bottom:2px;">Start Date</div>
-                    <input type="date" id="gpm_oadedstart" class="form-control">
+                    <div style="font-size:12px;color:#555;margin-bottom:2px;">Start Month</div>
+                    <input type="month" id="gpm_oadedstart" class="form-control">
                     <span class="text-danger gpm-err" id="gpm_oadedstart_err" style="display:none;font-size:12px;"></span>
                   </div>
                   <div class="col-xs-6">
-                    <div style="font-size:12px;color:#555;margin-bottom:2px;">End Date</div>
-                    <input type="date" id="gpm_oadedend" class="form-control">
+                    <div style="font-size:12px;color:#555;margin-bottom:2px;">End Month</div>
+                    <input type="month" id="gpm_oadedend" class="form-control">
                     <span class="text-danger gpm-err" id="gpm_oadedend_err" style="display:none;font-size:12px;"></span>
                   </div>
                 </div>
@@ -3036,7 +3036,7 @@ document.addEventListener('click', function(e){
         gpmOpt('gpm_interest', 'Enter interest % (0-100)', 100);
         gpmOpt('gpm_oainterest', 'Enter interest % (0-100)', 100);
         [['gpm_dedstart','gpm_dedend'],['gpm_oadedstart','gpm_oadedend']].forEach(function(p){
-            if($('#'+p[0]).val() && $('#'+p[1]).val() && $('#'+p[1]).val() < $('#'+p[0]).val()) { $('#'+p[1]+'_err').text('End date is before start date').show(); err=1; }
+            if($('#'+p[0]).val() && $('#'+p[1]).val() && $('#'+p[1]).val() < $('#'+p[0]).val()) { $('#'+p[1]+'_err').text('End month is before start month').show(); err=1; }
         });
         if(err) return;
 
