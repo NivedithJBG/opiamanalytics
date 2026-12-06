@@ -4563,18 +4563,18 @@ function _cfShowBankTable(){
         + '<button type="button" id="cf-bank-tbl-csv" style="background:#fff;color:#26313f;border:none;border-radius:4px;padding:3px 10px;min-width:80px;font-family:Barlow Condensed,Arial;font-size:13px;font-weight:700;cursor:pointer;">Download</button>'
         + '<button type="button" id="cf-bank-tbl-close" style="background:none;border:none;font-size:20px;cursor:pointer;color:#fff;line-height:1;">&times;</button></span></div>'
         + '<div id="cf-bank-tbl-body" style="flex:1;min-height:0;overflow:auto;padding:8px 16px 10px;">' + h
-        + '<div style="margin-top:8px;font-family:Arial;font-size:11px;color:#555;">Total deductions = TDS + retention + other deductions + advance recovery and interest (equal amounts from each bill in the deduction period; interest = advance &times; rate &times; months / 12). '
-        + 'Net amount = bill &minus; total deductions. Interest on WC used = overdraft interest % p.a. on the average working capital used in the cycle, for the days in the cycle. '
-        + 'Surplus / (shortfall) = net amount (+ retention released at project completion) &minus; cash outflow &minus; interest on WC used. Fund Required = opening balance &minus; cash outflow (lowest point of the cycle, before the payment arrives)'
-        + ((+d.od_limit || 0) > 0 ? '; shaded red where it goes beyond the overdraft limit of ' + ((+d.od_limit) / 100000).toFixed(2) + ' L' : '') + '. '
-        + 'Bank position = opening balance + surplus / (shortfall). Negative figures in brackets.</div>'
+        + '<div style="margin-top:10px;font-family:Arial;font-size:13px;color:#333;line-height:1.6;">'
+        + '<div>1. <b>Funds Required</b> = Opening Balance &minus; Cash Outflow <span style="color:#666;">(Shows shortage in meeting the Work-In-Progress)</span></div>'
+        + '<div>2. <b>Surplus / Shortfall</b> = Cash Outflow &minus; Bills Received <span style="color:#666;">(Difference between Cash Outflow and Bills Received)</span></div>'
+        + '<div>3. <b>Bank Position</b> = Opening Balance + Surplus / Shortfall <span style="color:#666;">(Up-to-date Bank balance)</span></div>'
+        + '</div>'
         + '</div></div>');
     // Fit the whole table in the window without scrolling: shrink the font (padding is in em).
     var fit = function(){
         var b = document.getElementById('cf-bank-tbl-body'), t = document.getElementById('cf-bank-tbl'), note = b && b.lastElementChild;
         if (!b || !t) return;
         for (var fz = 13; fz >= 7; fz -= 0.5) {
-            t.style.fontSize = fz + 'px'; if (note) note.style.fontSize = Math.max(8, fz - 1) + 'px';
+            t.style.fontSize = fz + 'px'; if (note) note.style.fontSize = Math.max(10, fz + 1) + 'px';
             if (b.scrollHeight <= b.clientHeight + 1 && b.scrollWidth <= b.clientWidth + 1) break;
         }
     };
