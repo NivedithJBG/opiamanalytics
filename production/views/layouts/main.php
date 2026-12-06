@@ -2668,6 +2668,32 @@ document.addEventListener('click', function(e){
                 <span class="text-danger gpm-err" id="gpm_mobadv_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
+            <div class="col-md-6">
+              <div class="form-group" style="margin-bottom:0;">
+                <label>Deductions</label>
+                <div class="row">
+                  <div class="col-xs-6">
+                    <div style="font-size:12px;color:#555;margin-bottom:2px;">Start Date</div>
+                    <input type="date" id="gpm_dedstart" class="form-control">
+                    <span class="text-danger gpm-err" id="gpm_dedstart_err" style="display:none;font-size:12px;"></span>
+                  </div>
+                  <div class="col-xs-6">
+                    <div style="font-size:12px;color:#555;margin-bottom:2px;">End Date</div>
+                    <input type="date" id="gpm_dedend" class="form-control">
+                    <span class="text-danger gpm-err" id="gpm_dedend_err" style="display:none;font-size:12px;"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label>Interest % <span style="font-weight:400;font-size:12px;color:#555;">(p.a.)</span></label>
+                <input type="number" min="0" max="100" step="0.01" id="gpm_interest" class="form-control">
+                <span class="text-danger gpm-err" id="gpm_interest_err" style="display:none;font-size:12px;"></span>
+              </div>
+            </div>
+          </div>
+          <div class="row">
             <div class="col-md-3">
               <div class="form-group">
                 <label>Other Advances (&#8377;)</label>
@@ -2675,28 +2701,28 @@ document.addEventListener('click', function(e){
                 <span class="text-danger gpm-err" id="gpm_otheradv_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-6">
               <div class="form-group" style="margin-bottom:0;">
                 <label>Deductions</label>
                 <div class="row">
                   <div class="col-xs-6">
-                    <div style="font-size:12px;color:#555;margin-bottom:2px;">Start Month</div>
-                    <input type="month" id="gpm_dedstart" class="form-control">
-                    <span class="text-danger gpm-err" id="gpm_dedstart_err" style="display:none;font-size:12px;"></span>
+                    <div style="font-size:12px;color:#555;margin-bottom:2px;">Start Date</div>
+                    <input type="date" id="gpm_oadedstart" class="form-control">
+                    <span class="text-danger gpm-err" id="gpm_oadedstart_err" style="display:none;font-size:12px;"></span>
                   </div>
                   <div class="col-xs-6">
-                    <div style="font-size:12px;color:#555;margin-bottom:2px;">End Month</div>
-                    <input type="month" id="gpm_dedend" class="form-control">
-                    <span class="text-danger gpm-err" id="gpm_dedend_err" style="display:none;font-size:12px;"></span>
+                    <div style="font-size:12px;color:#555;margin-bottom:2px;">End Date</div>
+                    <input type="date" id="gpm_oadedend" class="form-control">
+                    <span class="text-danger gpm-err" id="gpm_oadedend_err" style="display:none;font-size:12px;"></span>
                   </div>
                 </div>
               </div>
             </div>
-            <div class="col-md-2">
+            <div class="col-md-3">
               <div class="form-group">
                 <label>Interest % <span style="font-weight:400;font-size:12px;color:#555;">(p.a.)</span></label>
-                <input type="number" min="0" max="100" step="0.01" id="gpm_interest" class="form-control">
-                <span class="text-danger gpm-err" id="gpm_interest_err" style="display:none;font-size:12px;"></span>
+                <input type="number" min="0" max="100" step="0.01" id="gpm_oainterest" class="form-control">
+                <span class="text-danger gpm-err" id="gpm_oainterest_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
           </div>
@@ -2949,6 +2975,9 @@ document.addEventListener('click', function(e){
                 $('#gpm_dedstart').val(d.mob_ded_start || '');
                 $('#gpm_dedend').val(d.mob_ded_end || '');
                 $('#gpm_interest').val(d.mob_interest_pct === undefined ? '' : d.mob_interest_pct);
+                $('#gpm_oadedstart').val(d.oadv_ded_start || '');
+                $('#gpm_oadedend').val(d.oadv_ded_end || '');
+                $('#gpm_oainterest').val(d.oadv_interest_pct === undefined ? '' : d.oadv_interest_pct);
                 $('.gpm-err').hide();
                 gpmShowFormPanel(true);
                 gpmLoadFiles(d.Project_Id);
@@ -3005,7 +3034,10 @@ document.addEventListener('click', function(e){
         gpmOpt('gpm_mobadv', 'Enter a valid amount');
         gpmOpt('gpm_otheradv', 'Enter a valid amount');
         gpmOpt('gpm_interest', 'Enter interest % (0-100)', 100);
-        if($('#gpm_dedstart').val() && $('#gpm_dedend').val() && $('#gpm_dedend').val() < $('#gpm_dedstart').val()) { $('#gpm_dedend_err').text('End month is before start month').show(); err=1; }
+        gpmOpt('gpm_oainterest', 'Enter interest % (0-100)', 100);
+        [['gpm_dedstart','gpm_dedend'],['gpm_oadedstart','gpm_oadedend']].forEach(function(p){
+            if($('#'+p[0]).val() && $('#'+p[1]).val() && $('#'+p[1]).val() < $('#'+p[0]).val()) { $('#'+p[1]+'_err').text('End date is before start date').show(); err=1; }
+        });
         if(err) return;
 
         var isEdit = pid ? true : false;
@@ -3030,6 +3062,9 @@ document.addEventListener('click', function(e){
         fd.append('mobdedstart', $('#gpm_dedstart').val());
         fd.append('mobdedend', $('#gpm_dedend').val());
         fd.append('mobinterestpct', $('#gpm_interest').val());
+        fd.append('oadvdedstart', $('#gpm_oadedstart').val());
+        fd.append('oadvdedend', $('#gpm_oadedend').val());
+        fd.append('oadvinterestpct', $('#gpm_oainterest').val());
         if(isEdit) fd.append('project_id', pid);
 
         var btn=$('#gpm-form-save').prop('disabled',true).text('Saving…');
