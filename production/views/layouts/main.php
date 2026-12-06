@@ -3099,6 +3099,8 @@ document.addEventListener('click', function(e){
                 btn.prop('disabled',false).html('<span class="icon-check"></span> '+(isEdit?'Update Project':'Save Project'));
                 if(data.error==='No'){
                     gpmShowList();
+                    // Re-work the cash flow (dashboard panels, Bank chart and table) from the new project values.
+                    if (typeof window._cfRefreshCashflow === 'function') window._cfRefreshCashflow();
                 } else {
                     alert(data.errortext||'Could not save project.');
                 }

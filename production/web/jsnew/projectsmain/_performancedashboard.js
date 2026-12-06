@@ -1290,7 +1290,29 @@ function renderCfBars(){
     renderCfContribMarginDial();
     renderCfFreeCashDial();
     renderCfRoiDial();
+    // Any change that reloads the panels also re-works an open Bank chart / table.
+    _cfRefreshBankWins();
 }
+// Re-work the Bank cash flow (chart + table) when an input changes: re-fetch the projection and
+// redraw whichever windows are open, keeping their position and size.
+function _cfRefreshBankWins(){
+    var $c = $('#cf-bank-ti-win'), $t = $('#cf-bank-tbl-win');
+    if (!$c.length && !$t.length) return;
+    var keep = function($w){ return $w.length ? { l: $w[0].style.left, t: $w[0].style.top, w: $w[0].style.width, h: $w[0].style.height } : null; };
+    var put = function(id, k){ var el = document.getElementById(id); if (el && k) { el.style.left = k.l; el.style.top = k.t; el.style.width = k.w; el.style.height = k.h; } };
+    var kc = keep($c), kt = keep($t);
+    $.ajax({ type: 'POST', url: '../projectsmain/cfbankprojection', dataType: 'json', cache: false,
+        success: function(d){
+            if (!d || d.error !== 'No') return;
+            if (kc) { _cfShowBankTiLines(d.cycles || [], '', d); put('cf-bank-ti-win', kc); }
+            else window._cfBankTblData = d;
+            if (kt) { _cfShowBankTable(); put('cf-bank-tbl-win', kt); }
+        } });
+}
+window._cfRefreshCashflow = function(){
+    if ($('#cf-win-value').is(':visible') && typeof renderCfBars === 'function') renderCfBars();
+    else _cfRefreshBankWins();
+};
 
 // Investments panel — single flat dial with an editable target (yellow
 // marker at the dial's center, half of the full 2x scale — same
@@ -4092,10 +4114,8 @@ $(document).on('click', '.cf-bank-pencil', function(e){
             type: 'POST', url: '../projectsmain/cfsavetarget', dataType: 'json',
             data: { metric_key: 'bank_opening', target_value: val },
             success: function(){
-                renderCfBankDial(); renderCfBars();
-                // An open Bank projection chart is redrawn from the new Opening Balance.
-                if ($('#cf-bank-ti-win').length) $.ajax({ type: 'POST', url: '../projectsmain/cfbankprojection', dataType: 'json',
-                    success: function(d){ if (d && d.error === 'No') _cfShowBankTiLines(d.cycles || [], '', d); } });
+                // Panels, and an open Bank chart / table, are re-worked from the new Opening Balance.
+                renderCfBars();
             }
         });
     } else {
