@@ -4565,7 +4565,7 @@ function _cfShowBankTable(){
         + '<div id="cf-bank-tbl-body" style="flex:1;min-height:0;overflow:auto;padding:8px 16px 10px;">' + h
         + '<div style="margin-top:10px;font-family:Arial;font-size:13px;color:#333;line-height:1.6;">'
         + '<div>1. <b>Funds Required</b> = Opening Balance &minus; Cash Outflow <span style="color:#666;">(Shows shortage in meeting the Work-In-Progress)</span></div>'
-        + '<div>2. <b>Surplus / Shortfall</b> = Cash Outflow &minus; Bills Received <span style="color:#666;">(Difference between Cash Outflow and Bills Received)</span></div>'
+        + '<div>2. <b>Surplus / Shortfall</b> = Bills Received &minus; Cash Outflow <span style="color:#666;">(Difference between Bills Received and Cash Outflow)</span></div>'
         + '<div>3. <b>Bank Position</b> = Opening Balance + Surplus / Shortfall <span style="color:#666;">(Up-to-date Bank balance)</span></div>'
         + '</div>'
         + '</div></div>');
