@@ -2643,9 +2643,10 @@ class ProjectsmainController extends Controller
         foreach ($cyc as $c) if ($projEnd && ($c['end_date'] ?? '') >= $projEnd) { $relCycle = (int)$c['cycle']; break; }
         // Advances (project form, user 2026-12-06): Mobilisation Advance and Other Advances are
         // received into the bank now (added to today's balance), then recovered from the bills
-        // whose cycle ends in the Deductions Start..End month, in equal deductions per bill,
-        // together with simple interest @ Interest % p.a. on the advance for the deduction
-        // period (Start..End month, inclusive): interest = advance x rate x months / 12.
+        // whose cycle ends in the Deductions Start..End month, in equal principal deductions per bill.
+        // Interest (user, 2026-12-06): simple interest @ Interest % p.a. on the OUTSTANDING balance
+        // only - from receipt (today) until each part is recovered; nothing on what is recovered.
+        // Each recovery bill also deducts the interest accrued since the previous recovery.
         $tg = $db->createCommand(
             "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key IN
              ('mob_advance','mob_ded_start','mob_ded_end','mob_interest_pct','other_advances','oadv_ded_start','oadv_ded_end','oadv_interest_pct')", [':p' => $pid]
@@ -2656,10 +2657,8 @@ class ProjectsmainController extends Controller
             $s = (int)($tg[$sK] ?? 0); $e = (int)($tg[$eK] ?? 0);
             if ($s > 10000000) $s = intdiv($s, 100); if ($e > 10000000) $e = intdiv($e, 100);
             $n = 0; foreach ($cyc as $c) { $m = $ym($c); if ($s && $e && $m >= $s && $m <= $e) $n++; }
-            $months = ($s && $e) ? ((intdiv($e, 100) - intdiv($s, 100)) * 12 + ($e % 100) - ($s % 100) + 1) : 0;
-            $int = $amt * (float)($tg[$rK] ?? 0) / 100 * max(0, $months) / 12;
-            return ['amt' => $amt, 's' => $s, 'e' => $e, 'n' => $n, 'int' => $int,
-                    'pInst' => $n ? $amt / $n : 0.0, 'iInst' => $n ? $int / $n : 0.0];
+            return ['amt' => $amt, 's' => $s, 'e' => $e, 'n' => $n, 'int' => 0.0, 'rate' => (float)($tg[$rK] ?? 0) / 100,
+                    'out' => $amt, 'last' => date('Y-m-d'), 'pInst' => $n ? $amt / $n : 0.0];
         };
         $advM = $mkAdv('mob_advance', 'mob_ded_start', 'mob_ded_end', 'mob_interest_pct');
         $advO = $mkAdv('other_advances', 'oadv_ded_start', 'oadv_ded_end', 'oadv_interest_pct');
@@ -2674,14 +2673,24 @@ class ProjectsmainController extends Controller
         $odLimit = (float)($odT['od_amount'] ?? 0); $odRate = (float)($odT['od_interest_pct'] ?? 0) / 100;
         $prevEnd = date('Y-m-d');
         $inAdv = function($A, $c) use ($ym) { $m = $ym($c); return $A['n'] && $m >= $A['s'] && $m <= $A['e']; };
+        // One recovery: [principal, interest on the outstanding balance since the last recovery].
+        $advStep = function(&$A, $c) use ($inAdv) {
+            if (!$inAdv($A, $c) || $A['out'] <= 0) return [0.0, 0.0];
+            $end = substr((string)$c['end_date'], 0, 10);
+            $days = max(0, (strtotime($end) - strtotime($A['last'])) / 86400);
+            $i = $A['out'] * $A['rate'] * $days / 365;
+            $p = min($A['pInst'], $A['out']);
+            $A['out'] -= $p; $A['last'] = $end; $A['int'] += $i;
+            return [$p, $i];
+        };
         $bal = $bankNow;
         $out = [];
         foreach ($cyc as $c) {
             $k = (int)$c['cycle'];
             $isOpen = $k === (int)$cur['cycle'];
             $recv = $gross($c) * $netF + ($k === $relCycle ? $retTotal : 0);
-            $mobP = $inAdv($advM, $c) ? $advM['pInst'] : 0.0; $mobI = $inAdv($advM, $c) ? $advM['iInst'] : 0.0;
-            $oaP  = $inAdv($advO, $c) ? $advO['pInst'] : 0.0; $oaI  = $inAdv($advO, $c) ? $advO['iInst'] : 0.0;
+            list($mobP, $mobI) = $advStep($advM, $c);
+            list($oaP, $oaI)   = $advStep($advO, $c);
             $recv -= $mobP + $mobI + $oaP + $oaI;
             $cost = (float)$c['target'];
             $adv = $out ? 0.0 : $advDue;      // first projected cycle only: the unpaid part of the target
