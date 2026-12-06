@@ -2567,7 +2567,7 @@ document.addEventListener('click', function(e){
             <div class="col-md-4">
               <div class="form-group">
                 <label>Project Value <span style="color:red">*</span></label>
-                <input id="gpm_value" type="text" class="form-control" placeholder="">
+                <input id="gpm_value" type="text" inputmode="decimal" class="form-control gpm-amt" placeholder="">
                 <span class="text-danger gpm-err" id="gpm_value_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
@@ -2664,14 +2664,14 @@ document.addEventListener('click', function(e){
             <div class="col-md-3">
               <div class="form-group">
                 <label>Mobilisation Advance (&#8377;)</label>
-                <input type="number" min="0" step="0.01" id="gpm_mobadv" class="form-control">
+                <input type="text" inputmode="decimal" id="gpm_mobadv" class="form-control gpm-amt">
                 <span class="text-danger gpm-err" id="gpm_mobadv_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
             <div class="col-md-3">
               <div class="form-group">
                 <label>Other Advances (&#8377;)</label>
-                <input type="number" min="0" step="0.01" id="gpm_otheradv" class="form-control">
+                <input type="text" inputmode="decimal" id="gpm_otheradv" class="form-control gpm-amt">
                 <span class="text-danger gpm-err" id="gpm_otheradv_err" style="display:none;font-size:12px;"></span>
               </div>
             </div>
@@ -2759,6 +2759,26 @@ document.addEventListener('click', function(e){
         $('#gpm-form')[0].reset();
         $('.gpm-err').hide();
         gpmShowFormPanel(false);
+    });
+
+    /* ── amount fields: Indian comma grouping (2,00,00,000) while typing; commas stripped on save ── */
+    // typing = true keeps a trailing '.' / '.0' while the user is still typing decimals.
+    function gpmFmtAmt(v, typing){
+        v = String(v === null || v === undefined ? '' : v).replace(/[^0-9.]/g, '');
+        if (v === '') return '';
+        var p = v.split('.'), i = p[0].replace(/^0+(?=\d)/, '') || (p.length > 1 ? '0' : ''),
+            dec = p.length > 1 ? '.' + p.slice(1).join('').slice(0, 2) : '';
+        if (!typing && /^\.0*$/.test(dec)) dec = '';
+        var last3 = i.slice(-3), rest = i.slice(0, -3);
+        return (rest ? rest.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' : '') + last3 + dec;
+    }
+    $(document).on('input', '.gpm-amt', function(){
+        var el = this, before = el.value, pos = el.selectionStart || 0;
+        var digitsLeft = before.slice(0, pos).replace(/[^0-9.]/g, '').length;
+        var out = gpmFmtAmt(before, true);
+        el.value = out;
+        var n = 0, c = 0; while (c < out.length && n < digitsLeft) { if (/[0-9.]/.test(out[c])) n++; c++; }
+        try { el.setSelectionRange(c, c); } catch (e) {}
     });
 
     /* ── auto-calculate end date ── */
@@ -2913,7 +2933,7 @@ document.addEventListener('click', function(e){
                 $('#gpm_duration').val(d.duration);
                 $('#gpm_startdate').val(d.start_date);
                 $('#gpm_enddate').val(d.end_date);
-                $('#gpm_value').val(d.project_value);
+                $('#gpm_value').val(gpmFmtAmt(d.project_value));
                 $('#gpm_client').val(d.client_name);
                 $('#gpm_location').val(d.location);
                 $('#gpm_wrkhrs').val(d.wrkhours);
@@ -2924,8 +2944,8 @@ document.addEventListener('click', function(e){
                 $('#gpm_otherded').val(d.other_ded_pct === undefined ? '' : d.other_ded_pct);
                 $('#gpm_tds').val(d.tds_pct === undefined ? '' : d.tds_pct);
                 $('#gpm_gst').val(d.gst_pct === undefined ? '' : d.gst_pct);
-                $('#gpm_mobadv').val(d.mob_advance === undefined ? '' : d.mob_advance);
-                $('#gpm_otheradv').val(d.other_advances === undefined ? '' : d.other_advances);
+                $('#gpm_mobadv').val(d.mob_advance === undefined ? '' : gpmFmtAmt(d.mob_advance));
+                $('#gpm_otheradv').val(d.other_advances === undefined ? '' : gpmFmtAmt(d.other_advances));
                 $('#gpm_dedstart').val(d.mob_ded_start || '');
                 $('#gpm_dedend').val(d.mob_ded_end || '');
                 $('#gpm_interest').val(d.mob_interest_pct === undefined ? '' : d.mob_interest_pct);
@@ -2981,7 +3001,7 @@ document.addEventListener('click', function(e){
         gpmNum('gpm_retention', 'Enter retention % (0-100)', 100);
         gpmNum('gpm_tds', 'Enter TDS % (0-100)', 100);
         gpmNum('gpm_gst', 'Enter GST % (0-100)', 100);
-        var gpmOpt = function(id, msg, max){ var v = $.trim($('#'+id).val()); if(v !== '' && (isNaN(v) || +v < 0 || (max && +v > max))) { $('#'+id+'_err').text(msg).show(); err=1; } };
+        var gpmOpt = function(id, msg, max){ var v = $.trim($('#'+id).val()).replace(/,/g,''); if(v !== '' && (isNaN(v) || +v < 0 || (max && +v > max))) { $('#'+id+'_err').text(msg).show(); err=1; } };
         gpmOpt('gpm_mobadv', 'Enter a valid amount');
         gpmOpt('gpm_otheradv', 'Enter a valid amount');
         gpmOpt('gpm_interest', 'Enter interest % (0-100)', 100);
@@ -3005,8 +3025,8 @@ document.addEventListener('click', function(e){
         fd.append('tdspct', $('#gpm_tds').val());
         fd.append('otherdedpct', $('#gpm_otherded').val());
         fd.append('gstpct', $('#gpm_gst').val());
-        fd.append('mobadvance', $('#gpm_mobadv').val());
-        fd.append('otheradvances', $('#gpm_otheradv').val());
+        fd.append('mobadvance', $('#gpm_mobadv').val().replace(/,/g,''));
+        fd.append('otheradvances', $('#gpm_otheradv').val().replace(/,/g,''));
         fd.append('mobdedstart', $('#gpm_dedstart').val());
         fd.append('mobdedend', $('#gpm_dedend').val());
         fd.append('mobinterestpct', $('#gpm_interest').val());
