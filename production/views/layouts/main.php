@@ -2660,6 +2660,46 @@ document.addEventListener('click', function(e){
               </div>
             </div>
           </div>
+          <div class="row">
+            <div class="col-md-3">
+              <div class="form-group">
+                <label>Mobilisation Advance (&#8377;)</label>
+                <input type="number" min="0" step="0.01" id="gpm_mobadv" class="form-control" placeholder="e.g. 20000000">
+                <span class="text-danger gpm-err" id="gpm_mobadv_err" style="display:none;font-size:12px;"></span>
+              </div>
+            </div>
+            <div class="col-md-3">
+              <div class="form-group">
+                <label>Other Advances (&#8377;)</label>
+                <input type="number" min="0" step="0.01" id="gpm_otheradv" class="form-control" placeholder="e.g. 0">
+                <span class="text-danger gpm-err" id="gpm_otheradv_err" style="display:none;font-size:12px;"></span>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <div class="form-group" style="margin-bottom:0;">
+                <label>Deductions</label>
+                <div class="row">
+                  <div class="col-xs-6">
+                    <div style="font-size:12px;color:#555;margin-bottom:2px;">Start Month</div>
+                    <input type="month" id="gpm_dedstart" class="form-control">
+                    <span class="text-danger gpm-err" id="gpm_dedstart_err" style="display:none;font-size:12px;"></span>
+                  </div>
+                  <div class="col-xs-6">
+                    <div style="font-size:12px;color:#555;margin-bottom:2px;">End Month</div>
+                    <input type="month" id="gpm_dedend" class="form-control">
+                    <span class="text-danger gpm-err" id="gpm_dedend_err" style="display:none;font-size:12px;"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-2">
+              <div class="form-group">
+                <label>Interest % <span style="font-weight:400;font-size:12px;color:#555;">(p.a.)</span></label>
+                <input type="number" min="0" max="100" step="0.01" id="gpm_interest" class="form-control" placeholder="e.g. 10">
+                <span class="text-danger gpm-err" id="gpm_interest_err" style="display:none;font-size:12px;"></span>
+              </div>
+            </div>
+          </div>
           <div style="text-align:right;margin-top:12px;">
             <button type="button" id="gpm-form-cancel" class="btn btn-default" style="border-radius:20px;margin-right:6px;"><span class="icon-close"></span> Cancel</button>
             <button type="button" id="gpm-form-save" class="btn btn-primary" style="border-radius:20px;"><span class="icon-check"></span> Save Project</button>
@@ -2884,6 +2924,11 @@ document.addEventListener('click', function(e){
                 $('#gpm_otherded').val(d.other_ded_pct === undefined ? '' : d.other_ded_pct);
                 $('#gpm_tds').val(d.tds_pct === undefined ? '' : d.tds_pct);
                 $('#gpm_gst').val(d.gst_pct === undefined ? '' : d.gst_pct);
+                $('#gpm_mobadv').val(d.mob_advance === undefined ? '' : d.mob_advance);
+                $('#gpm_otheradv').val(d.other_advances === undefined ? '' : d.other_advances);
+                $('#gpm_dedstart').val(d.mob_ded_start || '');
+                $('#gpm_dedend').val(d.mob_ded_end || '');
+                $('#gpm_interest').val(d.mob_interest_pct === undefined ? '' : d.mob_interest_pct);
                 $('.gpm-err').hide();
                 gpmShowFormPanel(true);
                 gpmLoadFiles(d.Project_Id);
@@ -2936,6 +2981,11 @@ document.addEventListener('click', function(e){
         gpmNum('gpm_retention', 'Enter retention % (0-100)', 100);
         gpmNum('gpm_tds', 'Enter TDS % (0-100)', 100);
         gpmNum('gpm_gst', 'Enter GST % (0-100)', 100);
+        var gpmOpt = function(id, msg, max){ var v = $.trim($('#'+id).val()); if(v !== '' && (isNaN(v) || +v < 0 || (max && +v > max))) { $('#'+id+'_err').text(msg).show(); err=1; } };
+        gpmOpt('gpm_mobadv', 'Enter a valid amount');
+        gpmOpt('gpm_otheradv', 'Enter a valid amount');
+        gpmOpt('gpm_interest', 'Enter interest % (0-100)', 100);
+        if($('#gpm_dedstart').val() && $('#gpm_dedend').val() && $('#gpm_dedend').val() < $('#gpm_dedstart').val()) { $('#gpm_dedend_err').text('End month is before start month').show(); err=1; }
         if(err) return;
 
         var isEdit = pid ? true : false;
@@ -2955,6 +3005,11 @@ document.addEventListener('click', function(e){
         fd.append('tdspct', $('#gpm_tds').val());
         fd.append('otherdedpct', $('#gpm_otherded').val());
         fd.append('gstpct', $('#gpm_gst').val());
+        fd.append('mobadvance', $('#gpm_mobadv').val());
+        fd.append('otheradvances', $('#gpm_otheradv').val());
+        fd.append('mobdedstart', $('#gpm_dedstart').val());
+        fd.append('mobdedend', $('#gpm_dedend').val());
+        fd.append('mobinterestpct', $('#gpm_interest').val());
         if(isEdit) fd.append('project_id', pid);
 
         var btn=$('#gpm-form-save').prop('disabled',true).text('Saving…');

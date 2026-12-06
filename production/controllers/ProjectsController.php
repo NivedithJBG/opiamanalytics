@@ -701,6 +701,11 @@ class ProjectsController extends Controller
             'retention_pct' => $this->_pctTarget($id, 'retention_pct'),
             'tds_pct'       => $this->_pctTarget($id, 'tds_pct'),
             'other_ded_pct' => $this->_pctTarget($id, 'other_ded_pct'),
+            'mob_advance'   => $this->_pctTarget($id, 'mob_advance'),
+            'other_advances' => $this->_pctTarget($id, 'other_advances'),
+            'mob_ded_start' => $this->_monthTarget($id, 'mob_ded_start'),
+            'mob_ded_end'   => $this->_monthTarget($id, 'mob_ded_end'),
+            'mob_interest_pct' => $this->_pctTarget($id, 'mob_interest_pct'),
             'gst_pct'       => $this->_pctTarget($id, 'gst_pct'),
         ]);
     }
@@ -726,14 +731,27 @@ class ProjectsController extends Controller
         return ($v === false || $v === null) ? '' : 0 + round((float)$v, 2);
     }
 
+    /* Deduction start/end month, stored as YYYYMM; returned as 'YYYY-MM' (or ''). */
+    private function _monthTarget($pid, $key)
+    {
+        $v = (int)\Yii::$app->db->createCommand(
+            "SELECT target_value FROM cf_dashboard_targets WHERE project_id=:pid AND metric_key=:k",
+            [':pid' => $pid, ':k' => $key]
+        )->queryScalar();
+        return $v > 100000 ? sprintf('%04d-%02d', intdiv($v, 100), $v % 100) : '';
+    }
+
     // Billing Period (days per bill, key billing_cycle) and Collection Period (days from bill to payment).
     private function _saveCycleDays($pid)
     {
         $db = \Yii::$app->db;
         foreach (['billingcycle' => 'billing_cycle', 'collectionperiod' => 'collection_period',
-                  'retentionpct' => 'retention_pct', 'tdspct' => 'tds_pct', 'gstpct' => 'gst_pct', 'otherdedpct' => 'other_ded_pct'] as $post => $key) {
+                  'retentionpct' => 'retention_pct', 'tdspct' => 'tds_pct', 'gstpct' => 'gst_pct', 'otherdedpct' => 'other_ded_pct',
+                  'mobadvance' => 'mob_advance', 'otheradvances' => 'other_advances', 'mobinterestpct' => 'mob_interest_pct',
+                  'mobdedstart' => 'mob_ded_start', 'mobdedend' => 'mob_ded_end'] as $post => $key) {
             if (!array_key_exists($post, $_POST)) continue;
             $v = trim((string)$_POST[$post]);
+            if (in_array($key, ['mob_ded_start', 'mob_ded_end'], true)) $v = preg_match('/^(\d{4})-(\d{2})$/', $v, $mm) ? $mm[1] . $mm[2] : '';
             if ($v === '') {
                 $db->createCommand("DELETE FROM cf_dashboard_targets WHERE project_id=:pid AND metric_key=:k", [':pid' => $pid, ':k' => $key])->execute();
             } else {
