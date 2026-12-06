@@ -2641,25 +2641,39 @@ class ProjectsmainController extends Controller
         $projEnd = substr((string)$db->createCommand("SELECT end_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar(), 0, 10);
         $relCycle = (int)$cyc[count($cyc) - 1]['cycle'];
         foreach ($cyc as $c) if ($projEnd && ($c['end_date'] ?? '') >= $projEnd) { $relCycle = (int)$c['cycle']; break; }
-        // TEMPORARY what-if (user, 2026-12-03): Rs 2 Cr mobilisation advance received into the bank
-        // today (opening balance -2.25 Cr -> -0.25 Cr). No recovery in the first 4 months; then
-        // Rs 2.20 Cr (advance + interest) recovered from the 19 bills of months 5 to 23, in equal
-        // deductions of 2.20 Cr / 19 each.
-        $mobAdv = 20000000.0; $mobTotal = 22000000.0;
-        $mobStart = new \DateTime(substr((string)$db->createCommand("SELECT start_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar(), 0, 10));
-        $mobMo = function($c) use ($mobStart) { $ed = new \DateTime(substr((string)$c['end_date'], 0, 10));
-            return ((int)$ed->format('Y') - (int)$mobStart->format('Y')) * 12 + (int)$ed->format('n') - (int)$mobStart->format('n') + 1; };
-        $mobInst = $mobTotal / 19;   // equal deduction per bill (~11.58 L)
-        // (user, 2026-12-04): the bank opening balance already includes the advance - not added again.
+        // Advances (project form, user 2026-12-06): Mobilisation Advance and Other Advances are
+        // received into the bank now (added to today's balance), then recovered from the bills
+        // whose cycle ends in the Deductions Start..End month, in equal deductions per bill,
+        // together with simple interest @ Interest % p.a. on the advance for the deduction
+        // period (Start..End month, inclusive): interest = advance x rate x months / 12.
+        $tg = $db->createCommand(
+            "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key IN
+             ('mob_advance','mob_ded_start','mob_ded_end','mob_interest_pct','other_advances','oadv_ded_start','oadv_ded_end','oadv_interest_pct')", [':p' => $pid]
+        )->queryAll(\PDO::FETCH_KEY_PAIR);
+        $ym =function($c) { return (int)str_replace('-', '', substr((string)$c['end_date'], 0, 7)); };
+        $mkAdv = function($amtK, $sK, $eK, $rK) use ($tg, $cyc, $ym) {
+            $amt = (float)($tg[$amtK] ?? 0);
+            $s = (int)($tg[$sK] ?? 0); $e = (int)($tg[$eK] ?? 0);
+            if ($s > 10000000) $s = intdiv($s, 100); if ($e > 10000000) $e = intdiv($e, 100);
+            $n = 0; foreach ($cyc as $c) { $m = $ym($c); if ($s && $e && $m >= $s && $m <= $e) $n++; }
+            $months = ($s && $e) ? ((intdiv($e, 100) - intdiv($s, 100)) * 12 + ($e % 100) - ($s % 100) + 1) : 0;
+            $int = $amt * (float)($tg[$rK] ?? 0) / 100 * max(0, $months) / 12;
+            return ['amt' => $amt, 's' => $s, 'e' => $e, 'n' => $n, 'int' => $int,
+                    'pInst' => $n ? $amt / $n : 0.0, 'iInst' => $n ? $int / $n : 0.0];
+        };
+        $advM = $mkAdv('mob_advance', 'mob_ded_start', 'mob_ded_end', 'mob_interest_pct');
+        $advO = $mkAdv('other_advances', 'oadv_ded_start', 'oadv_ded_end', 'oadv_interest_pct');
+        $bankNow += $advM['amt'] + $advO['amt'];
+        $inAdv = function($A, $c) use ($ym) { $m = $ym($c); return $A['n'] && $m >= $A['s'] && $m <= $A['e']; };
         $bal = $bankNow;
         $out = [];
         foreach ($cyc as $c) {
             $k = (int)$c['cycle'];
             $isOpen = $k === (int)$cur['cycle'];
             $recv = $gross($c) * $netF + ($k === $relCycle ? $retTotal : 0);
-            $mo = $mobMo($c);
-            $mobD = 0.0;   // (user, 2026-12-06): no mobilisation advance, so no recovery from the bills ($mo >= 5 && $mo <= 23 ? $mobInst : 0)
-            $recv -= $mobD;
+            $mobP = $inAdv($advM, $c) ? $advM['pInst'] : 0.0; $mobI = $inAdv($advM, $c) ? $advM['iInst'] : 0.0;
+            $oaP  = $inAdv($advO, $c) ? $advO['pInst'] : 0.0; $oaI  = $inAdv($advO, $c) ? $advO['iInst'] : 0.0;
+            $recv -= $mobP + $mobI + $oaP + $oaI;
             $cost = (float)$c['target'];
             $adv = $out ? 0.0 : $advDue;      // first projected cycle only: the unpaid part of the target
             $open = $bal;
@@ -2668,7 +2682,7 @@ class ProjectsmainController extends Controller
                       'start_date' => $c['start_date'] ?? null,
                       'current' => $isOpen, 'overdue' => $isOpen && !empty($cur['overdue']),
                       'open' => round($open, 2), 'gross' => round($gross($c), 2), 'tds' => round($gross($c) * $tdsPct, 2), 'ret' => round($gross($c) * $retPct, 2), 'oth' => round($gross($c) * $othPct, 2), 'ret_rel' => round($k === $relCycle ? $retTotal : 0, 2),
-                      'mob' => round($mobD, 2),
+                      'mob' => round($mobP, 2), 'mob_int' => round($mobI, 2), 'oadv' => round($oaP, 2), 'oadv_int' => round($oaI, 2),
                       'receivable' => round($recv, 2), 'cost' => round($cost, 2), 'adv' => round($adv, 2), 'bal' => round($bal, 2)];
         }
         // Actual bank balance at the end of each past cycle: a cycle ends on each date the
@@ -2680,7 +2694,8 @@ class ProjectsmainController extends Controller
             $history[] = ['end_date' => $e, 'bal' => round((float)$this->_cfFlowGroups($pid, $e)['bank'], 2)];
         }
         $projStart = (string)$db->createCommand("SELECT start_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar();
-        return ['error' => 'No', 'cycles' => $out, 'history' => $history, 'bank_now' => round($bankNow, 2), 'proj_start' => $projStart, 'adv_target' => round($advTarget, 2), 'adv_due' => round($advDue, 2)];
+        return ['error' => 'No', 'cycles' => $out, 'history' => $history, 'bank_now' => round($bankNow, 2), 'proj_start' => $projStart, 'adv_target' => round($advTarget, 2), 'adv_due' => round($advDue, 2),
+                'mob_advance' => round($advM['amt'], 2), 'mob_interest' => round($advM['int'], 2), 'other_advances' => round($advO['amt'], 2), 'oadv_interest' => round($advO['int'], 2)];
     }
 
     // Bank/Working Capital panel breakdown (Cashflow Dashboard popup):
