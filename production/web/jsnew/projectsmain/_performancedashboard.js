@@ -4592,6 +4592,22 @@ function _cfShowBankTable(){
     }, { passive: false });
     window.bindDragTouch(document, 'mouseup', function(){ drag = null; });
 }
+// Project Assistant: when the Bank chart or table is open, send its exact figures with the question.
+window.cbScreenProviders = window.cbScreenProviders || [];
+window.cbScreenProviders.push(function(){
+    if (!$('#cf-bank-ti-win:visible, #cf-bank-tbl-win:visible').length) return '';
+    var d = window._cfBankTblData || {}, rows = _cfBankTableRows(d), cols = _cfBankTableCols(rows);
+    if (!rows.length) return '';
+    var lines = ['Window open: Bank - Projected cash flow by billing cycle (figures in Lakhs; the chart plots Fund Required, the lowest balance of each cycle before the bill is received).',
+        'Project card inputs: Mobilisation advance ' + ((+d.mob_advance || 0) / 100000).toFixed(2) + ' L (interest ' + ((+d.mob_interest || 0) / 100000).toFixed(2) + ' L)'
+        + ', Other advances ' + ((+d.other_advances || 0) / 100000).toFixed(2) + ' L'
+        + ', Overdraft limit ' + ((+d.od_limit || 0) / 100000).toFixed(2) + ' L at ' + (+d.od_rate || 0) + '% p.a. on working capital used'
+        + ', Opening balance (incl. advances) ' + ((+d.bank_now || 0) / 100000).toFixed(2) + ' L.',
+        'Formulas: Fund Required = Opening balance - Cash outflow; Net amount = Bill amount - Total deductions; Surplus/(Shortfall) = Net amount + Retention released - Cash outflow - Interest on WC used; Bank position = Opening balance + Surplus/(Shortfall).',
+        ['#', 'Billing Cycle'].concat(cols.map(function(c){ return c.t; })).join(' | ')];
+    rows.forEach(function(r){ lines.push([r.n, r.end].concat(cols.map(function(c){ return (Math.round(r[c.k] * 100) / 100).toFixed(2); })).join(' | ') + (r.over ? ' | (Fund Required beyond the overdraft limit)' : '')); });
+    return lines.join('\n');
+});
 // Table is always built from a fresh projection (picks up any project-card / opening-balance change).
 $(document).on('click', '#cf-bank-tbl-btn', function(e){
     e.stopPropagation();

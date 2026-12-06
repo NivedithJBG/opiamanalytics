@@ -682,6 +682,10 @@ if($action=='login')
                 <!-- <li><a class="icon-pie-chart" title="Dashboards" href="<?php //echo Yii::$app->urlManager->createUrl('projectsmain/dashboards')?>"> 
                     </a>
                 </li> -->
+                <li style="padding: 6px 12px 0 0;">
+                    <button type="button" id="cb-topbtn" title="Ask the Project Assistant about your projects or what is on your screen"
+                        style="background:#1a2540;color:#fff;border:none;border-radius:16px;padding:6px 14px;min-width:150px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">&#128172; Ask Project Assistant</button>
+                </li>
                 <li style="padding: 10px; padding-right:20px; font-weight: normal;">
                     <span class="glyphicon glyphicon-user"></span> &nbsp; <?php echo ucwords(Yii::$app->user->displayName) ;?>
                 </li>
@@ -1911,9 +1915,11 @@ if($action=='login')
 /* FAB button */
 #cb-btn{position:fixed;bottom:24px;right:24px;z-index:100000;width:44px;height:44px;border-radius:50%;background:#1a2540;color:#fff;border:none;font-size:20px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
 #cb-btn:hover{background:#2d3f6e}
+#cb-btn{display:none !important}   /* replaced by the "Ask Project Assistant" button in the top bar */
+#cb-screen-lbl{display:flex;align-items:center;gap:5px;font-size:12px;color:#555;padding:4px 12px 0;font-family:Arial,sans-serif;cursor:pointer;user-select:none}
 
 /* Desktop floating panel */
-#cb-win{position:fixed;bottom:80px;right:24px;z-index:100000;width:460px;height:640px;max-width:calc(100vw - 48px);max-height:calc(100vh - 104px);background:#fff;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.28);display:none;flex-direction:column;font-family:'Times New Roman',Times,serif;overflow:hidden}
+#cb-win{position:fixed;bottom:24px;right:24px;z-index:100000;width:460px;height:640px;max-width:calc(100vw - 48px);max-height:calc(100vh - 104px);background:#fff;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.28);display:none;flex-direction:column;font-family:'Times New Roman',Times,serif;overflow:hidden}
 
 /* Mobile: full-screen overlay */
 @media(max-width:600px){
@@ -1964,7 +1970,7 @@ if($action=='login')
     <div id="cb-hdr">
         <div>
             <div id="cb-hdr-title">Project Assistant</div>
-            <div id="cb-hdr-sub">Ask anything about your projects</div>
+            <div id="cb-hdr-sub">Ask about your projects, or about what is on your screen</div>
         </div>
         <div id="cb-hdr-actions">
             <button id="cb-clear">Clear</button>
@@ -1972,8 +1978,9 @@ if($action=='login')
         </div>
     </div>
     <div id="cb-msgs" role="log" aria-live="polite">
-        <div class="cb-msg bot">Hi! I can answer questions about your projects, costs, activities, schedules and documents. What would you like to know?</div>
+        <div class="cb-msg bot">Hi! I can answer questions about your projects, costs, activities, schedules and documents, and about whatever you have open on the screen (e.g. "Why is Fund Required highest in May 27?"). What would you like to know?</div>
     </div>
+    <label id="cb-screen-lbl" title="Send the open window's figures and a picture of your screen with each question"><input type="checkbox" id="cb-screen" checked> Read my screen</label>
     <div id="cb-foot">
         <textarea id="cb-input" placeholder="Ask a question…" autocomplete="off" rows="1" aria-label="Message"></textarea>
         <button id="cb-mic" title="Speak" aria-label="Voice input">&#127908;</button>
@@ -2018,6 +2025,45 @@ if($action=='login')
     document.getElementById('cb-btn').addEventListener('click', function(){
         win.style.display === 'flex' ? closeChat() : openChat();
     });
+    document.getElementById('cb-topbtn').addEventListener('click', function(){
+        win.style.display === 'flex' ? closeChat() : openChat();
+    });
+
+    /* ── Screen reading ──
+       1. Exact data: any window can register a provider in window.cbScreenProviders - a function
+          returning a text block describing its figures when it is open on screen (or '').
+       2. Screenshot of the visible screen (html2canvas, loaded on first use), chat window excluded. */
+    window.cbScreenProviders = window.cbScreenProviders || [];
+    function cbScreenData(){
+        var out = [];
+        window.cbScreenProviders.forEach(function(p){ try { var t = p(); if (t) out.push(t); } catch(e) {} });
+        return out.join('\n\n');
+    }
+    var h2cLoading = null;
+    function cbLoadH2c(){
+        if (window.html2canvas) return Promise.resolve();
+        if (h2cLoading) return h2cLoading;
+        h2cLoading = new Promise(function(res, rej){
+            var sc = document.createElement('script');
+            sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+            sc.onload = function(){ res(); }; sc.onerror = function(){ h2cLoading = null; rej(); };
+            document.head.appendChild(sc);
+        });
+        return h2cLoading;
+    }
+    function cbScreenshot(){
+        return cbLoadH2c().then(function(){
+            var scale = Math.min(1, 1568 / Math.max(window.innerWidth, 1));
+            return window.html2canvas(document.body, {
+                x: window.scrollX, y: window.scrollY, width: window.innerWidth, height: window.innerHeight,
+                windowWidth: document.documentElement.clientWidth, windowHeight: window.innerHeight,
+                scale: scale, useCORS: true, logging: false, backgroundColor: '#ffffff',
+                ignoreElements: function(el){ return el.id === 'cb-win'; }
+            });
+        }).then(function(canvas){
+            return canvas.toDataURL('image/jpeg', 0.8).replace(/^data:image\/jpeg;base64,/, '');
+        }).catch(function(){ return ''; });
+    }
     document.getElementById('cb-close').addEventListener('click', closeChat);
 
     document.getElementById('cb-clear').addEventListener('click', function(){
@@ -2075,6 +2121,12 @@ if($action=='login')
         var priorHistory = cbHistory.slice(0, -1);
         var docsForThisSend = cbPendingDocuments;
         cbPendingDocuments = null; // documents attach to this one outgoing message only
+        var readScreen = document.getElementById('cb-screen').checked;
+        var screenData = readScreen ? cbScreenData() : '';
+        (readScreen ? cbScreenshot() : Promise.resolve('')).then(function(shot){ cbPost(text, priorHistory, docsForThisSend, screenData, shot, typing); });
+    }
+
+    function cbPost(text, priorHistory, docsForThisSend, screenData, shot, typing){
         var xhr = new XMLHttpRequest();
         xhr.open('POST', chatUrl, true);
         xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
@@ -2103,6 +2155,8 @@ if($action=='login')
         };
         var body = 'message=' + encodeURIComponent(text) + '&history=' + encodeURIComponent(JSON.stringify(priorHistory));
         if(docsForThisSend) body += '&documents=' + encodeURIComponent(JSON.stringify(docsForThisSend));
+        if(screenData) body += '&screen_context=' + encodeURIComponent(screenData);
+        if(shot) body += '&screenshot=' + encodeURIComponent(shot);
         xhr.send(body);
     }
 

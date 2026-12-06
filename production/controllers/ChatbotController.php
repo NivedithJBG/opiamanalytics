@@ -3098,8 +3098,14 @@ class ChatbotController extends Controller
             "- Never invent or calculate a number yourself. Always report figures exactly as retrieved.\n" .
             "- Keep general explanation clearly separate in wording from confirmed data (e.g. 'in general, this pattern often relates to...' vs. 'the data shows...').\n\n" .
 
+            "## WHAT THE USER IS LOOKING AT\n" .
+            "The user's latest message may come with <screen_data> (the exact figures of the window open on their screen, " .
+            "e.g. the Bank projected cash-flow table) and/or a screenshot of their screen. When the question refers to what they " .
+            "are looking at ('this', 'here', 'this table/chart/window', a row or month on screen), answer from these. Prefer the " .
+            "<screen_data> figures over reading numbers off the screenshot. Money figures on the cash-flow windows are in Lakhs " .
+            "unless stated. Show the arithmetic briefly when you explain a figure.\n\n" .
             "## GROUNDING RULE\n" .
-            "Only state facts from tool results. If a tool returns no_data, say that information is not available. " .
+            "Only state facts from tool results or from the screen data/screenshot. If a tool returns no_data, say that information is not available. " .
             "Never guess or fill gaps from general knowledge.\n\n" .
 
             "TODAY'S DATE: " . date('d F Y') . ".";
@@ -3147,14 +3153,34 @@ class ChatbotController extends Controller
             $messages[] = ['role' => 'user', 'content' => $message];
         }
 
+        // What the user is looking at (this turn only): exact data of the open window and/or a
+        // screenshot of the screen, added to the latest user message.
+        $screenData = trim((string)Yii::$app->request->post('screen_context', ''));
+        $screenShot = (string)Yii::$app->request->post('screenshot', '');
+        if ($screenData !== '' || $screenShot !== '') {
+            $last = array_pop($messages);
+            $blocks = is_array($last['content']) ? $last['content'] : [['type' => 'text', 'text' => $last['content']]];
+            $extra = [];
+            if ($screenShot !== '' && preg_match('/^[A-Za-z0-9+\/=]+$/', $screenShot) && strlen($screenShot) < 6000000) {
+                $extra[] = ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => $screenShot]];
+                $extra[] = ['type' => 'text', 'text' => 'Above: a screenshot of what the user currently sees in the app.'];
+            }
+            if ($screenData !== '') {
+                $extra[] = ['type' => 'text', 'text' => "<screen_data>\n" . mb_substr($screenData, 0, 60000) . "\n</screen_data>"];
+            }
+            $messages[] = ['role' => 'user', 'content' => array_merge($extra, $blocks)];
+        }
+
         $tools = $this->toolDefinitions();
 
         for ($round = 0; $round < 8; $round++) {
             $payload = json_encode([
-                'model'       => 'claude-sonnet-4-6',
-                'max_tokens'  => 1500,
-                'temperature' => 0.1,
-                'system'      => $systemPrompt,
+                'model'         => 'claude-sonnet-5-5',
+                'max_tokens'    => 8000,
+                'output_config' => ['effort' => 'medium'],
+                // A declined request is retried server-side on a suitable model.
+                'fallbacks'     => 'default',
+                'system'        => $systemPrompt,
                 'tools'       => $tools,
                 'messages'    => $messages,
             ]);
@@ -3167,9 +3193,10 @@ class ChatbotController extends Controller
                 CURLOPT_HTTPHEADER     => [
                     'x-api-key: '         . $apiKey,
                     'anthropic-version: 2023-06-01',
+                    'anthropic-beta: server-side-fallback-2026-07-01',
                     'content-type: application/json',
                 ],
-                CURLOPT_TIMEOUT => 60,
+                CURLOPT_TIMEOUT => 120,
             ]);
             $response = curl_exec($ch);
             $err      = curl_error($ch);
@@ -3185,7 +3212,11 @@ class ChatbotController extends Controller
             $stopReason = $data['stop_reason'] ?? '';
             $content    = $data['content']     ?? [];
 
-            if ($stopReason === 'end_turn') {
+            if ($stopReason === 'refusal') {
+                return ['reply' => 'Sorry, I can\'t help with that request.'];
+            }
+
+            if ($stopReason === 'end_turn' || $stopReason === 'max_tokens') {
                 foreach ($content as $block) {
                     if ($block['type'] === 'text') {
                         $this->updateLogReply($requestSessionId, $block['text']);
