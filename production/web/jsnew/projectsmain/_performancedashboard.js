@@ -4460,6 +4460,8 @@ function _cfShowBankTiLines(cycles, note, d){
     // Average Funding Required = mean overdraft of the projected cycles in overdraft (peaks included).
     var odv = cycles.filter(function(c){ return !c.actual && (+c.bal || 0) < 0; }).map(function(c){ return -(+c.bal); });
     var odAvg = odv.length ? odv.reduce(function(a, b){ return a + b; }, 0) / odv.length : 0;
+    // User 2026-12-07: one last point = bank position after the final bill and the retention release.
+    if (cycles.length && !cycles[cycles.length - 1].actual) cycles.push({ end_date: '', end_label: 'Final', bal: prevBal, final: true });
     $('#cf-bank-ti-win').remove();
     var winW = Math.min(860, window.innerWidth - 20), winH = 470;
     var html = '<div id="cf-bank-ti-win" style="position:fixed;left:' + Math.max(10, (window.innerWidth - winW) / 2) + 'px;top:' + Math.max(10, (window.innerHeight - winH) / 2) + 'px;width:' + winW + 'px;height:' + winH + 'px;min-width:360px;min-height:260px;max-width:98vw;resize:both;background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:200600;display:flex;flex-direction:column;overflow:hidden;">'
