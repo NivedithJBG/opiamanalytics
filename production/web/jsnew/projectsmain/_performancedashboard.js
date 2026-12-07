@@ -4341,8 +4341,8 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     if (opts.avgLine) { var ay = yOf(+opts.avgLine.v || 0).toFixed(1);
         out += '<line x1="' + padL + '" y1="' + ay + '" x2="' + (W - padR) + '" y2="' + ay + '" stroke="' + opts.avgLine.col + '" stroke-width="2" stroke-dasharray="8 5"/>'
             + '<text x="' + (W - padR - 4) + '" y="' + (+ay - 6) + '" text-anchor="end" font-size="12" font-weight="700" fill="' + opts.avgLine.col + '">Avg ' + L(+opts.avgLine.v || 0) + '</text>'; }
-    // Optional note inside the plot: right side, centred in the space between the 0 line and the X axis.
-    if (opts.note) out += '<text x="' + (padL + (W - padL - padR) * 0.78).toFixed(1) + '" y="' + ((yOf(0) + base) / 2 + 5).toFixed(1) + '" text-anchor="middle" font-size="15" font-weight="700" fill="#251840">' + opts.note + '</text>';
+    // Optional note inside the plot, at the top, centred (user 2026-12-07); white halo keeps it readable over gridlines.
+    if (opts.note) out += '<text x="' + ((padL + W - padR) / 2).toFixed(1) + '" y="' + (top + 20) + '" text-anchor="middle" stroke="#fff" stroke-width="5" paint-order="stroke" font-size="15" font-weight="700" fill="#251840">' + opts.note + '</text>';
     // Optional highlighted vertical lines (e.g. financial year end) with a two-line label at the top.
     (opts.marks || []).filter(function(mk){ return mk.i < cyc.length; }).forEach(function(mk){
         var mx = xOf(mk.i).toFixed(1);
@@ -4376,7 +4376,7 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
             }
         } else if (pts.length > 1) out += '<polyline points="' + pts.map(function(p){ return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + s.col + '" stroke-width="3"/>';
         pts.forEach(function(p, pi){
-            var pc = (bank && s.key === 'bal') ? (gapOf(p[3]) > 0 ? RED : GRN) : s.col;
+            var pc = (bank && s.key === 'bal') ? (p[3].final ? '#2f5fd0' : gapOf(p[3]) > 0 ? RED : GRN) : s.col;   // final point (retention released): always blue
             out += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="5" fill="' + (p[3].actual ? '#fff' : pc) + '" stroke="' + pc + '" stroke-width="' + (p[3].actual ? 2.5 : 0) + '"><title>' + s.name + ' ' + L(p[2]) + ' L' + (p[3].actual ? ' (actual)' : ' (projected)') + '</title></circle>'
                 // At each cycle the higher value is labelled above its point, the other below.
                 + ('<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + (function(){ var ci = cyc.indexOf(p[3]); if (lblEvery > 1 && (cyc.length - 1 - ci) % 2) return 20; var o = SER.length > 1 ? +p[3][SER[1 - si].key] || 0 : -Infinity; return (p[2] > o || (p[2] === o && si === 0)) ? -10 : 19; })()).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="' + pc + '">' + L(p[2]) + '</text>');
@@ -4474,6 +4474,7 @@ function _cfShowBankTiLines(cycles, note, d){
         // Red = overdraft, green = surplus; hollow dot = the opening balance.
         + '<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#d84a30;margin-right:5px;vertical-align:middle;"></span>Overdraft</span>'
         + '<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#1e8073;margin-right:5px;vertical-align:middle;"></span>Surplus</span>'
+        + '<span><span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:#2f5fd0;margin-right:5px;vertical-align:middle;"></span>Retention Released</span>'
         + '</div>'
         + '<div style="flex:1;min-height:0;display:flex;gap:12px;padding:8px 16px 16px;">'
         + '<div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;">'
