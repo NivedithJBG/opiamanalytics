@@ -2642,7 +2642,7 @@ class ProjectsmainController extends Controller
         $relCycle = (int)$cyc[count($cyc) - 1]['cycle'];
         foreach ($cyc as $c) if ($projEnd && ($c['end_date'] ?? '') >= $projEnd) { $relCycle = (int)$c['cycle']; break; }
         // Advances (project form, user 2026-12-06): Mobilisation Advance and Other Advances are
-        // received into the bank now (added to today's balance), then recovered from the bills
+        // recovered from the bills
         // whose cycle ends in the Deductions Start..End month, in equal principal deductions per bill.
         // Interest (user, 2026-12-06): simple interest @ Interest % p.a. on the OUTSTANDING balance
         // only - from the project start date (advance received) until each part is recovered; nothing on what is recovered.
@@ -2663,7 +2663,8 @@ class ProjectsmainController extends Controller
         };
         $advM = $mkAdv('mob_advance', 'mob_ded_start', 'mob_ded_end', 'mob_interest_pct');
         $advO = $mkAdv('other_advances', 'oadv_ded_start', 'oadv_ded_end', 'oadv_interest_pct');
-        $bankNow += $advM['amt'] + $advO['amt'];
+        // User 2026-12-07: the advances are taken but used for other purposes, so they are NOT
+        // available to this project (not added to the bank) - only their recovery + interest hit the bills.
         // Overdraft (project form): limit = Overdraft Amount; interest @ Interest % p.a. on the working
         // capital used (balance below zero), on the average amount used over the cycle (the balance
         // falls in a straight line from the cycle's opening to its lowest point before the payment)
