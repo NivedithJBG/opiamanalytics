@@ -2703,12 +2703,8 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
         // it's excluded everywhere Unit Cost of Activity/Resources draws
         // from this list (Type bars, Group bars, Resource drill-down)
         // until a real expense appears against that account.
-        items: function(){
-          return _ucrTipItems.filter(function(r){
-            var hasActual = (r.actual_unit_cost !== null && r.actual_unit_cost !== undefined);
-            return !(r.has_acc_head && !hasActual);
-          });
-        },
+        // User 2026-12-08: estimates (targets) always shown, even before any expense is posted.
+        items: function(){ return _ucrTipItems; },
         // A resource counts as "over budget" only once it actually has a
         // recorded actual unit cost (GRN/purchase data) that exceeds its
         // estimated rate — no actual yet is not an overrun, it's unknown.
@@ -2773,12 +2769,8 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
         // panel entirely (Type bars, Group bars, Resource drill-down)
         // until a real expense appears — even though its consumption side
         // alone would otherwise make _rcostHasActual true.
-        items: function(){
-          return _rcostTipItems.filter(function(r){
-            var hasActualRate = (r.actual_unit_cost !== null && r.actual_unit_cost !== undefined);
-            return !(r.has_acc_head && !hasActualRate);
-          });
-        },
+        // User 2026-12-08: estimates (targets) always shown, even before any expense is posted.
+        items: function(){ return _rcostTipItems; },
         // Cost = Yield × Unit Cost. Yield (this activity's Total Quantity
         // Required for the resource) = alloc_qty × Activity Qty — same
         // figure as the Yield panel. "Actual" data can arrive from either
@@ -3108,14 +3100,14 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
         // no actual value at all — leave it out of this bar and its
         // drill-down entirely (not even an Estimate contribution) until a
         // real expense appears against that account.
-        var liveItems = items.filter(function(r){
-          var hasAct = (r.actual_unit_cost !== null && r.actual_unit_cost !== undefined);
-          return !(r.has_acc_head && !hasAct);
-        });
+        // User 2026-12-08: every resource counts in the Estimate; one with no
+        // expense posted yet to its Account Head adds nothing to the Actual.
+        var liveItems = items;
         var estCostTotal = 0, actCostTotal = 0;
         liveItems.forEach(function(r) {
           var estUC = +r.rate || 0;
           var hasAct = (r.actual_unit_cost !== null && r.actual_unit_cost !== undefined);
+          if (r.has_acc_head && !hasAct) { estCostTotal += estUC * _rcostTipActQty; return; }
           var actUC = hasAct ? +r.actual_unit_cost : estUC;
           // Estimate = Rate × Activity Qty only (no resource-quantity/
           // consumption ratio or Schedule Qty multiplier).
@@ -3199,9 +3191,9 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
         // to its Account Head has no actual value at all — it's excluded
         // from this panel entirely (no Estimate contribution either) until
         // a real expense appears against that account.
-        if (r.has_acc_head && !hasAct) return;
+        // User 2026-12-08: still counted in the Estimate; adds nothing to the Actual until posted.
         var estUC = +r.rate || 0;
-        var actUC = hasAct ? +r.actual_unit_cost : estUC;
+        var actUC = hasAct ? +r.actual_unit_cost : (r.has_acc_head ? 0 : estUC);
         // Unit Cost of Activity = Cost of Resources ÷ Estimated Activity
         // Qty. Cost of Resources per resource = Rate × Yield, where Yield
         // = Allocated Qty (alloc_qty) × Activity Qty — same figures the
@@ -3298,12 +3290,14 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
         // Head has no actual value at all — skip it entirely (no Estimate
         // contribution either), matching the exclusion already applied to
         // Unit Cost of Activity and Cost of Resources.
-        if (isProjectOverhead && r.has_acc_head && !hasAct) return;
+        // User 2026-12-08: always counted in the Estimate (Rate x Yield); adds to the
+        // Actual only once an expense is posted to its Account Head.
         var estUC  = +r.rate || 0;
         var actUC  = hasAct ? +r.actual_unit_cost : estUC;
         if (hasAct) hasActual = true;
         if (isProjectOverhead && r.has_acc_head) {
-          actCostOverheadSum += actUC * (+r.actual_consumption_cost || 0);
+          estResCostTotal += estUC * estQty * (+r.alloc_qty || 0);
+          if (hasAct) actCostOverheadSum += actUC * (+r.actual_consumption_cost || 0);
         } else {
           var resYield = estQty * (+r.alloc_qty || 0);
           estResCostTotal += estUC * resYield;
