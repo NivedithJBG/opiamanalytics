@@ -7870,10 +7870,66 @@ class ProjectsmainController extends Controller
         return json_encode(['error' => 'No', 'data' => $data]);
     }
 
+    // User 2026-12-08: an expense posted to the project on an expense head (accounts_item
+    // account_type 8) that no allocated resource is linked to gets a Support Resource for
+    // that head (created in the Resource Library if none exists) allocated to the project
+    // at rate 0 - so its actual shows. Group "Project General expenses" goes to Project
+    // General Expenses, everything else to Project Overhead. Safe to run on every load.
+    public static function cfSyncExpenseResources($pid)
+    {
+        $pid = (int)$pid; if (!$pid) return 0;
+        $db = \Yii::$app->db; $added = 0;
+        try {
+            $accs = $db->createCommand(
+                "SELECT ai.id, ai.name FROM accounts_item ai
+                 WHERE ai.account_type = 8 AND ai.id IN (
+                     SELECT account_id FROM voucher WHERE project_id = :p AND delete_status = 0
+                     UNION SELECT debitacnt FROM journalvoucher WHERE project_id = :p AND delete_status = 0)
+                   AND NOT EXISTS (SELECT 1 FROM pricing_estimate_resources_new p JOIN resources r ON r.Resource_Id = p.resource_Id
+                                   WHERE p.project_id = :p AND p.pricing_status = 0 AND r.Resource_Acc_Id = ai.id)", [':p' => $pid])->queryAll();
+            if (!$accs) return 0;
+            $wans = $db->createCommand(
+                "SELECT activity_Name, id, activity_Id FROM workgroup_activities_new
+                 WHERE project_Id = :p AND activity_Name IN ('Project Overhead', 'Project General Expenses')", [':p' => $pid])->queryAll();
+            $wanOf = []; foreach ($wans as $w) $wanOf[$w['activity_Name']] = $w;
+            $now = date('Y-m-d H:i:s');
+            foreach ($accs as $a) {
+                $res = $db->createCommand(
+                    "SELECT Resource_Id, ResourceType_Id, Resource_group_Id FROM resources WHERE Resource_Acc_Id = :a ORDER BY (ResourceType_Id = 22) DESC, Resource_Id LIMIT 1",
+                    [':a' => (int)$a['id']])->queryOne();
+                if ($res && (int)$res['ResourceType_Id'] !== 22) continue;   // linked to a non-support resource: its actual comes from elsewhere
+                if (!$res) {
+                    $db->createCommand()->insert('resources', [
+                        'Name' => $a['name'], 'Unit' => 'Days', 'fuel_unit' => '', 'Price' => 0, 'ResourceType_Id' => 22, 'Vendor_Id' => 0,
+                        'lead_time' => 0, 'credit_period' => 0, 'Project_Id' => 0, 'Status' => 0, 'Added_On' => $now, 'Updated_On' => $now,
+                        'Added_By' => (int)(\Yii::$app->user->id ?? 0), 'sortorder' => 0, 'Resource_Acc_Id' => (int)$a['id'], 'Resource_Location' => '',
+                        'Resource_group_Id' => 23, 'pricing_status' => 0, 'log_check' => 0, 'Quantity' => 0, 'asset_register_item_id' => 0,
+                        'reg_number' => '', 'id_number' => '', 'capacity' => '', 'current_project' => 0,
+                    ])->execute();
+                    $res = ['Resource_Id' => (int)$db->getLastInsertID(), 'ResourceType_Id' => 22, 'Resource_group_Id' => 23];
+                }
+                $w = $wanOf[(int)$res['Resource_group_Id'] === 25 ? 'Project General Expenses' : 'Project Overhead'] ?? ($wanOf['Project Overhead'] ?? null);
+                if (!$w) continue;
+                $db->createCommand()->insert('pricing_estimate_resources_new', [
+                    'activity_id' => (int)$w['id'], 'resource_Id' => (int)$res['Resource_Id'], 'quantity' => 1, 'rate' => 0,
+                    'actual_qty' => 0, 'actual_rate' => 0, 'actual_amount' => 0, 'project_id' => $pid, 'resourcetype_Id' => 22,
+                    'est_activity_Id' => (int)$w['activity_Id'], 'process_Id' => 0, 'pricing_status' => 0, 'operations_status' => 0,
+                    'fuel_resource_id' => 0, 'fuel_vendor_id' => 0, 'powerstatus' => 0, 'diesel_orderd_status' => 0,
+                    'no_of_workers' => 0, 'no_of_equipments' => 0, 'task_ids' => '',
+                ])->execute();
+                $added++;
+            }
+        } catch (\Exception $e) {
+            \Yii::error('cfSyncExpenseResources: ' . $e->getMessage());
+        }
+        return $added;
+    }
+
     public function actionCostdashboardactivity()
     {
         $pid   = $this->_cfPid();
         if (!$pid) return json_encode(['error' => 'No project selected', 'items' => []]);
+        self::cfSyncExpenseResources($pid);
 
         $actid = (int)($_POST['actid'] ?? 0);
         $wanIdParam = (int)($_POST['wan_id'] ?? 0);
@@ -7935,7 +7991,7 @@ class ProjectsmainController extends Controller
                         pern.resource_Id AS resource_id,
                         COALESCE(rt.Name, '') AS type_name,
                         pern.rate, pern.quantity,
-                        ear.est_resource_quantity AS alloc_qty,
+                        COALESCE(ear.est_resource_quantity, IF(pern.resourcetype_Id = 22, pern.quantity, NULL)) AS alloc_qty,
                         pern.resourcetype_Id AS type_id,
                         COALESCE(r.Unit, '') AS unit,
                         r.Resource_group_Id AS group_id,
@@ -8154,7 +8210,11 @@ class ProjectsmainController extends Controller
                 // actually exists (first_txn_date from the join is NULL
                 // until then) — no transaction yet means unknown, not zero.
                 if ($actUnit === null && $isSupportRes && $r['acc_first_txn_date'] !== null) {
-                    $actUnit = (float)$r['acc_total_expense'] / max(1, (int)($elapsedDays ?? 0));
+                    // Project Overhead: per day. Any other activity (e.g. Project General Expenses, L.S):
+                    // the total expense spread over the resource's quantity, so Rate x Qty = the expense (user 2026-12-08).
+                    $actUnit = ($sa['name'] ?? '') === 'Project Overhead'
+                        ? (float)$r['acc_total_expense'] / max(1, (int)($elapsedDays ?? 0))
+                        : (float)$r['acc_total_expense'] / max(1e-9, ((float)$actQty ?: 1) * ((float)$r["alloc_qty"] ?: 1));
                 }
                 // Planned Consumption = res_qty × (estQty / schedQty)
                 $plannedConsumption = round($resQty * $ratio, 3);

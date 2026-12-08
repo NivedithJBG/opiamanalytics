@@ -38,6 +38,8 @@ class EstimatereportController extends Controller
         // Sub Groups (same structure as the Gantt): each activity's Sub Group.
         $costCtrl = new \app\controllers\ProjectsmainController('projectsmain', Yii::$app);
         $costCtrl->_sgEnsure();
+        // New expense heads posted to the project get a resource allocated (user 2026-12-08).
+        \app\controllers\ProjectsmainController::cfSyncExpenseResources($projectId);
         $subRows = $db->createCommand(
             "SELECT id, iow_group_id, name FROM wbs_subgroups WHERE project_id = :pid AND status = 0 ORDER BY sortorder ASC, id ASC",
             [':pid' => $projectId]
