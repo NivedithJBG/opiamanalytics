@@ -439,11 +439,11 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
 .gm-vchart-vals { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:6px; display:flex; flex-direction:column; align-items:center; }
 .gm-vchart-barval {
   flex-shrink:0; margin-bottom:1px; display:block;
-  font-size:11.5px; font-weight:700; color:#1a2540; white-space:nowrap;
+  font-size:10px; font-weight:600; color:#6b7280; white-space:nowrap;
 }
 .gm-vchart-barval-diff {
   flex-shrink:0; margin-bottom:3px; display:block;
-  font-size:10.5px; font-weight:700; white-space:nowrap;
+  font-size:9.5px; font-weight:600; white-space:nowrap;
 }
 .gm-vchart-legend {
   display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:8px;
@@ -462,7 +462,7 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
 .gm-vchart-xaxis-spacer { width:32px; flex-shrink:0; }
 .gm-vchart-xlabels { flex:1; display:flex; gap:14px; padding:0 10px; box-sizing:border-box; }
 .gm-vchart-xlbl {
-  flex:1; max-width:130px; text-align:center; font-size:13px; font-weight:600; color:#1a2540;
+  flex:1; max-width:130px; text-align:center; font-size:11px; font-weight:500; color:#6b7280;
   white-space:normal; word-break:break-word; line-height:1.2;
 }
 .gm-vchart-ytitle {
