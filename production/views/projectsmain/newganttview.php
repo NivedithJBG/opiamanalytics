@@ -2531,7 +2531,7 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
 
       var html = '<div class="gm-vchart">';
       // User 2026-12-08: total of all the bars at the right end (Estimate, and Actual once any exists).
-      if (opts.estAct && rows.length > 1) {
+      if (opts.estAct && rows.length > 1 && !opts.noTotal) {
         var tEst = 0, tAct = 0, tHas = false;
         rows.forEach(function(r){ tEst += +r.est || 0; tAct += +r.act || 0; if (r.hasActual) tHas = true; });
         html += '<div style="flex-shrink:0;text-align:right;padding:0 10px 2px;font-size:12px;font-weight:700;color:#1a2540;">Total: ' + fmt(tEst)
@@ -3083,11 +3083,32 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
       // zero space from that centring container; a flex sibling here
       // (even flex-shrink:0) still shrinks the space the chart centres
       // within, nudging its bar upward relative to the other two panels.
-      html += '<div style="width:100%;box-sizing:border-box;padding:8px 10px;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:hidden;">'
+      // User 2026-12-08: clickable - opens a bar chart of each overhead resource's days.
+      _ohDaysData = { planned: plannedDuration, actual: actualDuration, actName: actName };
+      html += '<div class="gm-oh-days" title="Click for days by resource" style="cursor:pointer;width:100%;box-sizing:border-box;padding:8px 10px;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:hidden;">'
         +   _renderHBarChart([row], { labelW: 50, bigLabels: true, smallFont: true, showOverrun: true, integerTicks: true, singleColor: '#3461b8', xTitle: 'Days' })
         + '</div>';
       el.innerHTML = html;
     }
+    var _ohDaysData = null;
+    $(document).on('click', '.gm-oh-days', function(e) {
+      e.stopPropagation();
+      if (!_ohDaysData) return;
+      var P = +_ohDaysData.planned || 0, A = +_ohDaysData.actual || 0;
+      var rows = (_rconTipItems || []).map(function(r){ return { name: r.name || '', est: P, act: A, hasActual: A > 0 && A !== P, sub: '' }; });
+      var fmtD = function(v){ return _fm(Math.round(v)) + ' d'; };
+      var body = rows.length
+        ? '<div class="gm-ucr-drill-body">' + _renderVBarChart(rows, { estAct: true, yTitle: 'Days', fmt: fmtD, integerTicks: true, noTotal: true }) + '</div>'
+        : '<div class="gm-bar-tip-empty">No resources allocated</div>';
+      $('#gm-ucr-tip-title').html($('<span>').text(_ohDaysData.actName || 'Project Overhead').html() + ' &mdash; Days');
+      $('#gm-ucr-tip-body').html(body);
+      var $tip = $('#gm-ucr-tip');
+      var w = Math.min(window.innerWidth - 16, Math.max(460, rows.length * 95 + 120)), h = 440;
+      $tip.css({ width: w + 'px', maxWidth: 'none', height: h + 'px',
+                 left: Math.max(8, (window.innerWidth - w) / 2) + 'px', top: Math.max(8, (window.innerHeight - h) / 2) + 'px' });
+      $tip.addClass('gm-bar-tip-open gm-ucr-drill-open');
+      if (typeof window.popupBringToFront === 'function') window.popupBringToFront('gm-ucr-tip');
+    });
 
     // 3. Cost of Resources → gm-cd-rcost — dial: centre/needle = sum of all
     // resources' actual cost (rate × consumption × Sch. Qty), estimated sum =
