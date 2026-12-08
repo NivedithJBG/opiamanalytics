@@ -8080,7 +8080,16 @@ class ProjectsmainController extends Controller
                 if ($plannedDuration > 0 && $plannedStartTs) {
                     $startDelay = ($todayTs > $plannedStartTs) ? (int)floor(($todayTs - $plannedStartTs) / 86400) : 0;
                     $elapsedDays = max(0, $startDelay);
-                    $supportResActualDuration = $plannedDuration + $elapsedDays;
+                    // User 2026-12-08: Actual Duration = projected duration from progress, the same
+                    // figure as the Project Duration panel (Gantt forecast end - project start + 1);
+                    // the planned duration until the Gantt has a forecast end.
+                    $fcEnd = (string)$db->createCommand(
+                        "SELECT MAX(end_date) FROM scheduleactivities WHERE projectId = :p AND status = 0", [':p' => $pid]
+                    )->queryScalar();
+                    $fcEndTs = ($fcEnd !== '' && substr($fcEnd, 0, 10) !== '0000-00-00') ? strtotime(substr($fcEnd, 0, 10)) : 0;
+                    $supportResActualDuration = $fcEndTs
+                        ? max(0, (int)round(($fcEndTs - $plannedStartTs) / 86400) + 1)
+                        : $plannedDuration;
                 }
             }
 
