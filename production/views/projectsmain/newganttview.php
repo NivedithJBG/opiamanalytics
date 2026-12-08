@@ -415,15 +415,15 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
   padding:16px 4px 0 0; box-sizing:border-box; text-align:right;
 }
 .gm-vchart-ytick { font-size:8.5px; color:#5a6e8c; line-height:1; }
-.gm-vchart-area { flex:1; min-width:0; position:relative; padding-top:16px; box-sizing:border-box; }
-.gm-vchart-grid { position:absolute; left:0; right:0; top:16px; bottom:0; }
+.gm-vchart-area { flex:1; min-width:0; position:relative; padding-top:36px; box-sizing:border-box; }
+.gm-vchart-grid { position:absolute; left:0; right:0; top:36px; bottom:0; }
 .gm-vchart-gridline { position:absolute; left:0; right:0; height:1px; background:#98a3b3; }
 .gm-vchart-bars {
   position:relative; height:100%; display:flex; align-items:flex-end;
   gap:14px; padding:0 10px; border-left:1px solid #b9c2d1; border-bottom:1px solid #b9c2d1;
   box-sizing:border-box;
 }
-.gm-vchart-col { flex:1; max-width:70px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; }
+.gm-vchart-col { flex:1; max-width:130px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; }
 .gm-vchart-bar-wrap {
   position:relative; width:60%; min-height:2px;
   display:flex; flex-direction:column; align-items:center;
@@ -435,6 +435,8 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
   overflow:hidden;
 }
 .gm-vchart-diff { position:absolute; top:0; left:0; right:0; }
+/* Values sit above the bar (never inside or below a short bar), user 2026-12-08. */
+.gm-vchart-vals { position:absolute; bottom:100%; left:50%; transform:translateX(-50%); margin-bottom:6px; display:flex; flex-direction:column; align-items:center; }
 .gm-vchart-barval {
   flex-shrink:0; margin-bottom:1px; display:block;
   font-size:11.5px; font-weight:700; color:#1a2540; white-space:nowrap;
@@ -2569,7 +2571,7 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
           var baseCol = _UCR_ESTACT_COLS[i % _UCR_ESTACT_COLS.length];
           html += '<div class="gm-vchart-col' + colCls + '"' + colAttr + ' title="' + $('<span>').text(r.name).html() + ': ' + fmt(est) + (r.hasActual ? ' (Act: ' + fmt(act) + ')' : '') + '">'
             + '<div class="gm-vchart-bar-wrap" style="height:' + totalPct + '%;">'
-            +   barValHtml
+            +   '<div class="gm-vchart-vals">' + barValHtml + '</div>'
             +   '<div class="gm-vchart-bar" style="background:' + (opts.singleColor || baseCol) + ';">' + diffSeg + '</div>'
             + '</div></div>';
         } else {
@@ -2583,7 +2585,7 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
           var hideVal = opts.hideBarVal ? true : false;
           html += '<div class="gm-vchart-col' + colCls + '"' + colAttr + ' title="' + $('<span>').text(r.name).html() + ': ' + fmt(val) + (overCnt > 0 ? ' + ' + overCnt : '') + '">'
             + '<div class="gm-vchart-bar-wrap" style="height:' + pct + '%;">'
-            +   (hideVal ? '' : '<span class="gm-vchart-barval">' + fmt(val) + (overCnt > 0 ? ' + ' + overCnt : '') + '</span>')
+            +   (hideVal ? '' : '<div class="gm-vchart-vals"><span class="gm-vchart-barval">' + fmt(val) + (overCnt > 0 ? ' + ' + overCnt : '') + '</span></div>')
             +   '<div class="gm-vchart-bar" style="background:' + (opts.singleColor || col) + ';">' + overSeg + '</div>'
             + '</div></div>';
         }
