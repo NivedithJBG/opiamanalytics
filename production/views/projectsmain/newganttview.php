@@ -2530,6 +2530,13 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
       ticks.reverse(); // top → bottom for the Y-axis label column
 
       var html = '<div class="gm-vchart">';
+      // User 2026-12-08: total of all the bars at the right end (Estimate, and Actual once any exists).
+      if (opts.estAct && rows.length > 1) {
+        var tEst = 0, tAct = 0, tHas = false;
+        rows.forEach(function(r){ tEst += +r.est || 0; tAct += +r.act || 0; if (r.hasActual) tHas = true; });
+        html += '<div style="flex-shrink:0;text-align:right;padding:0 10px 2px;font-size:12px;font-weight:700;color:#1a2540;">Total: ' + fmt(tEst)
+          + (tHas ? ' &nbsp;<span style="color:' + (tAct > tEst ? '#e64a19' : '#1b9e8e') + ';">Act: ' + fmt(tAct) + '</span>' : '') + '</div>';
+      }
       html += '<div class="gm-vchart-plot">';
       html += '<div class="gm-vchart-yaxis">';
       ticks.forEach(function(tv) { html += '<div class="gm-vchart-ytick">' + fmtBase(tv) + '</div>'; });
