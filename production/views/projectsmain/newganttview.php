@@ -3299,7 +3299,7 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
       // cancels back to Σ(Rate×Yield)) and the Work Done section (× Work
       // Done Qty) below, matching that panel's own formula.
       var estResCostTotal = 0, actResCostTotal = 0;
-      var actCostOverheadSum = 0;
+      var actCostOverheadSum = 0, actPerDayOH = 0;   // actPerDayOH: overhead expense-head resources, actual per day
       items.forEach(function(r) {
         var hasAct = (r.actual_unit_cost !== null && r.actual_unit_cost !== undefined);
         // A Support Resource with no transaction posted yet to its Account
@@ -3313,7 +3313,7 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
         if (hasAct) hasActual = true;
         if (isProjectOverhead && r.has_acc_head) {
           estResCostTotal += estUC * estQty * (+r.alloc_qty || 0);
-          if (hasAct) actCostOverheadSum += actUC * (+r.actual_consumption_cost || 0);
+          if (hasAct) { actCostOverheadSum += actUC * (+r.actual_consumption_cost || 0); actPerDayOH += actUC; }
         } else {
           var resYield = estQty * (+r.alloc_qty || 0);
           estResCostTotal += estUC * resYield;
@@ -3350,7 +3350,8 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
       var diffLabel = hasActual && diff !== 0 ? (over?'+':'-') + _fmtFull(Math.abs(diff)) + ' ' + (over?'over':'saving') : '';
       var diffCol = over ? '#e8820c' : '#1b9e8e';
       var estCostWD = estUCTotal * workDone;
-      var actCostWD = actUCTotal * workDone;
+      // Overhead: + per-day actual x elapsed days = the expenses posted to date (tallies with the accounts), user 2026-12-08.
+      var actCostWD = actUCTotal * workDone + (isProjectOverhead ? actPerDayOH * workDone : 0);
       var diffWD = actCostWD - estCostWD;
       var overWD = diffWD > 0;
       var diffWDLabel = diffWD !== 0 ? (overWD?'+':'-') + _fmtFull(Math.abs(diffWD)) + ' ' + (overWD?'over':'saving') : '';
