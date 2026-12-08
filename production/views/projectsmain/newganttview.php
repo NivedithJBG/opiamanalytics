@@ -2898,6 +2898,7 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
       $('#gm-ucr-tip-title').html(r.title);
       $('#gm-ucr-tip-body').html(r.body);
       var $tip = $('#gm-ucr-tip');
+      $tip.css({ width: '', maxWidth: '', height: '' });   // back to the CSS size (a resource drill may have widened it)
       // Re-centre on every fresh open (not on the group→resources drill
       // click within the same open popup) — matches every other floating
       // popup in this app: reopening always starts centred, dragging only
@@ -2921,6 +2922,12 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
       var groupName = $(this).data('name');
       _ucrDrillLevel = 'resources';
       _ucrDrillGroup = groupName;
+      // User 2026-12-08: widen the window to fit the resources (~95px each) so the names don't wrap.
+      var nRes = 0;
+      try { nRes = (_UCR_METRICS[_ucrDrillMetric].items() || []).filter(function(x){ return (x.type_name || 'Unassigned') === _ucrDrillType && (x.group_name || 'Unassigned') === groupName; }).length; } catch (er) {}
+      var $tw = $('#gm-ucr-tip'), oldW = $tw.outerWidth();
+      var newW = Math.min(window.innerWidth - 16, Math.max(460, nRes * 95 + 120));
+      if (newW > oldW) $tw.css({ width: newW + 'px', maxWidth: 'none', height: '440px', left: Math.max(8, (window.innerWidth - newW) / 2) + 'px' });
       var r = _renderUcrResourceBars(_ucrDrillMetric, _ucrDrillType, groupName);
       $('#gm-ucr-tip-title').html(r.title);
       $('#gm-ucr-tip-body').html(r.body);
