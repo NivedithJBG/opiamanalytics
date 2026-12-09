@@ -4541,8 +4541,8 @@ function _cfBankTableCols(rows){
 function _cfShowBankTable(){
     var d = window._cfBankTblData || {}, rows = _cfBankTableRows(d), cols = _cfBankTableCols(rows);
     var f = function(v){ var s = Math.abs(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); return v < -0.004 ? '<span style="color:#c0392b;">(' + s + ')</span>' : s; };
-    var th = 'position:sticky;top:0;background:#37475a;color:#fff;padding:0.35em 0.6em;border:1px solid #2a3644;font-weight:700;text-align:center;white-space:nowrap;line-height:1.15;';
-    var td = 'padding:0.06em 0.5em;border:1px solid #d5dbe3;text-align:right;white-space:nowrap;font-size:1.15em;';   // figures larger than headers, tighter rows (user 2026-12-09)
+    var th = 'position:sticky;top:0;background:#37475a;color:#fff;padding:0.35em 0.3em;border:1px solid #2a3644;font-weight:700;text-align:center;white-space:nowrap;line-height:1.15;';
+    var td = 'padding:0.06em 0.3em;border:1px solid #d5dbe3;text-align:right;white-space:nowrap;font-size:1.15em;';   // figures larger than headers, tighter rows (user 2026-12-09)
     var h = '<table id="cf-bank-tbl" style="border-collapse:collapse;font-family:Arial;font-size:12px;width:100%;">'
         + '<thead><tr><th style="' + th + '">#</th><th style="' + th + '">Billing Cycle</th>'
         + cols.map(function(c){ return '<th style="' + th + (c.ded ? 'background:#6b4a3a;' : '') + '">' + c.h + '</th>'; }).join('') + '</tr></thead><tbody>';
@@ -4559,7 +4559,7 @@ function _cfShowBankTable(){
             return '<td style="' + tf + '">' + (v === null ? '' : f(v)) + '</td>'; }).join('')
         + '</tr></tfoot></table>';
     $('#cf-bank-tbl-win').remove();
-    var w = Math.min(1400, window.innerWidth - 20), hh = window.innerHeight - 20;
+    var w = Math.min(1150, window.innerWidth - 20), hh = window.innerHeight - 20;
     $('body').append('<div id="cf-bank-tbl-win" style="position:fixed;left:' + Math.max(10, (window.innerWidth - w) / 2) + 'px;top:' + Math.max(10, (window.innerHeight - hh) / 2) + 'px;width:' + w + 'px;height:' + hh + 'px;min-width:360px;min-height:220px;max-width:98vw;resize:both;background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:200700;display:flex;flex-direction:column;overflow:hidden;">'
         + '<div id="cf-bank-tbl-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:linear-gradient(135deg,#37475a,#26313f);cursor:move;user-select:none;touch-action:none;">'
         + '<span style="font-family:Barlow Condensed,Arial;font-size:15px;font-weight:700;color:#fff;">Bank &mdash; Projected cash flow by billing cycle (Lakhs)</span>'
