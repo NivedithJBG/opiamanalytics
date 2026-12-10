@@ -4030,7 +4030,7 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget){
     var fmt = _cfFmtMoney(mx), div = fmt.unit === 'Crores' ? 10000000 : 100000;
     var span = mx * 1.15;
     var fOf = function(v){ return Math.max(0, Math.min(1, 0.5 + v / (2 * span))); };
-    var cx = 105, cy = 82, r = 76, sw = 15;
+    var cx = 105, cy = 82, r = 76, sw = 24;   // thicker: this viewBox is wider (labels outside the arc)
     function pt(fr, rad){ var a = Math.PI * (1 - fr); return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)]; }
     function arc(f1, f2, col){
         if (f2 <= f1) return '';
@@ -4039,7 +4039,7 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget){
     }
     function lbl(fr, txt, col, dy){
         var p = pt(fr, r + sw / 2 + 6), anc = p[0] < cx - 12 ? 'end' : (p[0] > cx + 12 ? 'start' : 'middle');
-        return '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + (dy || 0)).toFixed(1) + '" text-anchor="' + anc + '" font-size="15" font-weight="700" fill="' + col + '" font-family="Barlow Condensed,Arial">' + txt + '</text>';
+        return '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + (dy || 0)).toFixed(1) + '" text-anchor="' + anc + '" font-size="21" font-weight="700" fill="' + col + '" font-family="Barlow Condensed,Arial">' + txt + '</text>';
     }
     var fT = fOf(targetR), fA = fOf(actualR);
     var gapCol = actualR < targetR ? '#e8820c' : '#1b9e8e';
@@ -4048,7 +4048,7 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget){
     // zero tick at the top
     out += '<line x1="' + cx + '" y1="' + (cy - r - sw / 2) + '" x2="' + cx + '" y2="' + (cy - r + sw / 2) + '" stroke="#fff" stroke-width="1.5"/>';
     if (hasTarget) {
-        var a = Math.PI * (1 - fT), r1 = r - sw / 2 - 3, r2 = r + sw / 2 + 3;
+        var a = Math.PI * (1 - fT), r1 = r - sw / 2, r2 = r + sw / 2;   // strip kept within the arc
         var x1 = (cx + r1 * Math.cos(a)).toFixed(1), y1 = (cy - r1 * Math.sin(a)).toFixed(1), x2 = (cx + r2 * Math.cos(a)).toFixed(1), y2 = (cy - r2 * Math.sin(a)).toFixed(1);
         var sc = targetR < 0 ? '#ffff00' : '#2ecc71';
         out += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#000" stroke-width="8"/>'
@@ -4060,12 +4060,12 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget){
     // values outside the arc: target at its strip, actual at the needle
     var tTxt = 'T ' + (targetR / div).toFixed(2), aTxt = 'A ' + (actualR / div).toFixed(2);
     var close = Math.abs(fT - fA) < 0.12;
-    if (hasTarget) out += lbl(fT, tTxt, '#7a6a00', close && fT >= fA ? -9 : 0);
-    out += lbl(fA, aTxt, actualR < 0 ? '#d84a30' : '#1b7f73', close && fA > fT ? -9 : (close ? 9 : 0));
-    out += '<text x="' + cx + '" y="' + (cy - 22) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + fmt.unit + '</text>'
+    if (hasTarget) out += lbl(fT, tTxt, '#7a6a00', close && fT >= fA ? -12 : 0);
+    out += lbl(fA, aTxt, actualR < 0 ? '#d84a30' : '#1b7f73', close && fA > fT ? -12 : (close ? 12 : 0));
+    out += '<text x="' + cx + '" y="' + (cy - 22) + '" text-anchor="middle" font-size="16" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + fmt.unit + '</text>'
          + '<text x="' + (cx - r) + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="11" fill="#5a5a5a" font-family="Barlow Condensed,Arial">−</text>'
          + '<text x="' + (cx + r) + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="11" fill="#5a5a5a" font-family="Barlow Condensed,Arial">+</text>';
-    var svg = '<svg width="200" height="92" viewBox="-45 -16 300 116" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;">' + out + '</svg>';
+    var svg = '<svg width="220" height="100" viewBox="-62 -26 334 128" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;">' + out + '</svg>';
     return { html: '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:4px;">' + svg + '</div>', div: div, unit: fmt.unit };
 }
 
