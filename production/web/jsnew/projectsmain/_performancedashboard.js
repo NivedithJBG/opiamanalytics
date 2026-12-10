@@ -4020,52 +4020,31 @@ function _cfBankDialSvg(wcapital, availed){
     return '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:6px;">' + svg + '</div>';
 }
 
-// Bank position dial (user 2026-12-10). Zero-centred scale, minus on the left, plus on
-// the right. Target = projected bank position at the end of the current cycle (moves on
-// each cycle); a strip on the arc, yellow when negative, green when positive. Needle =
-// actual bank position. Gap between them: orange when actual is below target, blue-green
-// when above. Both values are written outside the arc at the strip and at the needle.
-function _cfBankPosDialSvg(targetR, actualR, hasTarget, hasActual){
-    var mx = Math.max(Math.abs(targetR), hasActual ? Math.abs(actualR) : 0, 1);
+// Bank position dial (user 2026-12-10). Zero-centred, minus on the left, plus on the
+// right; full scale = the largest projected bank position (any cycle). Yellow strip =
+// this cycle's projected position (shown only once actual data exists). Needle = actual.
+// Centre: actual value, target value below it.
+function _cfBankPosDialSvg(targetR, actualR, hasTarget, hasActual, scaleMax){
+    var mx = Math.max(+scaleMax || 0, Math.abs(targetR), hasActual ? Math.abs(actualR) : 0, 1);
     var fmt = _cfFmtMoney(mx), div = fmt.unit === 'Crores' ? 10000000 : 100000;
-    var span = mx * 1.15;
-    var fOf = function(v){ return Math.max(0, Math.min(1, 0.5 + v / (2 * span))); };
-    var cx = 105, cy = 82, r = 76, sw = 15;   // same arc and viewBox as every other dial; labels drawn outside via overflow:visible
+    var fOf = function(v){ return Math.max(0, Math.min(1, 0.5 + v / (2 * mx))); };
+    var cx = 105, cy = 82, r = 76, sw = 15;
     function pt(fr, rad){ var a = Math.PI * (1 - fr); return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)]; }
-    function arc(f1, f2, col){
-        if (f2 <= f1) return '';
-        var p1 = pt(f1, r), p2 = pt(f2, r);
-        return '<path d="M' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1) + ' A' + r + ',' + r + ' 0 0,1 ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1) + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '" stroke-linecap="butt"/>';
-    }
-    function lbl(fr, txt, col, dy){
-        var p = pt(fr, r + sw / 2 + 6), anc = p[0] < cx - 12 ? 'end' : (p[0] > cx + 12 ? 'start' : 'middle');
-        return '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + (dy || 0)).toFixed(1) + '" text-anchor="' + anc + '" font-size="21" font-weight="700" fill="' + col + '" font-family="Barlow Condensed,Arial">' + txt + '</text>';
-    }
-    var fT = fOf(targetR), fA = fOf(actualR);
-    var gapCol = actualR < targetR ? '#e8820c' : '#1b9e8e';
-    var out = arc(0, 1, '#3a4a5f');
-    if (hasTarget && hasActual) out += fA < fT ? arc(fA, fT, gapCol) : arc(fT, fA, gapCol);
-    // zero tick at the top
-    out += '<line x1="' + cx + '" y1="' + (cy - r - sw / 2) + '" x2="' + cx + '" y2="' + (cy - r + sw / 2) + '" stroke="#fff" stroke-width="1.5"/>';
-    if (hasTarget) {
-        var a = Math.PI * (1 - fT), r1 = r - sw / 2, r2 = r + sw / 2;   // strip kept within the arc
+    var p1 = pt(0, r), p2 = pt(1, r);
+    var out = '<path d="M' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1) + ' A' + r + ',' + r + ' 0 0,1 ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1) + '" fill="none" stroke="#3a4a5f" stroke-width="' + sw + '" stroke-linecap="butt"/>';
+    if (hasTarget && hasActual) {
+        var a = Math.PI * (1 - fOf(targetR)), r1 = r - sw / 2, r2 = r + sw / 2;
         var x1 = (cx + r1 * Math.cos(a)).toFixed(1), y1 = (cy - r1 * Math.sin(a)).toFixed(1), x2 = (cx + r2 * Math.cos(a)).toFixed(1), y2 = (cy - r2 * Math.sin(a)).toFixed(1);
-        var sc = targetR < 0 ? '#ffff00' : '#2ecc71';
         out += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#000" stroke-width="8"/>'
-             + '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + sc + '" stroke-width="6"/>';
+             + '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#ffff00" stroke-width="6"/>';
     }
-    var n = pt(fA, r - 14);
-    if (hasActual) out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + n[0].toFixed(1) + '" y2="' + n[1].toFixed(1) + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>';
+    if (hasActual) { var n = pt(fOf(actualR), r - 14); out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + n[0].toFixed(1) + '" y2="' + n[1].toFixed(1) + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'; }
     out += '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>';
-    // values outside the arc: target at its strip, actual at the needle
-    var tTxt = 'T ' + (targetR / div).toFixed(2), aTxt = 'A ' + (actualR / div).toFixed(2);
-    var close = Math.abs(fT - fA) < 0.12;
-    if (hasTarget) out += lbl(fT, tTxt, '#7a6a00', close && fT >= fA ? -12 : 0);
-    if (hasActual) out += lbl(fA, aTxt, actualR < 0 ? '#d84a30' : '#1b7f73', close && fA > fT ? -12 : (close ? 12 : 0));
-    out += '<text x="' + cx + '" y="' + (cy - 22) + '" text-anchor="middle" font-size="16" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + fmt.unit + '</text>'
-         + '<text x="' + (cx - r) + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="11" fill="#5a5a5a" font-family="Barlow Condensed,Arial">−</text>'
-         + '<text x="' + (cx + r) + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="11" fill="#5a5a5a" font-family="Barlow Condensed,Arial">+</text>';
-    var svg = '<svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;overflow:visible;">' + out + '</svg>';
+    var aTxt = hasActual ? (actualR / div).toFixed(2) : '-';
+    var tTxt = 'T: ' + (hasTarget ? (targetR / div).toFixed(2) : '-') + ' ' + (fmt.unit === 'Crores' ? 'Cr' : 'L');
+    out += '<text x="' + cx + '" y="' + (cy - 34) + '" text-anchor="middle" font-size="24" font-weight="700" fill="' + (hasActual && actualR < 0 ? '#d84a30' : '#000') + '" font-family="Barlow Condensed,Arial">' + aTxt + '</text>'
+         + '<text x="' + cx + '" y="' + (cy - 16) + '" text-anchor="middle" font-size="15" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + tTxt + '</text>';
+    var svg = '<svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;">' + out + '</svg>';
     return { html: '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:4px;">' + svg + '</div>', div: div, unit: fmt.unit };
 }
 
@@ -4097,7 +4076,7 @@ function _cfDrawBankDial(){
     // half the needle is currently pointing into (grey up to target,
     // orange beyond).
     var needleCol = availedRupees < 0 ? '#d84a30' : '#2ba899';
-    var dial = _cfBankPosDialSvg(+s.target || 0, availedRupees, !!s.hasTarget, !!s.hasActual);
+    var dial = _cfBankPosDialSvg(+s.target || 0, availedRupees, !!s.hasTarget, !!s.hasActual, s.scaleMax);
     var tCol = (+s.target || 0) < 0 ? '#c9b400' : '#2ecc71';
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + dial.html
@@ -4123,6 +4102,7 @@ function renderCfBankDial(){
             var cy = (d.cycles || []).filter(function(c){ return c.current; })[0] || (d.cycles || [])[0];
             if (!cy) return;
             _cfBankState.target = +cy.bal || 0; _cfBankState.hasTarget = true; _cfBankState.cycleNo = cy.cycle;
+            _cfBankState.scaleMax = Math.max.apply(null, (d.cycles || []).map(function(c){ return Math.abs(+c.bal || 0); }).concat([0]));
             _cfDrawBankDial();
         }
     });
