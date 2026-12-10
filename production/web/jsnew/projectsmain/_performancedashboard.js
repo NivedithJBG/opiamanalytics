@@ -4020,6 +4020,55 @@ function _cfBankDialSvg(wcapital, availed){
     return '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:6px;">' + svg + '</div>';
 }
 
+// Bank position dial (user 2026-12-10). Zero-centred scale, minus on the left, plus on
+// the right. Target = projected bank position at the end of the current cycle (moves on
+// each cycle); a strip on the arc, yellow when negative, green when positive. Needle =
+// actual bank position. Gap between them: orange when actual is below target, blue-green
+// when above. Both values are written outside the arc at the strip and at the needle.
+function _cfBankPosDialSvg(targetR, actualR, hasTarget){
+    var mx = Math.max(Math.abs(targetR), Math.abs(actualR), 1);
+    var fmt = _cfFmtMoney(mx), div = fmt.unit === 'Crores' ? 10000000 : 100000;
+    var span = mx * 1.15;
+    var fOf = function(v){ return Math.max(0, Math.min(1, 0.5 + v / (2 * span))); };
+    var cx = 105, cy = 82, r = 76, sw = 15;
+    function pt(fr, rad){ var a = Math.PI * (1 - fr); return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)]; }
+    function arc(f1, f2, col){
+        if (f2 <= f1) return '';
+        var p1 = pt(f1, r), p2 = pt(f2, r);
+        return '<path d="M' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1) + ' A' + r + ',' + r + ' 0 0,1 ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1) + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '" stroke-linecap="butt"/>';
+    }
+    function lbl(fr, txt, col, dy){
+        var p = pt(fr, r + sw / 2 + 6), anc = p[0] < cx - 12 ? 'end' : (p[0] > cx + 12 ? 'start' : 'middle');
+        return '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + (dy || 0)).toFixed(1) + '" text-anchor="' + anc + '" font-size="15" font-weight="700" fill="' + col + '" font-family="Barlow Condensed,Arial">' + txt + '</text>';
+    }
+    var fT = fOf(targetR), fA = fOf(actualR);
+    var gapCol = actualR < targetR ? '#e8820c' : '#1b9e8e';
+    var out = arc(0, 1, '#3a4a5f');
+    if (hasTarget) out += fA < fT ? arc(fA, fT, gapCol) : arc(fT, fA, gapCol);
+    // zero tick at the top
+    out += '<line x1="' + cx + '" y1="' + (cy - r - sw / 2) + '" x2="' + cx + '" y2="' + (cy - r + sw / 2) + '" stroke="#fff" stroke-width="1.5"/>';
+    if (hasTarget) {
+        var a = Math.PI * (1 - fT), r1 = r - sw / 2 - 3, r2 = r + sw / 2 + 3;
+        var x1 = (cx + r1 * Math.cos(a)).toFixed(1), y1 = (cy - r1 * Math.sin(a)).toFixed(1), x2 = (cx + r2 * Math.cos(a)).toFixed(1), y2 = (cy - r2 * Math.sin(a)).toFixed(1);
+        var sc = targetR < 0 ? '#ffff00' : '#2ecc71';
+        out += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#000" stroke-width="8"/>'
+             + '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + sc + '" stroke-width="6"/>';
+    }
+    var n = pt(fA, r - 14);
+    out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + n[0].toFixed(1) + '" y2="' + n[1].toFixed(1) + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
+         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>';
+    // values outside the arc: target at its strip, actual at the needle
+    var tTxt = 'T ' + (targetR / div).toFixed(2), aTxt = 'A ' + (actualR / div).toFixed(2);
+    var close = Math.abs(fT - fA) < 0.12;
+    if (hasTarget) out += lbl(fT, tTxt, '#7a6a00', close && fT >= fA ? -9 : 0);
+    out += lbl(fA, aTxt, actualR < 0 ? '#d84a30' : '#1b7f73', close && fA > fT ? -9 : (close ? 9 : 0));
+    out += '<text x="' + cx + '" y="' + (cy - 22) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + fmt.unit + '</text>'
+         + '<text x="' + (cx - r) + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="11" fill="#5a5a5a" font-family="Barlow Condensed,Arial">−</text>'
+         + '<text x="' + (cx + r) + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="11" fill="#5a5a5a" font-family="Barlow Condensed,Arial">+</text>';
+    var svg = '<svg width="200" height="92" viewBox="-45 -16 300 116" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;">' + out + '</svg>';
+    return { html: '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:4px;">' + svg + '</div>', div: div, unit: fmt.unit };
+}
+
 function _cfDrawBankDial(){
     var el = document.getElementById('cf-bankdial');
     if (!el) return;
@@ -4048,11 +4097,13 @@ function _cfDrawBankDial(){
     // half the needle is currently pointing into (grey up to target,
     // orange beyond).
     var needleCol = availedRupees < 0 ? '#d84a30' : '#2ba899';
+    var dial = _cfBankPosDialSvg(+s.target || 0, availedRupees, !!s.hasTarget);
+    var tCol = (+s.target || 0) < 0 ? '#c9b400' : '#2ecc71';
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
-        + _cfBankDialSvg(s.wcapital, s.availed)
+        + dial.html
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:' + needleCol + ';border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (availedRupees / divisor).toFixed(2) + '</span></span>'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#9aa6b8;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Opening Balance: ' + wcCell + ' <button class="cf-bank-pencil" title="Edit Opening Balance (Lakhs)" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;">&#9998;</button></span>'
+        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:' + tCol + ';border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target' + (s.cycleNo ? ' (C' + s.cycleNo + ')' : '') + ': <b>' + (s.hasTarget ? ((+s.target || 0) / dial.div).toFixed(2) : '-') + '</b></span>'
+        + '<span style="font-size:13px;color:#111;">Opening Bal: ' + wcCell + ' <button class="cf-bank-pencil" title="Edit Opening Balance (Lakhs)" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;">&#9998;</button></span>'
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
@@ -4063,6 +4114,17 @@ function renderCfBankDial(){
     _cfDrawBankDial();
     _cfFetchTarget('bank_opening', function(d){
         if (gen === _cfLoadGen) { _cfBankState.wcapital = +d.target || 0; _cfDrawBankDial(); }
+    });
+    // Target = projected bank position at the end of the current cycle (Bank projection).
+    _cfQueueAjax({
+        type: 'POST', url: '../projectsmain/cfbankprojection', dataType: 'json',
+        success: function(d){
+            if (gen !== _cfLoadGen || !d || d.error !== 'No') return;
+            var cy = (d.cycles || []).filter(function(c){ return c.current; })[0] || (d.cycles || [])[0];
+            if (!cy) return;
+            _cfBankState.target = +cy.bal || 0; _cfBankState.hasTarget = true; _cfBankState.cycleNo = cy.cycle;
+            _cfDrawBankDial();
+        }
     });
     // Availed = the project's linked bank account's current balance, only
     // when that balance is a net CREDIT (money drawn against the account).
