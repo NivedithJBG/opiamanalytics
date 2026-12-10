@@ -57,7 +57,8 @@ $subDomain = array_shift(($HTTP_HOST));
          Turn on: add ?theme=slate to the URL. Turn off: ?theme=off -->
     <script>(function(){try{var m=/[?&]theme=(slate|off)\b/.exec(location.search);if(m){if(m[1]==='off')localStorage.removeItem('opiamTheme');else localStorage.setItem('opiamTheme','slate');}if(localStorage.getItem('opiamTheme')==='slate')document.documentElement.className+=' th-slate';}catch(e){}})();</script>
     <style>
-      html.th-slate, html.th-slate body { background:#5a6474 !important; }
+      html.th-slate, html.th-slate body { background:#343b48 !important; }
+      html.th-slate .cf-seg-win, html.th-slate .cf-seg-win .cf-seg-body, html.th-slate .cf-seg-win .panel, html.th-slate .cf-seg-win .panel-body, html.th-slate .cf-seg-win [style*="background:#e3e5e8"], html.th-slate .cf-seg-win [style*="background:#f4f6fa"], html.th-slate .cf-seg-win [style*="background:#fff"]:not([style*="background:#ffff"]):not([style*="background:#fffb"]) { background:#cbd2dc !important; }
       html.th-slate .leftside .navbar-default { background:#2b313c !important; border-color:#2b313c !important; }
       html.th-slate .opiam-logo img { filter:invert(1) brightness(1.6); }
       html.th-slate .headernav h1, html.th-slate .headernav, html.th-slate .headernav a:not(.btn) { color:#e8eaed !important; }
