@@ -4030,7 +4030,7 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget){
     var fmt = _cfFmtMoney(mx), div = fmt.unit === 'Crores' ? 10000000 : 100000;
     var span = mx * 1.15;
     var fOf = function(v){ return Math.max(0, Math.min(1, 0.5 + v / (2 * span))); };
-    var cx = 105, cy = 82, r = 76, sw = 24;   // thicker: this viewBox is wider (labels outside the arc)
+    var cx = 105, cy = 82, r = 76, sw = 15;   // same arc and viewBox as every other dial; labels drawn outside via overflow:visible
     function pt(fr, rad){ var a = Math.PI * (1 - fr); return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)]; }
     function arc(f1, f2, col){
         if (f2 <= f1) return '';
@@ -4065,7 +4065,7 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget){
     out += '<text x="' + cx + '" y="' + (cy - 22) + '" text-anchor="middle" font-size="16" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + fmt.unit + '</text>'
          + '<text x="' + (cx - r) + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="11" fill="#5a5a5a" font-family="Barlow Condensed,Arial">−</text>'
          + '<text x="' + (cx + r) + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="11" fill="#5a5a5a" font-family="Barlow Condensed,Arial">+</text>';
-    var svg = '<svg width="220" height="100" viewBox="-62 -26 334 128" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;">' + out + '</svg>';
+    var svg = '<svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;overflow:visible;">' + out + '</svg>';
     return { html: '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:4px;">' + svg + '</div>', div: div, unit: fmt.unit };
 }
 
