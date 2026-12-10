@@ -555,8 +555,9 @@ $subDomain = array_shift(($HTTP_HOST));
       .leftside .navbar.navbar-default .round-icons > li > a { height:28px !important; width:28px !important; font-size:11px !important; margin:13px 3px 0 !important; padding:0 !important; }
       .leftside .navbar.navbar-default .round-icons > li > a img,
       .leftside .navbar.navbar-default .round-icons > li > a svg { max-width:15px !important; max-height:15px !important; }
-      .leftside .navbar.navbar-default .opiam-logo { margin-top:2px !important; }
-      .leftside .navbar.navbar-default .opiam-logo img { width:48px !important; margin-top:4px !important; }
+      .leftside .navbar.navbar-default .opiam-logo { margin-top:0 !important; min-height:54px !important; height:54px !important; }
+      .leftside .navbar.navbar-default .opiam-logo img { width:48px !important; margin-top:0 !important; }
+      .leftside .navbar.navbar-default { margin-bottom:0 !important; overflow:hidden; }
       .leftside .navbar.navbar-default .performance-pad-logo img { width:140px !important; margin-top:12px !important; }
       .leftside .navbar.navbar-default .round-icons > li:first-child { padding-top:16px !important; padding-bottom:0 !important; font-size:13px; }
     </style>
