@@ -92,9 +92,9 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
 /* ── KPI Float Panel ─────────────────────────────────────────────────────── */
 #gkp-popup {
   display: none; position: fixed; z-index: 100200;
-  top: 80px; left: calc(50% - 370px);
-  width: 740px; height: 58vh;
-  min-width: 380px; min-height: 420px;
+  top: 80px; left: calc(50% - 300px);
+  width: 600px; height: 48vh;   /* user 2026-12-10: smaller (was 740px x 58vh) */
+  min-width: 380px; min-height: 360px;
   background: #f0f3fa;
   border-radius: 10px; box-shadow: 0 8px 36px rgba(0,0,0,0.32);
   overflow: hidden; pointer-events: auto;
