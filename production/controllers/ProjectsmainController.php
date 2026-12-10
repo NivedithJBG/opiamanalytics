@@ -8139,7 +8139,11 @@ class ProjectsmainController extends Controller
                     // User 2026-12-08: Actual Duration = projected duration from progress, the same
                     // figure as the Project Duration panel (Gantt forecast end - project start + 1);
                     // the planned duration until the Gantt has a forecast end.
-                    $fcEnd = (string)$db->createCommand(
+                    // Recalculate the schedule for today first, exactly as the Project Duration
+                    // panel (actionCfprojectduration) and the Gantt do, so all show the same end.
+                    Yii::$app->helper->RecalculatePlannedDates($pid);
+                    Yii::$app->helper->GetRelationcorrect($pid);
+                    $fcEnd =(string)$db->createCommand(
                         "SELECT MAX(end_date) FROM scheduleactivities WHERE projectId = :p AND status = 0", [':p' => $pid]
                     )->queryScalar();
                     $fcEndTs = ($fcEnd !== '' && substr($fcEnd, 0, 10) !== '0000-00-00') ? strtotime(substr($fcEnd, 0, 10)) : 0;
