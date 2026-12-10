@@ -4025,14 +4025,15 @@ function _cfBankDialSvg(wcapital, availed){
 // this cycle's projected position (shown only once actual data exists). Needle = actual.
 // Centre: actual value, target value below it.
 function _cfBankPosDialSvg(targetR, actualR, hasTarget, hasActual, scaleMax){
-    var mx = Math.max(+scaleMax || 0, Math.abs(targetR), hasActual ? Math.abs(actualR) : 0, 1);
+    hasActual = true;   // user 2026-12-10: needle always shown, starting at the Opening Balance
+    var mx = Math.max(+scaleMax || 0, Math.abs(targetR), Math.abs(actualR), 1);
     var fmt = _cfFmtMoney(mx), div = fmt.unit === 'Crores' ? 10000000 : 100000;
     var fOf = function(v){ return Math.max(0, Math.min(1, 0.5 + v / (2 * mx))); };
     var cx = 105, cy = 82, r = 76, sw = 15;
     function pt(fr, rad){ var a = Math.PI * (1 - fr); return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)]; }
     var p1 = pt(0, r), p2 = pt(1, r);
     var out = '<path d="M' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1) + ' A' + r + ',' + r + ' 0 0,1 ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1) + '" fill="none" stroke="#3a4a5f" stroke-width="' + sw + '" stroke-linecap="butt"/>';
-    if (hasTarget && hasActual) {
+    if (hasTarget) {
         var a = Math.PI * (1 - fOf(targetR)), r1 = r - sw / 2, r2 = r + sw / 2;
         var x1 = (cx + r1 * Math.cos(a)).toFixed(1), y1 = (cy - r1 * Math.sin(a)).toFixed(1), x2 = (cx + r2 * Math.cos(a)).toFixed(1), y2 = (cy - r2 * Math.sin(a)).toFixed(1);
         out += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#000" stroke-width="8"/>'
@@ -4041,9 +4042,9 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget, hasActual, scaleMax){
     if (hasActual) { var n = pt(fOf(actualR), r - 14); out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + n[0].toFixed(1) + '" y2="' + n[1].toFixed(1) + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'; }
     out += '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>';
     var aTxt = hasActual ? (actualR / div).toFixed(2) : '-';
-    var tTxt = 'T: ' + (hasTarget ? (targetR / div).toFixed(2) : '-') + ' ' + (fmt.unit === 'Crores' ? 'Cr' : 'L');
-    out += '<text x="' + cx + '" y="' + (cy - 34) + '" text-anchor="middle" font-size="24" font-weight="700" fill="' + (hasActual && actualR < 0 ? '#d84a30' : '#000') + '" font-family="Barlow Condensed,Arial">' + aTxt + '</text>'
-         + '<text x="' + cx + '" y="' + (cy - 16) + '" text-anchor="middle" font-size="15" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + tTxt + '</text>';
+    var tTxt = 'T: ' + (hasTarget ? (targetR / div).toFixed(2) : '-');
+    out += '<text x="' + cx + '" y="' + (cy - 36) + '" text-anchor="middle" font-size="24" font-weight="700" fill="' + (hasActual && actualR < 0 ? '#d84a30' : '#000') + '" font-family="Barlow Condensed,Arial">' + aTxt + '</text>'
+         + '<text x="' + cx + '" y="' + (cy - 12) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + tTxt + '</text>';
     var svg = '<svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;">' + out + '</svg>';
     return { html: '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:4px;">' + svg + '</div>', div: div, unit: fmt.unit };
 }
