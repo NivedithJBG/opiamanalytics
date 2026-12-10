@@ -564,6 +564,10 @@ $subDomain = array_shift(($HTTP_HOST));
       .leftside .navbar.navbar-default .opiam-logo { margin-top:0 !important; min-height:54px !important; height:54px !important; }
       .leftside .navbar.navbar-default .opiam-logo img { width:48px !important; margin-top:0 !important; }
       .leftside .navbar.navbar-default { margin-bottom:0 !important; border:0 !important; box-shadow:none !important; }
+        .leftside .navbar .round-icons .cashflow-dashboard-btn { background:#00838f !important; color:#fff !important; } .leftside .navbar .round-icons .cashflow-dashboard-btn:hover { background:#006064 !important; }
+        .leftside .navbar .navbar-nav .MyAccountNAV { background:#ad1457 !important; color:#fff !important; } .leftside .navbar .navbar-nav .MyAccountNAV:hover { background:#880e4f !important; }
+        .leftside .navbar .navbar-nav .menuNAV { background:#ef6c00 !important; color:#fff !important; } .leftside .navbar .navbar-nav .menuNAV:hover { background:#e65100 !important; }
+        .leftside .navbar.navbar-default .round-icons > li:not(:first-child) > a, .leftside .navbar.navbar-default .round-icons > li:not(:first-child) > a:before { font-size:13px !important; }
       .leftside .navbar.navbar-default .container-fluid, .leftside .navbar.navbar-default .navbar-header, .leftside .navbar.navbar-default .navbar-collapse, .leftside .navbar.navbar-default .headernav { border:0 !important; box-shadow:none !important; }
       .leftside > hr, .leftside > nav + hr { display:none !important; }
       .leftside .navbar.navbar-default .performance-pad-logo img { width:140px !important; margin-top:12px !important; }
