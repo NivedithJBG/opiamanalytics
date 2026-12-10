@@ -493,7 +493,7 @@ function cfBuildSegmentWindows(){
         p.style.gridRow = String(row);
         $('#' + w.id + ' .cf-seg-body').append(p);
     });
-    _cfBuildC2cDiagram();
+    // _cfBuildC2cDiagram();   // user 2026-12-10: Cash-to-Cash back to six dials (2 columns), like Earnings - ROI
     _cfAddResizeGrip();
     // The C2C legend (T / A days) sits in the Cash-to-Cash window header.
     var legend = document.getElementById('cf-c2c-legend');
