@@ -3328,7 +3328,7 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
       // Done dial: (Estimated Qty ÷ Schedule Qty) × Last Reported Qty.
       var rawLastQty = +d.last_report_qty || 0;
       var workDone = isProjectOverhead
-        ? (+d.elapsed_days || 0)
+        ? (+d.actual_duration || +d.elapsed_days || 0)   // user 2026-12-10: Project Overhead work done = actual duration to complete (Gantt)
         : (schedQty > 0 ? (estQty / schedQty) * rawLastQty : rawLastQty);
       var actQty = Math.max(estQty, workDone);
       var estCost = estUCTotal * estQty;
@@ -3350,7 +3350,7 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
       var diffLabel = hasActual && diff !== 0 ? (over?'+':'-') + _fmtFull(Math.abs(diff)) + ' ' + (over?'over':'saving') : '';
       var diffCol = over ? '#e8820c' : '#1b9e8e';
       var estCostWD = estUCTotal * workDone;
-      // Overhead: + per-day actual x elapsed days = the expenses posted to date (tallies with the accounts), user 2026-12-08.
+      // Overhead: + per-day actual x actual duration (Gantt), user 2026-12-10.
       var actCostWD = actUCTotal * workDone + (isProjectOverhead ? actPerDayOH * workDone : 0);
       var diffWD = actCostWD - estCostWD;
       var overWD = diffWD > 0;
