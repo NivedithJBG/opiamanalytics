@@ -53,6 +53,15 @@ $subDomain = array_shift(($HTTP_HOST));
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="apple-touch-icon" href="/icons/opiam-180.png">
     <style>html,body{overflow-x:hidden;}</style>
+    <!-- TRIAL (user 2026-12-10): dark slate background, per browser only.
+         Turn on: add ?theme=slate to the URL. Turn off: ?theme=off -->
+    <script>(function(){try{var m=/[?&]theme=(slate|off)\b/.exec(location.search);if(m){if(m[1]==='off')localStorage.removeItem('opiamTheme');else localStorage.setItem('opiamTheme','slate');}if(localStorage.getItem('opiamTheme')==='slate')document.documentElement.className+=' th-slate';}catch(e){}})();</script>
+    <style>
+      html.th-slate, html.th-slate body { background:#343b48 !important; }
+      html.th-slate .leftside .navbar-default { background:#2b313c !important; border-color:#2b313c !important; }
+      html.th-slate .opiam-logo img { filter:invert(1) brightness(1.6); }
+      html.th-slate .headernav h1, html.th-slate .headernav, html.th-slate .headernav a:not(.btn) { color:#e8eaed !important; }
+    </style>
     <meta charset="<?= Yii::$app->charset ?>">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1">
