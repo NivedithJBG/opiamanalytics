@@ -4025,8 +4025,8 @@ function _cfBankDialSvg(wcapital, availed){
 // each cycle); a strip on the arc, yellow when negative, green when positive. Needle =
 // actual bank position. Gap between them: orange when actual is below target, blue-green
 // when above. Both values are written outside the arc at the strip and at the needle.
-function _cfBankPosDialSvg(targetR, actualR, hasTarget){
-    var mx = Math.max(Math.abs(targetR), Math.abs(actualR), 1);
+function _cfBankPosDialSvg(targetR, actualR, hasTarget, hasActual){
+    var mx = Math.max(Math.abs(targetR), hasActual ? Math.abs(actualR) : 0, 1);
     var fmt = _cfFmtMoney(mx), div = fmt.unit === 'Crores' ? 10000000 : 100000;
     var span = mx * 1.15;
     var fOf = function(v){ return Math.max(0, Math.min(1, 0.5 + v / (2 * span))); };
@@ -4044,7 +4044,7 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget){
     var fT = fOf(targetR), fA = fOf(actualR);
     var gapCol = actualR < targetR ? '#e8820c' : '#1b9e8e';
     var out = arc(0, 1, '#3a4a5f');
-    if (hasTarget) out += fA < fT ? arc(fA, fT, gapCol) : arc(fT, fA, gapCol);
+    if (hasTarget && hasActual) out += fA < fT ? arc(fA, fT, gapCol) : arc(fT, fA, gapCol);
     // zero tick at the top
     out += '<line x1="' + cx + '" y1="' + (cy - r - sw / 2) + '" x2="' + cx + '" y2="' + (cy - r + sw / 2) + '" stroke="#fff" stroke-width="1.5"/>';
     if (hasTarget) {
@@ -4055,13 +4055,13 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget){
              + '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + sc + '" stroke-width="6"/>';
     }
     var n = pt(fA, r - 14);
-    out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + n[0].toFixed(1) + '" y2="' + n[1].toFixed(1) + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
-         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>';
+    if (hasActual) out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + n[0].toFixed(1) + '" y2="' + n[1].toFixed(1) + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>';
+    out += '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>';
     // values outside the arc: target at its strip, actual at the needle
     var tTxt = 'T ' + (targetR / div).toFixed(2), aTxt = 'A ' + (actualR / div).toFixed(2);
     var close = Math.abs(fT - fA) < 0.12;
     if (hasTarget) out += lbl(fT, tTxt, '#7a6a00', close && fT >= fA ? -12 : 0);
-    out += lbl(fA, aTxt, actualR < 0 ? '#d84a30' : '#1b7f73', close && fA > fT ? -12 : (close ? 12 : 0));
+    if (hasActual) out += lbl(fA, aTxt, actualR < 0 ? '#d84a30' : '#1b7f73', close && fA > fT ? -12 : (close ? 12 : 0));
     out += '<text x="' + cx + '" y="' + (cy - 22) + '" text-anchor="middle" font-size="16" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + fmt.unit + '</text>'
          + '<text x="' + (cx - r) + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="11" fill="#5a5a5a" font-family="Barlow Condensed,Arial">−</text>'
          + '<text x="' + (cx + r) + '" y="' + (cy + 14) + '" text-anchor="middle" font-size="11" fill="#5a5a5a" font-family="Barlow Condensed,Arial">+</text>';
@@ -4097,7 +4097,7 @@ function _cfDrawBankDial(){
     // half the needle is currently pointing into (grey up to target,
     // orange beyond).
     var needleCol = availedRupees < 0 ? '#d84a30' : '#2ba899';
-    var dial = _cfBankPosDialSvg(+s.target || 0, availedRupees, !!s.hasTarget);
+    var dial = _cfBankPosDialSvg(+s.target || 0, availedRupees, !!s.hasTarget, !!s.hasActual);
     var tCol = (+s.target || 0) < 0 ? '#c9b400' : '#2ecc71';
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + dial.html
@@ -4135,7 +4135,7 @@ function renderCfBankDial(){
         success: function(d){
             if (gen === _cfLoadGen && d && d.error === 'No' && d.has_bank) {
                 // Signed bank balance (debit - credit) in rupees -> Crores.
-                _cfBankState.availed = (+d.balance || 0) / 10000000;
+                _cfBankState.availed = (+d.balance || 0) / 10000000; _cfBankState.hasActual = !!d.has_actual;
                 _cfDrawBankDial();
             }
         }

@@ -2557,7 +2557,9 @@ class ProjectsmainController extends Controller
         $pid = (int)$projuser->projectid;
         // Agreed cashflow rules: Bank = bank heads' balance from cash and bank vouchers (no contra, no journals).
         $fg = $this->_cfFlowGroups($pid); $bal = $fg['bank'];
-        return json_encode(['error' => 'No', 'has_bank' => true, 'total_debit' => 0, 'total_credit' => 0,
+        // Actual exists only once a bank receipt/payment is posted (until then the balance is just the Opening Balance).
+        $txn = (int)Yii::$app->db->createCommand("SELECT COUNT(*) FROM voucher v JOIN accounts_item ai ON ai.id IN (v.account_id, v.creditacnt) WHERE ai.account_type = 2 AND v.project_id = :p", [':p' => $pid])->queryScalar();
+        return json_encode(['error' => 'No', 'has_bank' => true, 'has_actual' => $txn > 0, 'total_debit' => 0, 'total_credit' => 0,
             'balance_type' => $bal < 0 ? 'credit' : 'debit', 'availed' => $bal < 0 ? round(-$bal, 2) : 0, 'balance' => round($bal, 2)]);
 
         $sum = function($sql) use ($pid) {
