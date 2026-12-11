@@ -5104,6 +5104,14 @@ class ProjectsmainController extends Controller
         $have = array_flip(array_column($rows, 'id'));
         foreach ($tgt as $a => $tv) if (!isset($have[$a]) && $tv >= 0.01) $rows[] = ['id' => (int)$a, 'name' => $names[$a] ?? ('Account ' . $a), 'amount' => 0, 'target' => round($tv, 2)];
         usort($rows, function($a, $b){ return max($b['amount'], (float)($b['target'] ?? 0)) <=> max($a['amount'], (float)($a['target'] ?? 0)); });
+        // Sub group of each head (subgroup_accounts -> accounts_sub): the popup shows sub group bars, heads on hover (user 2026-12-11).
+        if ($rows) {
+            $subs = Yii::$app->db->createCommand("SELECT sa.account_id, s.id, TRIM(s.name) AS name FROM subgroup_accounts sa JOIN accounts_sub s ON s.id = sa.subgrp_id
+                 WHERE sa.account_id IN (" . implode(',', array_map('intval', array_column($rows, 'id'))) . ")")->queryAll();
+            $sm = []; foreach ($subs as $x) if (!isset($sm[(int)$x['account_id']])) $sm[(int)$x['account_id']] = $x;
+            foreach ($rows as &$r) { $x = $sm[$r['id']] ?? null; $r['sub_id'] = $x ? (int)$x['id'] : 0; $r['sub'] = $x ? $x['name'] : 'Others'; }
+            unset($r);
+        }
         return ['error' => 'No', 'accounts' => $rows, 'wip' => round($g['wip'], 2), 'last_bill' => $g['last_bill'],
                 'other_received' => round(array_sum(array_column($rows, 'amount')) - $g['wip'], 2)];
     }

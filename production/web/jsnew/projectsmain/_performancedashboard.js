@@ -1914,7 +1914,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
     // bars themselves are conditional, plus a centered placeholder
     // message when there's nothing to plot yet.
     var emptyMsgHtml = accounts.length ? '' : '<div style="position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#8a94a3;font-size:12px;font-family:Barlow Condensed,Arial;">No data yet</div>';
-    var body = '<div' + _cfChartAttr(fitAll ? Math.round(Math.min(window.innerWidth - 60, axisW + 4 + accounts.length * 62) * 0.85) : axisW + 4 + accounts.length * (CW + GAP)) + ' style="display:flex;margin-left:' + (axisW + 4) + 'px;min-width:0;box-sizing:border-box;">'
+    var body = '<div' + _cfChartAttr(fitAll ? Math.round(Math.min(window.innerWidth - 60, Math.max(700, axisW + 4 + accounts.length * 62)) * 0.85) : axisW + 4 + accounts.length * (CW + GAP)) + ' style="display:flex;margin-left:' + (axisW + 4) + 'px;min-width:0;box-sizing:border-box;">'
         + '<div class="cf-breakdown-chart-area" style="position:relative;flex:1;min-width:0;display:flex;align-items:flex-end;gap:' + GAP + 'px;height:' + chartH + 'px;background-image:' + gridBg + ';">'
         + gridLabelsHtml
         + barsHtml
@@ -1975,7 +1975,7 @@ function _cfIndianComma(n){
         if (!s) return;
         var idx = +this.dataset.idx;
         var acct = s.accounts[idx];
-        if (!acct || !acct.members || !acct.members.length) return;
+        if (!acct || !acct.members || !acct.members.length || acct.wipGroup) return;   // WIP sub groups: hover chart below
         var tip = _cfBreakdownTip();
         var rowsHtml = '', netTotal = 0;
         for (var i = 0; i < acct.members.length; i++) {
@@ -2012,6 +2012,54 @@ function _cfIndianComma(n){
         tip.style.left = Math.max(4, left) + 'px';
         tip.style.top = top + 'px';
     });
+})();
+
+// WIP Payments popup: hovering a sub group bar shows its account heads as bars
+// (actual and target), anchored to the bar; clicking a head opens its transactions.
+(function(){
+    var hideT = null, curIdx = null;
+    function tipEl(){
+        var t = document.getElementById('cf-wipgrp-tip');
+        if (!t) {
+            t = document.createElement('div'); t.id = 'cf-wipgrp-tip';
+            t.style.cssText = 'display:none;position:fixed;z-index:200700;background:#fff;border:1px solid #b0bec5;border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.3);font-family:Barlow Condensed,Arial;padding:8px 14px 12px;box-sizing:border-box;';
+            document.body.appendChild(t);
+        }
+        return t;
+    }
+    function hideSoon(){ clearTimeout(hideT); hideT = setTimeout(function(){ tipEl().style.display = 'none'; curIdx = null; }, 250); }
+    $(document).on('mouseenter', '#cf-currliab-breakdown-win .cf-breakdown-bar-col', function(){
+        var s = window._cfCurrLiabBreakdownState, g = s && s.accounts[+this.dataset.idx];
+        if (!g || !g.wipGroup) return;
+        clearTimeout(hideT);
+        if (curIdx === +this.dataset.idx && tipEl().style.display === 'block') return;
+        curIdx = +this.dataset.idx;
+        window._cfWipTipMembers = g.members;
+        var t = tipEl(), r = _cfInvestBreakdownChartHtml(g.members, 200);
+        t.style.width = ''; t.style.minWidth = ''; t.style.maxWidth = '';
+        t.innerHTML = '<div style="display:flex;justify-content:space-between;gap:16px;font-size:14px;font-weight:700;color:#251840;margin-bottom:6px;">'
+            + '<span>' + $('<div>').text(g.name).html() + '</span>'
+            + '<span>' + (g.amount / 100000).toFixed(2) + ' L / ' + (g.target / 100000).toFixed(2) + ' L</span></div>'
+            + '<div id="cf-wipgrp-tip-chart" style="min-width:0;">' + r.body + '</div>';
+        t.style.display = 'block';
+        _cfFitChartWins();
+        var br = this.getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight;
+        var left = Math.max(4, Math.min(br.left + br.width / 2 - tw / 2, window.innerWidth - tw - 4));
+        var top = br.top - th + 6;   // overlaps the bar top so the mouse can move into it
+        if (top < 4) top = Math.min(br.bottom - 6, window.innerHeight - th - 4);
+        t.style.left = left + 'px'; t.style.top = Math.max(4, top) + 'px';
+    });
+    $(document).on('mouseleave', '#cf-currliab-breakdown-win .cf-breakdown-bar-col', hideSoon);
+    $(document).on('mouseenter', '#cf-wipgrp-tip', function(){ clearTimeout(hideT); });
+    $(document).on('mouseleave', '#cf-wipgrp-tip', hideSoon);
+    $(document).on('click', '#cf-wipgrp-tip .cf-breakdown-bar-col', function(){
+        var a = (window._cfWipTipMembers || [])[+this.dataset.idx];
+        if (!a || !a.id) return;
+        $.ajax({ type: 'POST', url: '../projectsmain/cfaccounttxns', dataType: 'json', data: { account_id: a.id },
+            success: function(d){ if (d && d.error === 'No') _cfShowAccountTxns(d); else alert((d && d.errortext) || 'Could not load the transactions.'); },
+            error: function(){ alert('Could not load the transactions.'); } });
+    });
+    $(document).on('click', '#cf-currliab-breakdown-close', function(){ tipEl().style.display = 'none'; });
 })();
 
 function _cfRedrawInvestBreakdown(){
@@ -3599,7 +3647,18 @@ $(document).on('click', '#cf-billsreceivable', function(e){
             if (!d || d.error !== 'No') return;
             var t = 'Work In Progress — Payments' + (d.last_bill ? ' since the bill of ' + d.last_bill : '');
             if (Math.abs(+d.other_received || 0) >= 0.01) t += ' (less other receipts ' + ((+d.other_received) / 100000).toFixed(2) + ' L)';
-            _cfShowCurrLiabBreakdown(d.accounts || [], t);
+            // Sub group bars (sum of their heads' actual and target); hover shows the heads (user 2026-12-11).
+            var acc = d.accounts || [], grp = {}, list = [];
+            if (acc.some(function(a){ return a.target != null; })) {
+                acc.forEach(function(a){
+                    var k = a.sub || 'Others';
+                    if (!grp[k]) { grp[k] = { name: k, amount: 0, target: 0, members: [], wipGroup: true }; list.push(grp[k]); }
+                    grp[k].amount += +a.amount || 0; grp[k].target += +a.target || 0; grp[k].members.push(a);
+                });
+                list.sort(function(a, b){ return Math.max(b.amount, b.target) - Math.max(a.amount, a.target); });
+                acc = list;
+            }
+            _cfShowCurrLiabBreakdown(acc, t);
         }
     });
 });
