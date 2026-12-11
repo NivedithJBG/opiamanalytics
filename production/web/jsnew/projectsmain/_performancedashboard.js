@@ -4130,7 +4130,8 @@ function renderCfBankDial(){
             _cfBankState.target = +cy.bal || 0; _cfBankState.hasTarget = true; _cfBankState.cycleNo = cy.cycle;
             _cfBankState.odLimit = +d.od_limit || 0;
             var lastC = (d.cycles || []).slice(-1)[0]; _cfBankState.closingBal = lastC ? (+lastC.bal || 0) : null;
-            _cfBankState.posMax = Math.max.apply(null, (d.cycles || []).map(function(c){ return +c.bal || 0; }).concat([0]));
+            // Blue-green share only when the projected END balance is positive (user 2026-12-11).
+            var endC = (d.cycles || []).slice(-1)[0]; _cfBankState.posMax = endC ? Math.max(0, +endC.bal || 0) : 0;
             _cfDrawBankDial();
         }
     });
