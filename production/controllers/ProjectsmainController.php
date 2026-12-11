@@ -7934,7 +7934,7 @@ class ProjectsmainController extends Controller
     {
         $pid   = $this->_cfPid();
         if (!$pid) return json_encode(['error' => 'No project selected', 'items' => []]);
-        self::cfSyncExpenseResources($pid);
+        static $synced = []; if (empty($synced[$pid])) { self::cfSyncExpenseResources($pid); $synced[$pid] = true; }   // once per request
 
         $actid = (int)($_POST['actid'] ?? 0);
         $wanIdParam = (int)($_POST['wan_id'] ?? 0);
@@ -8146,8 +8146,8 @@ class ProjectsmainController extends Controller
                     // the planned duration until the Gantt has a forecast end.
                     // Recalculate the schedule for today first, exactly as the Project Duration
                     // panel (actionCfprojectduration) and the Gantt do, so all show the same end.
-                    Yii::$app->helper->RecalculatePlannedDates($pid);
-                    Yii::$app->helper->GetRelationcorrect($pid);
+                    static $recalcDone = [];   // once per request (Project Resources calls this per activity)
+                    if (empty($recalcDone[$pid])) { Yii::$app->helper->RecalculatePlannedDates($pid); Yii::$app->helper->GetRelationcorrect($pid); $recalcDone[$pid] = true; }
                     $fcEnd =(string)$db->createCommand(
                         "SELECT MAX(end_date) FROM scheduleactivities WHERE projectId = :p AND status = 0", [':p' => $pid]
                     )->queryScalar();
