@@ -4666,7 +4666,7 @@ function _cfBankTableRows(d){
         return { n: i + 1, end: dt(c.end_date), open: L(c.open), gross: L(c.gross), tds: L(c.tds), ret: L(c.ret), oth: L(c.oth), mob: L(c.mob),
                  mobi: L(c.mob_int), oadv: L(c.oadv), oadvi: L(c.oadv_int), odi: L(c.od_int),
                  ded: L(ded), netb: L(netBill), rel: L(c.ret_rel), out: L(out), cf: L(netBill + (+c.ret_rel || 0) - out - (+c.od_int || 0)),
-                 low: L((+c.open || 0) - out), bal: L(c.bal), over: !!c.over_limit };
+                 low: L((+c.open || 0) - out - (+c.od_int || 0)), bal: L(c.bal), over: !!c.over_limit };
     });
 }
 // Table columns, in statement order: cash outflow -> bill -> deductions (incl. advance recovery +
