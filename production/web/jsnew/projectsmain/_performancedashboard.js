@@ -4046,7 +4046,8 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget, odR, posR){
     var L = Math.max(+odR || 0, 0), P = Math.max(+posR || 0, 0);
     if (L <= 0) L = Math.max(Math.abs(Math.min(targetR, actualR, 0)), 1);
     var z = L / (L + P);
-    var fOf = function(v){ return v < 0 ? Math.max(0, z * (1 + v / L)) : (P > 0 ? Math.min(1, z + (1 - z) * v / P) : z); };
+    // Reversed (user 2026-12-11): overdraft on the RIGHT, positive side on the left.
+    var fOf = function(v){ return 1 - (v < 0 ? Math.max(0, z * (1 + v / L)) : (P > 0 ? Math.min(1, z + (1 - z) * v / P) : z)); };
     var fmt = _cfFmtMoney(Math.max(L, P, Math.abs(actualR))), div = fmt.unit === 'Crores' ? 10000000 : 100000;
     var cx = 105, cy = 82, r = 76, sw = 15;
     function pt(fr, rad){ var a = Math.PI * (1 - fr); return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)]; }
@@ -4055,7 +4056,7 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget, odR, posR){
         var p1 = pt(f1, r), p2 = pt(f2, r);
         return '<path d="M' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1) + ' A' + r + ',' + r + ' 0 0,1 ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1) + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '" stroke-linecap="butt"/>';
     }
-    var out = arc(0, z, '#d84a30') + arc(z, 1, '#2ba899');
+    var out = arc(0, 1 - z, '#2ba899') + arc(1 - z, 1, '#d84a30');
     if (hasTarget) {
         var fT = fOf(targetR), a = Math.PI * (1 - fT), r1 = r - sw / 2, r2 = r + sw / 2;
         var x1 = (cx + r1 * Math.cos(a)).toFixed(1), y1 = (cy - r1 * Math.sin(a)).toFixed(1), x2 = (cx + r2 * Math.cos(a)).toFixed(1), y2 = (cy - r2 * Math.sin(a)).toFixed(1);
@@ -4106,8 +4107,8 @@ function _cfDrawBankDial(){
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + dial.html
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:#111;">Opening: <span style="font-size:13px;color:#d84a30;font-weight:700;">' + ((+s.odLimit || 0) / divisor).toFixed(2) + '</span></span>'   // user 2026-12-11: 'Opening' = the overdraft amount (dial's left end)
-        + (s.closingBal !== null && s.closingBal !== undefined ? '<span style="font-size:13px;color:#111;">Closing: <span style="font-size:13px;color:' + (s.closingBal < 0 ? '#d84a30' : '#2ba899') + ';font-weight:700;">' + (s.closingBal / divisor).toFixed(2) + '</span></span>' : '')
+        + (s.closingBal !== null && s.closingBal !== undefined ? '<span style="font-size:13px;color:#111;">Target: <span style="font-size:13px;color:' + (s.closingBal < 0 ? '#d84a30' : '#2ba899') + ';font-weight:700;">' + (s.closingBal / divisor).toFixed(2) + '</span></span>' : '<span></span>')   // projected end balance of the project
+        + '<span style="font-size:13px;color:#111;">Overdraft: <span style="font-size:13px;color:#d84a30;font-weight:700;">' + ((+s.odLimit || 0) / divisor).toFixed(2) + '</span></span>'
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
