@@ -2971,6 +2971,7 @@ function _cfDrawWipDial(){
         + '<span style="font-size:12px;color:#111;">C.WIP: <span style="font-size:12px;color:' + needleCol + ';font-weight:700;">' + (s.currentWip * divisor).toFixed(2) + '</span></span>'
         + '<span style="font-size:12px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>T.WIP: ' + targetCell + '</span>'
         + '</div>'
+        + '<div style="width:100%;text-align:center;padding:1px 0 0;"><a href="#" class="cf-wip-proj" style="font:600 11px Nunito,Arial,sans-serif;color:#1565c0;text-decoration:underline;">Projection</a></div>'
         + (s.avgDays !== null
             ? '<div style="width:100%;text-align:center;font-family:Barlow Condensed,Arial;padding:2px 6px 0;box-sizing:border-box;"><span style="font-size:12px;color:#111;" title="Length of the most recent WIP cycle (last Contract Income credit to the one before it, or project start for the first cycle). Average across all closed cycles so far: ' + (s.avgAllCycles !== null ? s.avgAllCycles.toFixed(1) : '—') + ' days.">Avg. Time in WIP: <span style="font-weight:700;color:#081142;">' + s.avgDays.toFixed(1) + ' days</span></span></div>'
             : '')
@@ -3577,7 +3578,7 @@ function _cfShowWipBreakdown(){
 // bars of their actual cash and bank payments since the last bill (see
 // actionCfwipaccounts). Replaces the earlier cycle-target popup.
 $(document).on('click', '#cf-billsreceivable', function(e){
-    if ($(e.target).closest('.cf-wip-pencil, .cf-wip-input').length) return;
+    if ($(e.target).closest('.cf-wip-pencil, .cf-wip-input, .cf-wip-proj').length) return;
     $.ajax({
         type: 'POST', url: '../projectsmain/cfwipaccounts', dataType: 'json',
         success: function(d){
@@ -7189,3 +7190,52 @@ function doRes(items){
 }
 
 })();
+
+// Work In Progress projection popup (user 2026-12-11): per billing cycle, the projected
+// WIP = cost of the work done in the cycle (awaiting its bill), the bill raised for it
+// (revenue) and running totals, from actionCfwipcycles. Current cycle highlighted.
+$(document).on('click', '.cf-wip-proj', function(e){
+    e.preventDefault(); e.stopPropagation();
+    $.ajax({ type: 'POST', url: '../projectsmain/cfwipcycles', dataType: 'json', cache: false,
+        success: function(d){ if (d && d.error === 'No') _cfShowWipProjection(d); } });
+});
+function _cfShowWipProjection(d){
+    $('#cf-wipproj-win').remove();
+    var cs = d.cycles || [], cur = +d.current_cycle || 0;
+    var L = function(v){ return ((+v || 0) / 100000).toFixed(2); };
+    var mx = Math.max.apply(null, cs.map(function(c){ return Math.max(+c.target || 0, +c.revenue || 0); }).concat([1]));
+    var bars = cs.map(function(c){
+        var hc = Math.round((+c.target || 0) / mx * 150), hr = Math.round((+c.revenue || 0) / mx * 150), on = +c.cycle === cur;
+        return '<div title="Cycle ' + c.cycle + ': WIP ' + L(c.target) + ' L, bill ' + L(c.revenue) + ' L" style="flex:0 0 26px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;">'
+            + '<div style="display:flex;align-items:flex-end;gap:2px;height:150px;">'
+            + '<div style="width:10px;height:' + hc + 'px;background:' + (on ? '#e8820c' : '#64748b') + ';border-radius:2px 2px 0 0;"></div>'
+            + '<div style="width:10px;height:' + hr + 'px;background:#1b9e8e;border-radius:2px 2px 0 0;"></div></div>'
+            + '<div style="font:600 9px Barlow Condensed,Arial;color:' + (on ? '#e8820c' : '#6b7280') + ';margin-top:2px;">C' + c.cycle + '</div></div>';
+    }).join('');
+    var cumC = 0, cumR = 0;
+    var rows = cs.map(function(c){
+        cumC += +c.target || 0; cumR += +c.revenue || 0;
+        var on = +c.cycle === cur;
+        return '<tr style="' + (on ? 'background:#fff3e0;font-weight:700;' : '') + '"><td>' + c.cycle + '</td><td>' + _cfDMonY(c.start_date) + ' – ' + _cfDMonY(c.end_date) + '</td><td>' + _cfDMonY(c.bill_date) + '</td>'
+            + '<td style="text-align:right">' + L(c.target) + '</td><td style="text-align:right">' + L(c.revenue) + '</td><td style="text-align:right">' + L(cumC) + '</td><td style="text-align:right">' + L(cumR) + '</td></tr>';
+    }).join('');
+    var w = Math.min(900, innerWidth - 20);
+    $('body').append('<div id="cf-wipproj-win" style="position:fixed;left:' + Math.round((innerWidth - w) / 2) + 'px;top:8vh;width:' + w + 'px;max-height:84vh;display:flex;flex-direction:column;background:#fff;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.5);z-index:100400;overflow:hidden;font-family:Barlow Condensed,Arial;">'
+        + '<div class="cf-wipproj-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:linear-gradient(135deg,#37475a,#26313f);color:#fff;cursor:move;user-select:none;">'
+        + '<span style="font-size:15px;font-weight:700;">Work In Progress — Projection by Cycle (Lakhs)</span><button type="button" class="cf-wipproj-close" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;line-height:1;">&times;</button></div>'
+        + '<div style="flex:none;padding:8px 12px 4px;font-size:12px;color:#374151;"><span style="display:inline-block;width:12px;height:8px;background:#64748b;margin-right:4px;"></span>Projected WIP (cost of the cycle\'s work) &nbsp; <span style="display:inline-block;width:12px;height:8px;background:#1b9e8e;margin-right:4px;"></span>Bill (revenue) &nbsp; <span style="display:inline-block;width:12px;height:8px;background:#e8820c;margin-right:4px;"></span>Current cycle</div>'
+        + '<div style="flex:none;display:flex;gap:2px;overflow-x:auto;padding:4px 12px 8px;border-bottom:1px solid #e5e7eb;">' + bars + '</div>'
+        + '<div style="flex:1;overflow:auto;padding:0 12px 10px;"><table style="width:100%;border-collapse:collapse;font-size:13px;">'
+        + '<thead><tr style="position:sticky;top:0;background:#f3f4f6;"><th style="text-align:left;padding:4px">Cycle</th><th style="text-align:left">Period</th><th style="text-align:left">Bill date</th><th style="text-align:right">Projected WIP</th><th style="text-align:right">Bill</th><th style="text-align:right">Cum. WIP</th><th style="text-align:right">Cum. Bill</th></tr></thead>'
+        + '<tbody>' + rows + '</tbody></table></div></div>');
+    var win = document.getElementById('cf-wipproj-win');
+    $(win).find('td').css({ padding: '3px 4px', borderBottom: '1px solid #eef0f3' });
+    $(win).on('click', '.cf-wipproj-close', function(){ $(win).remove(); });
+    $(win).find('.cf-wipproj-hdr').on('mousedown', function(e){
+        if ($(e.target).closest('.cf-wipproj-close').length) return;
+        e.preventDefault(); var sx = e.clientX - win.offsetLeft, sy = e.clientY - win.offsetTop;
+        var mv = function(ev){ win.style.left = (ev.clientX - sx) + 'px'; win.style.top = (ev.clientY - sy) + 'px'; };
+        var up = function(){ document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); };
+        document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+    });
+}
