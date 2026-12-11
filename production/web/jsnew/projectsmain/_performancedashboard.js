@@ -2035,18 +2035,18 @@ function _cfIndianComma(n){
         if (curIdx === +this.dataset.idx && tipEl().style.display === 'block') return;
         curIdx = +this.dataset.idx;
         window._cfWipTipMembers = g.members;
-        var t = tipEl(), r = _cfInvestBreakdownChartHtml(g.members, 200);
+        var t = tipEl(), r = _cfInvestBreakdownChartHtml(g.members, 260);
         t.style.width = ''; t.style.minWidth = ''; t.style.maxWidth = '';
         t.innerHTML = '<div style="display:flex;justify-content:space-between;gap:16px;font-size:14px;font-weight:700;color:#251840;margin-bottom:6px;">'
             + '<span>' + $('<div>').text(g.name).html() + '</span>'
             + '<span>' + (g.amount / 100000).toFixed(2) + ' L / ' + (g.target / 100000).toFixed(2) + ' L</span></div>'
-            + '<div id="cf-wipgrp-tip-chart" style="min-width:0;">' + r.body + '</div>';
+            + '<div id="cf-wipgrp-tip-chart" style="min-width:0;padding-top:22px;">' + r.body + '</div>';
         t.style.display = 'block';
         _cfFitChartWins();
         var br = this.getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight;
         var left = Math.max(4, Math.min(br.left + br.width / 2 - tw / 2, window.innerWidth - tw - 4));
         var top = br.top - th + 6;   // overlaps the bar top so the mouse can move into it
-        if (top < 4) top = Math.min(br.bottom - 6, window.innerHeight - th - 4);
+        if (top < 8) top = 8;   // always above the bar, at the top of the screen if needed (user 2026-12-11)
         t.style.left = left + 'px'; t.style.top = Math.max(4, top) + 'px';
     });
     $(document).on('mouseleave', '#cf-currliab-breakdown-win .cf-breakdown-bar-col', hideSoon);
