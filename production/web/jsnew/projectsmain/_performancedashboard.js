@@ -3650,13 +3650,13 @@ function _cfBillsRecvDialSvg(target, actual, targetCrIn, projValCr){
     // that SAME fixed Lakhs unit, never auto-converted to Crores by
     // magnitude, so the two numbers always stay comparable and the
     // unit the user chose by using this box is never second-guessed.
-    var fmt = { unit: 'Lakhs' };
-    var divisor = 100;
+    var fmt = { unit: 'Crores' };   // user 2026-12-11: Crores
+    var divisor = 1;
     var svg = '<svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;overflow:visible;">'
         + arcPath
         + gapPath
         + targetLine
-        + (function(){ if (!(targetCr > 0) && !(maxV > 0)) return ""; var lr = r + sw / 2 + 5, lx = cx + lr * Math.cos(ta), ly = cy - lr * Math.sin(ta), anc = lx < cx - 12 ? "end" : (lx > cx + 12 ? "start" : "middle"); return "<text x=\"" + lx.toFixed(1) + "\" y=\"" + (ly - (anc === "middle" ? 2 : 0)).toFixed(1) + "\" text-anchor=\"" + anc + "\" font-size=\"18\" font-weight=\"700\" fill=\"#333\" font-family=\"Barlow Condensed,Arial\">" + (targetCr * 100).toFixed(2) + "</text>"; })()
+        + (function(){ if (!(targetCr > 0) && !(maxV > 0)) return ""; var lr = r + sw / 2 + 5, lx = cx + lr * Math.cos(ta), ly = cy - lr * Math.sin(ta), anc = lx < cx - 12 ? "end" : (lx > cx + 12 ? "start" : "middle"); return "<text x=\"" + lx.toFixed(1) + "\" y=\"" + (ly - (anc === "middle" ? 2 : 0)).toFixed(1) + "\" text-anchor=\"" + anc + "\" font-size=\"18\" font-weight=\"700\" fill=\"#333\" font-family=\"Barlow Condensed,Arial\">" + (targetCr).toFixed(2) + "</text>"; })()
         + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
         + '<text x="' + cx + '" y="' + (cy - 30) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + (actual * divisor).toFixed(2) + '</text>'
@@ -3680,8 +3680,8 @@ function _cfDrawBillsRecvDial(){
     // that SAME fixed Lakhs unit, never auto-converted to Crores by
     // magnitude, so the two numbers always stay comparable and the
     // unit the user chose by using this box is never second-guessed.
-    var fmt = { unit: 'Lakhs' };
-    var divisor = 100;
+    var fmt = { unit: 'Crores' };   // user 2026-12-11: Crores
+    var divisor = 1;
     var targetCell = false   // user 2026-12-11: target is automatic (projected), not editable
         ? '<input class="cf-billsrecv-input" data-field="target" type="number" step="any" value="' + s.target + '" style="width:54px;font-size:13px;padding:0 3px;border:1px solid #b0bec5;border-radius:2px;color:#6b8e23;font-weight:700;">'
         : '<span style="font-size:13px;color:#6b8e23;font-weight:700;">' + (targetCr * divisor).toFixed(2) + '</span>';
