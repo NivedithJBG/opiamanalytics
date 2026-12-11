@@ -1834,6 +1834,10 @@ function _cfShortLabel(name){
 function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
     // compact: narrower bar columns (Current Liabilities / Current Assets / WIP window).
     var CW = compact ? 40 : 56, GAP = compact ? 4 : 6, FS = compact ? 10 : 11;
+    // WIP targets (user 2026-12-11): columns shrink to fit the window, no horizontal scroll.
+    var fitAll = accounts.some(function(a){ return a.target != null; });
+    var colCss = fitAll ? 'flex:1 1 0;min-width:0' : 'flex:0 0 ' + CW + 'px;min-width:' + CW + 'px';
+    if (fitAll) { FS = 9; GAP = 2; }
     // unitMode: 'money' (default) formats via _cfFmtMoney (Lakhs/Crores,
     // auto-scaled) — 'days' shows the raw day-count values as-is, no
     // unit conversion (used by the Cash-to-Cash Cycle breakdown, whose
@@ -1886,7 +1890,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
         var barPx = Math.max(2, (fmt.value / niceMax) * chartH);
         var col = acct.color || _cfInvestBarColours[j % _cfInvestBarColours.length];
         var hasMembers = acct.members && acct.members.length;
-        barsHtml += '<div class="cf-breakdown-bar-col" data-idx="' + j + '" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:' + chartH + 'px;flex:0 0 ' + CW + 'px;min-width:' + CW + 'px;position:relative;' + (hasMembers ? 'cursor:pointer;' : '') + '">'
+        barsHtml += '<div class="cf-breakdown-bar-col" data-idx="' + j + '" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:' + chartH + 'px;' + colCss + ';position:relative;' + (hasMembers ? 'cursor:pointer;' : '') + '">'
             + '<div style="font-size:' + FS + 'px;font-weight:700;color:#251840;margin-bottom:4px;white-space:nowrap;">' + (acct.target == null ? fmt.value.toFixed(2) : (acct.amount > 0 ? ((+acct.amount || 0) / 100000).toFixed(2) + ' L / ' : '') + ((+acct.target || 0) / 100000).toFixed(2) + ' L') + '</div>'   // target heads: target (actual / target once paid)
             + (acct.target == null ? '<div style="width:70%;max-width:34px;height:' + barPx.toFixed(1) + 'px;background:' + col + ';border-radius:2px 2px 0 0;"></div>'
                : (function(){   // WIP head with a target (user 2026-12-11): base up to the lower of actual/target,
@@ -1902,7 +1906,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
     }
     var labelsHtml = '';
     for (var k = 0; k < accounts.length; k++) {
-        labelsHtml += '<div style="flex:0 0 ' + CW + 'px;min-width:' + CW + 'px;font-size:' + FS + 'px;color:#333;text-align:center;line-height:1.2;padding:0 3px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;">' + _cfShortLabel(accounts[k].name) + '</div>';
+        labelsHtml += '<div style="' + colCss + ';font-size:' + FS + 'px;color:#333;text-align:center;line-height:1.2;padding:0 3px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;">' + _cfShortLabel(accounts[k].name) + '</div>';
     }
 
     // Always render the gridlines/axis frame, even with zero bars — an
@@ -1910,7 +1914,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
     // bars themselves are conditional, plus a centered placeholder
     // message when there's nothing to plot yet.
     var emptyMsgHtml = accounts.length ? '' : '<div style="position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#8a94a3;font-size:12px;font-family:Barlow Condensed,Arial;">No data yet</div>';
-    var body = '<div' + _cfChartAttr(axisW + 4 + accounts.length * (CW + GAP)) + ' style="display:flex;margin-left:' + (axisW + 4) + 'px;min-width:0;box-sizing:border-box;">'
+    var body = '<div' + _cfChartAttr(fitAll ? 300 : axisW + 4 + accounts.length * (CW + GAP)) + ' style="display:flex;margin-left:' + (axisW + 4) + 'px;min-width:0;box-sizing:border-box;">'
         + '<div class="cf-breakdown-chart-area" style="position:relative;flex:1;min-width:0;display:flex;align-items:flex-end;gap:' + GAP + 'px;height:' + chartH + 'px;background-image:' + gridBg + ';">'
         + gridLabelsHtml
         + barsHtml
