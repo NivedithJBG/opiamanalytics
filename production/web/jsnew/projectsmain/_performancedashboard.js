@@ -1897,7 +1897,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
                      // orange-red above the target when over, blue-green up to the target when under; yellow target line.
                      var tPx = Math.max(2, (fmtVal(+acct.target).value / niceMax) * chartH), aPx = acct.amount > 0 ? barPx : 0;
                      var lo = Math.min(aPx, tPx), hi = Math.max(aPx, tPx), over = aPx > tPx;
-                     return '<div title="Actual ' + fmt.value.toFixed(2) + ' / Target ' + fmtVal(+acct.target).value.toFixed(2) + '" style="position:relative;width:70%;max-width:34px;height:' + hi.toFixed(1) + 'px;display:flex;flex-direction:column-reverse;">'
+                     return '<div class="cf-bd-bar" title="' + (acct.wipGroup ? '' : 'Actual ' + fmt.value.toFixed(2) + ' / Target ' + fmtVal(+acct.target).value.toFixed(2)) + '" style="position:relative;width:70%;max-width:34px;height:' + hi.toFixed(1) + 'px;display:flex;flex-direction:column-reverse;">'
                          + '<div style="height:' + lo.toFixed(1) + 'px;background:' + col + ';"></div>'
                          + '<div style="height:' + (hi - lo).toFixed(1) + 'px;background:' + (over ? '#d84a30' : '#2ba899') + ';border-radius:2px 2px 0 0;"></div>'
                          + '</div>';   // no yellow line (user 2026-12-11)
@@ -2028,12 +2028,12 @@ function _cfIndianComma(n){
         return t;
     }
     function hideSoon(){ clearTimeout(hideT); hideT = setTimeout(function(){ tipEl().style.display = 'none'; curIdx = null; }, 250); }
-    $(document).on('mouseenter', '#cf-currliab-breakdown-win .cf-breakdown-bar-col', function(){
-        var s = window._cfCurrLiabBreakdownState, g = s && s.accounts[+this.dataset.idx];
+    $(document).on('mouseenter', '#cf-currliab-breakdown-win .cf-bd-bar', function(){   // only the bar itself, not its column (user 2026-12-11)
+        var idx = +$(this).closest('.cf-breakdown-bar-col').attr('data-idx'), s = window._cfCurrLiabBreakdownState, g = s && s.accounts[idx];
         if (!g || !g.wipGroup) return;
         clearTimeout(hideT);
-        if (curIdx === +this.dataset.idx && tipEl().style.display === 'block') return;
-        curIdx = +this.dataset.idx;
+        if (curIdx === idx && tipEl().style.display === 'block') return;
+        curIdx = idx;
         window._cfWipTipMembers = g.members;
         var t = tipEl(), r = _cfInvestBreakdownChartHtml(g.members, 260);
         t.style.width = ''; t.style.minWidth = ''; t.style.maxWidth = '';
@@ -2049,7 +2049,7 @@ function _cfIndianComma(n){
         if (top < 8) top = 8;   // always above the bar, at the top of the screen if needed (user 2026-12-11)
         t.style.left = left + 'px'; t.style.top = Math.max(4, top) + 'px';
     });
-    $(document).on('mouseleave', '#cf-currliab-breakdown-win .cf-breakdown-bar-col', hideSoon);
+    $(document).on('mouseleave', '#cf-currliab-breakdown-win .cf-bd-bar', hideSoon);
     $(document).on('mouseenter', '#cf-wipgrp-tip', function(){ clearTimeout(hideT); });
     $(document).on('mouseleave', '#cf-wipgrp-tip', hideSoon);
     $(document).on('click', '#cf-wipgrp-tip .cf-breakdown-bar-col', function(){
