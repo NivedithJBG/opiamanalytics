@@ -4020,32 +4020,40 @@ function _cfBankDialSvg(wcapital, availed){
     return '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:6px;">' + svg + '</div>';
 }
 
-// Bank position dial (user 2026-12-10). Zero-centred, minus on the left, plus on the
-// right; full scale = the largest projected bank position (any cycle). Yellow strip =
-// this cycle's projected position (shown only once actual data exists). Needle = actual.
-// Centre: actual value, target value below it.
-function _cfBankPosDialSvg(targetR, actualR, hasTarget, hasActual, scaleMax){
-    hasActual = true;   // user 2026-12-10: needle always shown, starting at the Opening Balance
-    var mx = Math.max(+scaleMax || 0, Math.abs(targetR), Math.abs(actualR), 1);
-    var fmt = _cfFmtMoney(mx), div = fmt.unit === 'Crores' ? 10000000 : 100000;
-    var fOf = function(v){ return Math.max(0, Math.min(1, 0.5 + v / (2 * mx))); };
+// Bank position dial (user 2026-12-11). Left part (orange-red) = the overdraft limit on
+// the project card (negative side, from the left end to zero). Right part (blue-green) =
+// the largest positive projected bank position, its share of the arc = P / (OD + P).
+// Yellow strip = this cycle's projected position (moves cycle by cycle), its value written
+// outside the strip. Needle = actual bank position (starts at the Opening Balance), shown
+// in the centre.
+function _cfBankPosDialSvg(targetR, actualR, hasTarget, odR, posR){
+    var L = Math.max(+odR || 0, 0), P = Math.max(+posR || 0, 0);
+    if (L <= 0) L = Math.max(Math.abs(Math.min(targetR, actualR, 0)), 1);
+    var z = L / (L + P);
+    var fOf = function(v){ return v < 0 ? Math.max(0, z * (1 + v / L)) : (P > 0 ? Math.min(1, z + (1 - z) * v / P) : z); };
+    var fmt = _cfFmtMoney(Math.max(L, P, Math.abs(actualR))), div = fmt.unit === 'Crores' ? 10000000 : 100000;
     var cx = 105, cy = 82, r = 76, sw = 15;
     function pt(fr, rad){ var a = Math.PI * (1 - fr); return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)]; }
-    var p1 = pt(0, r), p2 = pt(1, r);
-    var out = '<path d="M' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1) + ' A' + r + ',' + r + ' 0 0,1 ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1) + '" fill="none" stroke="#3a4a5f" stroke-width="' + sw + '" stroke-linecap="butt"/>';
+    function arc(f1, f2, col){
+        if (f2 <= f1) return '';
+        var p1 = pt(f1, r), p2 = pt(f2, r);
+        return '<path d="M' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1) + ' A' + r + ',' + r + ' 0 0,1 ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1) + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '" stroke-linecap="butt"/>';
+    }
+    var out = arc(0, z, '#d84a30') + arc(z, 1, '#2ba899');
     if (hasTarget) {
-        var a = Math.PI * (1 - fOf(targetR)), r1 = r - sw / 2, r2 = r + sw / 2;
+        var fT = fOf(targetR), a = Math.PI * (1 - fT), r1 = r - sw / 2, r2 = r + sw / 2;
         var x1 = (cx + r1 * Math.cos(a)).toFixed(1), y1 = (cy - r1 * Math.sin(a)).toFixed(1), x2 = (cx + r2 * Math.cos(a)).toFixed(1), y2 = (cy - r2 * Math.sin(a)).toFixed(1);
         out += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#000" stroke-width="8"/>'
              + '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#ffff00" stroke-width="6"/>';
+        var lp = pt(fT, r + sw / 2 + 5), anc = lp[0] < cx - 12 ? 'end' : (lp[0] > cx + 12 ? 'start' : 'middle');
+        out += '<text x="' + lp[0].toFixed(1) + '" y="' + (lp[1] - (anc === 'middle' ? 2 : 0)).toFixed(1) + '" text-anchor="' + anc + '" font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">' + (targetR / div).toFixed(2) + '</text>';
     }
-    if (hasActual) { var n = pt(fOf(actualR), r - 14); out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + n[0].toFixed(1) + '" y2="' + n[1].toFixed(1) + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'; }
-    out += '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>';
-    var aTxt = hasActual ? (actualR / div).toFixed(2) : '-';
-    var tTxt = 'T: ' + (hasTarget ? (targetR / div).toFixed(2) : '-');
-    out += '<text x="' + cx + '" y="' + (cy - 36) + '" text-anchor="middle" font-size="24" font-weight="700" fill="' + (hasActual && actualR < 0 ? '#d84a30' : '#000') + '" font-family="Barlow Condensed,Arial">' + aTxt + '</text>'
-         + '<text x="' + cx + '" y="' + (cy - 12) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + tTxt + '</text>';
-    var svg = '<svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;">' + out + '</svg>';
+    var n = pt(fOf(actualR), r - 14);
+    out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + n[0].toFixed(1) + '" y2="' + n[1].toFixed(1) + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
+         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
+         + '<text x="' + cx + '" y="' + (cy - 30) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + (actualR / div).toFixed(2) + '</text>'
+         + '<text x="' + cx + '" y="' + (cy - 14) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + fmt.unit + '</text>';
+    var svg = '<svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;overflow:visible;">' + out + '</svg>';
     return { html: '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:4px;">' + svg + '</div>', div: div, unit: fmt.unit };
 }
 
@@ -4077,7 +4085,7 @@ function _cfDrawBankDial(){
     // half the needle is currently pointing into (grey up to target,
     // orange beyond).
     var needleCol = availedRupees < 0 ? '#d84a30' : '#2ba899';
-    var dial = _cfBankPosDialSvg(+s.target || 0, availedRupees, !!s.hasTarget, !!s.hasActual, s.scaleMax);
+    var dial = _cfBankPosDialSvg(+s.target || 0, availedRupees, !!s.hasTarget, s.odLimit, s.posMax);
     var tCol = (+s.target || 0) < 0 ? '#c9b400' : '#2ecc71';
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + dial.html
@@ -4103,7 +4111,8 @@ function renderCfBankDial(){
             var cy = (d.cycles || []).filter(function(c){ return c.current; })[0] || (d.cycles || [])[0];
             if (!cy) return;
             _cfBankState.target = +cy.bal || 0; _cfBankState.hasTarget = true; _cfBankState.cycleNo = cy.cycle;
-            _cfBankState.scaleMax = Math.max.apply(null, (d.cycles || []).map(function(c){ return Math.abs(+c.bal || 0); }).concat([0]));
+            _cfBankState.odLimit = +d.od_limit || 0;
+            _cfBankState.posMax = Math.max.apply(null, (d.cycles || []).map(function(c){ return +c.bal || 0; }).concat([0]));
             _cfDrawBankDial();
         }
     });
