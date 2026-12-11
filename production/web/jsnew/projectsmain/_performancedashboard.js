@@ -3693,8 +3693,8 @@ function _cfDrawBillsRecvDial(){
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + _cfBillsRecvDialSvg(s.target, s.actual, targetCr, (+s.projectValue || 0) / 10000000)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (s.actual * divisor).toFixed(2) + '</span></span>'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + targetCell + '</span>'
+        + '<span style="font-size:13px;color:#111;">Initial: <b>0.00</b></span>'   // user 2026-12-11: dial start
+        + '<span style="font-size:13px;color:#111;">Final: <b>' + (((+s.projectValue || 0) / 10000000) * divisor).toFixed(2) + '</b></span>'   // dial end = project value
         + '</div>'
         + (s.avgDays !== null
             ? '<div style="width:100%;text-align:center;font-family:Barlow Condensed,Arial;padding:2px 6px 0;box-sizing:border-box;"><span style="font-size:12px;color:#111;" title="Days from the most recent bill to its payment (or to today if still unpaid). Average across all bills raised so far: ' + (s.avgAllCycles !== null ? s.avgAllCycles.toFixed(1) : '—') + ' days.">Avg. Collection Time: <span style="font-weight:700;color:#6b8e23;">' + s.avgDays.toFixed(1) + ' days</span></span></div>'
