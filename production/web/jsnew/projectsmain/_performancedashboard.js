@@ -7204,14 +7204,19 @@ function _cfShowWipProjection(d){
     var cs = d.cycles || [], cur = +d.current_cycle || 0;
     var L = function(v){ return ((+v || 0) / 100000).toFixed(2); };
     var mx = Math.max.apply(null, cs.map(function(c){ return Math.max(+c.target || 0, +c.revenue || 0); }).concat([1]));
-    var bars = cs.map(function(c){
-        var hc = Math.round((+c.target || 0) / mx * 150), hr = Math.round((+c.revenue || 0) / mx * 150), on = +c.cycle === cur;
-        return '<div title="Cycle ' + c.cycle + ': WIP ' + L(c.target) + ' L, bill ' + L(c.revenue) + ' L" style="flex:0 0 26px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;">'
-            + '<div style="display:flex;align-items:flex-end;gap:2px;height:150px;">'
-            + '<div style="width:10px;height:' + hc + 'px;background:' + (on ? '#e8820c' : '#64748b') + ';border-radius:2px 2px 0 0;"></div>'
-            + '<div style="width:10px;height:' + hr + 'px;background:#1b9e8e;border-radius:2px 2px 0 0;"></div></div>'
-            + '<div style="font:600 9px Barlow Condensed,Arial;color:' + (on ? '#e8820c' : '#6b7280') + ';margin-top:2px;">C' + c.cycle + '</div></div>';
-    }).join('');
+    // Line chart: projected WIP (grey line) and bill (blue-green dashed) per cycle.
+    var CW = Math.max(600, cs.length * 26), CH = 190, padL = 46, padB = 22, padT = 10;
+    var xs = function(i){ return padL + (cs.length > 1 ? i * (CW - padL - 10) / (cs.length - 1) : 0); };
+    var ys = function(v){ return padT + (CH - padT - padB) * (1 - (+v || 0) / mx); };
+    var pts = function(k){ return cs.map(function(c, i){ return xs(i).toFixed(1) + ',' + ys(c[k]).toFixed(1); }).join(' '); };
+    var grid = '';
+    for (var g = 0; g <= 4; g++) { var gv = mx * g / 4, gy = ys(gv).toFixed(1); grid += '<line x1="' + padL + '" x2="' + (CW - 6) + '" y1="' + gy + '" y2="' + gy + '" stroke="#e5e7eb"/><text x="' + (padL - 4) + '" y="' + (+gy + 3) + '" text-anchor="end" font-size="10" fill="#6b7280">' + L(gv) + '</text>'; }
+    var dots = cs.map(function(c, i){ var on = +c.cycle === cur;
+        return '<circle cx="' + xs(i).toFixed(1) + '" cy="' + ys(c.target).toFixed(1) + '" r="' + (on ? 5 : 2.5) + '" fill="' + (on ? '#e8820c' : '#64748b') + '"><title>Cycle ' + c.cycle + ': WIP ' + L(c.target) + ' L, bill ' + L(c.revenue) + ' L</title></circle>'
+            + '<text x="' + xs(i).toFixed(1) + '" y="' + (CH - 6) + '" text-anchor="middle" font-size="9" fill="' + (on ? '#e8820c' : '#6b7280') + '">C' + c.cycle + '</text>'; }).join('');
+    var bars = '<svg width="' + CW + '" height="' + CH + '" style="display:block;font-family:Barlow Condensed,Arial;">' + grid
+        + '<polyline points="' + pts('revenue') + '" fill="none" stroke="#1b9e8e" stroke-width="2" stroke-dasharray="5 4"/>'
+        + '<polyline points="' + pts('target') + '" fill="none" stroke="#64748b" stroke-width="2.5"/>' + dots + '</svg>';
     var cumC = 0, cumR = 0;
     var rows = cs.map(function(c){
         cumC += +c.target || 0; cumR += +c.revenue || 0;
@@ -7223,7 +7228,7 @@ function _cfShowWipProjection(d){
     $('body').append('<div id="cf-wipproj-win" style="position:fixed;left:' + Math.round((innerWidth - w) / 2) + 'px;top:8vh;width:' + w + 'px;max-height:84vh;display:flex;flex-direction:column;background:#fff;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.5);z-index:100400;overflow:hidden;font-family:Barlow Condensed,Arial;">'
         + '<div class="cf-wipproj-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;padding:8px 14px;background:linear-gradient(135deg,#37475a,#26313f);color:#fff;cursor:move;user-select:none;">'
         + '<span style="font-size:15px;font-weight:700;">Work In Progress — Projection by Cycle (Lakhs)</span><button type="button" class="cf-wipproj-close" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;line-height:1;">&times;</button></div>'
-        + '<div style="flex:none;padding:8px 12px 4px;font-size:12px;color:#374151;"><span style="display:inline-block;width:12px;height:8px;background:#64748b;margin-right:4px;"></span>Projected WIP (cost of the cycle\'s work) &nbsp; <span style="display:inline-block;width:12px;height:8px;background:#1b9e8e;margin-right:4px;"></span>Bill (revenue) &nbsp; <span style="display:inline-block;width:12px;height:8px;background:#e8820c;margin-right:4px;"></span>Current cycle</div>'
+        + '<div style="flex:none;padding:8px 12px 4px;font-size:12px;color:#374151;"><span style="display:inline-block;width:12px;height:8px;background:#64748b;margin-right:4px;"></span>Projected WIP (cost of the cycle\'s work) &nbsp; <span style="display:inline-block;width:14px;height:0;border-top:2px dashed #1b9e8e;margin-right:4px;vertical-align:middle;"></span>Bill (revenue) &nbsp; <span style="display:inline-block;width:12px;height:8px;background:#e8820c;margin-right:4px;"></span>Current cycle</div>'
         + '<div style="flex:none;display:flex;gap:2px;overflow-x:auto;padding:4px 12px 8px;border-bottom:1px solid #e5e7eb;">' + bars + '</div>'
         + '<div style="flex:1;overflow:auto;padding:0 12px 10px;"><table style="width:100%;border-collapse:collapse;font-size:13px;">'
         + '<thead><tr style="position:sticky;top:0;background:#f3f4f6;"><th style="text-align:left;padding:4px">Cycle</th><th style="text-align:left">Period</th><th style="text-align:left">Bill date</th><th style="text-align:right">Projected WIP</th><th style="text-align:right">Bill</th><th style="text-align:right">Cum. WIP</th><th style="text-align:right">Cum. Bill</th></tr></thead>'
