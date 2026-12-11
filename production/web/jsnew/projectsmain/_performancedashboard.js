@@ -4107,6 +4107,7 @@ function _cfDrawBankDial(){
         + dial.html
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
         + '<span style="font-size:13px;color:#111;">Overdraft: <span style="font-size:13px;color:#d84a30;font-weight:700;">' + ((+s.odLimit || 0) / divisor).toFixed(2) + '</span></span>'
+        + (s.closingBal !== null && s.closingBal !== undefined ? '<span style="font-size:13px;color:#111;">Closing: <span style="font-size:13px;color:' + (s.closingBal < 0 ? '#d84a30' : '#2ba899') + ';font-weight:700;">' + (s.closingBal / divisor).toFixed(2) + '</span></span>' : '')
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
@@ -4127,6 +4128,7 @@ function renderCfBankDial(){
             if (!cy) return;
             _cfBankState.target = +cy.bal || 0; _cfBankState.hasTarget = true; _cfBankState.cycleNo = cy.cycle;
             _cfBankState.odLimit = +d.od_limit || 0;
+            var lastC = (d.cycles || []).slice(-1)[0]; _cfBankState.closingBal = lastC ? (+lastC.bal || 0) : null;
             _cfBankState.posMax = Math.max.apply(null, (d.cycles || []).map(function(c){ return +c.bal || 0; }).concat([0]));
             _cfDrawBankDial();
         }
