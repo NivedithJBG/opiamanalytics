@@ -4211,7 +4211,7 @@ function renderCfBankDial(){
             // Same value as the line chart's point for this cycle (user 2026-12-11): lowest balance of the
             // cycle = balance before it (today's balance for the first) less the cycle's cost and advances.
             var cs = d.cycles || [], ci = cs.indexOf(cy), prevB = ci > 0 ? (+cs[ci - 1].bal || 0) : (+d.bank_now || 0);
-            _cfBankState.target = prevB - (+cy.cost || 0) - (+cy.adv || 0); _cfBankState.hasTarget = true; _cfBankState.cycleNo = cy.cycle;
+            _cfBankState.target = prevB - (+cy.cost || 0) - (+cy.adv || 0) - (+cy.od_int || 0); _cfBankState.hasTarget = true; _cfBankState.cycleNo = cy.cycle;
             _cfBankState.odLimit = +d.od_limit || 0;
             var lastC = (d.cycles || []).slice(-1)[0]; _cfBankState.closingBal = lastC ? (+lastC.bal || 0) : null;
             // Blue-green share only when the projected END balance is positive (user 2026-12-11).
@@ -4612,7 +4612,7 @@ function _cfShowBankTiLines(cycles, note, d){
     // balance at the start of the cycle less the cycle's cost (and advances), just before the
     // client's payment arrives (peak funding requirement per cycle).
     var prevBal = +d.bank_now || 0;
-    cycles.forEach(function(c){ if (c.actual) return; var end = +c.bal || 0; c.bal = prevBal - (+c.cost || 0) - (+c.adv || 0); prevBal = end; });
+    cycles.forEach(function(c){ if (c.actual) return; var end = +c.bal || 0; c.bal = prevBal - (+c.cost || 0) - (+c.adv || 0) - (+c.od_int || 0); prevBal = end; /* OD interest included (user 2026-12-11) */ });
     // Average Funding Required = mean overdraft of the projected cycles in overdraft (peaks included).
     var odv = cycles.filter(function(c){ return !c.actual && (+c.bal || 0) < 0; }).map(function(c){ return -(+c.bal); });
     var odAvg = odv.length ? odv.reduce(function(a, b){ return a + b; }, 0) / odv.length : 0;
