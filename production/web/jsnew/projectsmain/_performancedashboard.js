@@ -1837,7 +1837,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
     // WIP targets (user 2026-12-11): columns shrink to fit the window, no horizontal scroll.
     var fitAll = accounts.some(function(a){ return a.target != null; });
     var colCss = fitAll ? 'flex:1 1 0;min-width:0' : 'flex:0 0 ' + CW + 'px;min-width:' + CW + 'px';
-    if (fitAll) { FS = 9; GAP = 2; }
+    if (fitAll) { FS = 10; GAP = 3; }
     // unitMode: 'money' (default) formats via _cfFmtMoney (Lakhs/Crores,
     // auto-scaled) — 'days' shows the raw day-count values as-is, no
     // unit conversion (used by the Cash-to-Cash Cycle breakdown, whose
@@ -1914,7 +1914,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
     // bars themselves are conditional, plus a centered placeholder
     // message when there's nothing to plot yet.
     var emptyMsgHtml = accounts.length ? '' : '<div style="position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#8a94a3;font-size:12px;font-family:Barlow Condensed,Arial;">No data yet</div>';
-    var body = '<div' + _cfChartAttr(fitAll ? 300 : axisW + 4 + accounts.length * (CW + GAP)) + ' style="display:flex;margin-left:' + (axisW + 4) + 'px;min-width:0;box-sizing:border-box;">'
+    var body = '<div' + _cfChartAttr(fitAll ? Math.round(Math.min(window.innerWidth - 60, axisW + 4 + accounts.length * 62) * 0.85) : axisW + 4 + accounts.length * (CW + GAP)) + ' style="display:flex;margin-left:' + (axisW + 4) + 'px;min-width:0;box-sizing:border-box;">'
         + '<div class="cf-breakdown-chart-area" style="position:relative;flex:1;min-width:0;display:flex;align-items:flex-end;gap:' + GAP + 'px;height:' + chartH + 'px;background-image:' + gridBg + ';">'
         + gridLabelsHtml
         + barsHtml
