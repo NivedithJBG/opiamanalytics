@@ -2971,7 +2971,6 @@ function _cfDrawWipDial(){
         + '<span style="font-size:12px;color:#111;">C.WIP: <span style="font-size:12px;color:' + needleCol + ';font-weight:700;">' + (s.currentWip * divisor).toFixed(2) + '</span></span>'
         + '<span style="font-size:12px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>T.WIP: ' + targetCell + '</span>'
         + '</div>'
-        + '<div style="width:100%;text-align:center;padding:1px 0 0;"><a href="#" class="cf-wip-proj" style="font:600 11px Nunito,Arial,sans-serif;color:#1565c0;text-decoration:underline;">Projection</a></div>'
         + (s.avgDays !== null
             ? '<div style="width:100%;text-align:center;font-family:Barlow Condensed,Arial;padding:2px 6px 0;box-sizing:border-box;"><span style="font-size:12px;color:#111;" title="Length of the most recent WIP cycle (last Contract Income credit to the one before it, or project start for the first cycle). Average across all closed cycles so far: ' + (s.avgAllCycles !== null ? s.avgAllCycles.toFixed(1) : '—') + ' days.">Avg. Time in WIP: <span style="font-weight:700;color:#081142;">' + s.avgDays.toFixed(1) + ' days</span></span></div>'
             : '')
@@ -3578,7 +3577,7 @@ function _cfShowWipBreakdown(){
 // bars of their actual cash and bank payments since the last bill (see
 // actionCfwipaccounts). Replaces the earlier cycle-target popup.
 $(document).on('click', '#cf-billsreceivable', function(e){
-    if ($(e.target).closest('.cf-wip-pencil, .cf-wip-input, .cf-wip-proj').length) return;
+    if ($(e.target).closest('.cf-wip-pencil, .cf-wip-input').length) return;
     $.ajax({
         type: 'POST', url: '../projectsmain/cfwipaccounts', dataType: 'json',
         success: function(d){
@@ -7190,45 +7189,3 @@ function doRes(items){
 }
 
 })();
-
-// Work In Progress projection popup (user 2026-12-11): per billing cycle, the projected
-// WIP = cost of the work done in the cycle (awaiting its bill), the bill raised for it
-// (revenue) and running totals, from actionCfwipcycles. Current cycle highlighted.
-$(document).on('click', '.cf-wip-proj', function(e){
-    e.preventDefault(); e.stopPropagation();
-    $.ajax({ type: 'POST', url: '../projectsmain/cfwipcycles', dataType: 'json', cache: false,
-        success: function(d){ if (d && d.error === 'No') _cfShowWipProjection(d); } });
-});
-function _cfShowWipProjection(d){
-    // Same window and line chart as the Bills Receivable popup: actual WIP today (hollow dot)
-    // then the projected WIP of each cycle still to come (solid dots), with the average.
-    $('#cf-wipproj-win').remove();
-    var AC = '#3a4a5f', PC = '#1e8073', AV = '#e08a00';
-    var today = new Date().toISOString().slice(0, 10);
-    var cs = d.cycles || [];
-    var prjV = cs.filter(function(c){ return (c.end_date || '') > today && (+c.target || 0) > 0; }).map(function(c){ return +c.target || 0; });
-    var avg = prjV.length ? prjV.reduce(function(x, y){ return x + y; }, 0) / prjV.length : 0;
-    var nowWip = (+(_cfWipState && _cfWipState.currentWip) || 0) * 10000000;
-    var cyc = [{ end_date: today, act: nowWip, prj: nowWip }];
-    cs.forEach(function(c){ if ((c.end_date || '') > today) cyc.push({ cycle: c.cycle, end_date: c.end_date, prj: +c.target || 0 }); });
-    var w = Math.min(Math.max(640, innerWidth * 0.6), innerWidth - 20), h = 380;
-    $('body').append('<div id="cf-wipproj-win" style="position:fixed;left:' + Math.round((innerWidth - w) / 2) + 'px;top:' + Math.max(10, Math.round((innerHeight - h) / 2)) + 'px;width:' + w + 'px;height:' + h + 'px;display:flex;flex-direction:column;background:#fff;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.5);z-index:100400;overflow:hidden;resize:both;">'
-        + '<div class="cf-wipproj-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:linear-gradient(135deg,#37475a,#26313f);cursor:move;user-select:none;">'
-        + '<span style="font-family:Barlow Condensed,Arial;font-size:15px;font-weight:700;color:#fff;">Work In Progress — Cycle Projection</span><button type="button" class="cf-wipproj-close" style="background:none;border:none;font-size:20px;cursor:pointer;color:#fff;line-height:1;">&times;</button></div>'
-        + '<div style="flex:none;font-family:Barlow Condensed,Arial;font-size:12px;color:#5a6e8c;padding:8px 16px 0;">'
-        + '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + AC + ';margin-right:5px;vertical-align:middle;"></span>Actual WIP &nbsp; &nbsp; '
-        + '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + PC + ';margin-right:5px;vertical-align:middle;"></span>Projected WIP'
-        + '<span style="float:right;font-weight:700;color:#251840;">Current WIP: ' + (nowWip / 100000).toFixed(2) + ' Lakhs</span></div>'
-        + '<div class="cf-wipproj-chart" style="flex:1;min-width:0;min-height:0;overflow-x:hidden;overflow-y:auto;padding:10px 16px 16px;box-sizing:border-box;"></div></div>');
-    var win = document.getElementById('cf-wipproj-win');
-    $(win).find('.cf-wipproj-chart').html(_cfBankTiLinesSvg(cyc, [ { key: 'act', col: AC, name: 'Actual WIP' }, { key: 'prj', col: PC, name: 'Projected WIP' } ], { fitW: window.innerWidth - 80, lblEvery: 2, yScale: 1.8, avgLine: avg ? { v: avg, col: AV } : null })
-        + (avg ? '<div style="text-align:right;font-family:Barlow Condensed,Arial;font-size:12px;font-weight:700;color:#251840;padding:2px 10px 0;">Average WIP: ' + (avg / 100000).toFixed(2) + ' Lakhs</div>' : ''));
-    $(win).on('click', '.cf-wipproj-close', function(){ $(win).remove(); });
-    $(win).find('.cf-wipproj-hdr').on('mousedown', function(e){
-        if ($(e.target).closest('.cf-wipproj-close').length) return;
-        e.preventDefault(); var sx = e.clientX - win.offsetLeft, sy = e.clientY - win.offsetTop;
-        var mv = function(ev){ win.style.left = (ev.clientX - sx) + 'px'; win.style.top = (ev.clientY - sy) + 'px'; };
-        var up = function(){ document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); };
-        document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
-    });
-}
