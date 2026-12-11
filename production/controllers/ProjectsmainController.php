@@ -6177,10 +6177,12 @@ class ProjectsmainController extends Controller
         $net = 1 - ((float)($pct['bank_tds_pct'] ?? 0) + (float)($pct['bank_retention_pct'] ?? 0)) / 100;
 
         $cycles = [];
+        $pos = 0;
         foreach ($wipCycles as $i => $c) {
+            $pos++;   // position in the list (keys may not start at 0)
             $k = $i + 1;
-            $from = ($k === 1) ? '1900-01-01' : $c['bill_from'];
-            $to   = ($k === $n) ? '2999-12-31' : $c['bill_date'];
+            $from = ($pos === 1) ? '1900-01-01' : $c['bill_from'];   // first cycle takes every earlier bill
+            $to   = ($pos === $n) ? '2999-12-31' : $c['bill_date'];
             $actual = 0.0;
             if ($contractIncomeId) {
                 $actual = (float)$db->createCommand(
