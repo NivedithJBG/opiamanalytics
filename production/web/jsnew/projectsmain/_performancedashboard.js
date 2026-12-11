@@ -3712,7 +3712,10 @@ function renderCfBillsReceivableDial(){
         success: function(d){
             if (gen !== _cfLoadGen || !d || d.error !== 'No') return;
             var cy = (d.cycles || []).filter(function(c){ return c.current; })[0] || (d.cycles || [])[0];
-            _cfBillsRecvState.cycleTargetRupees = cy ? (+cy.gross || 0) : 0;
+            // If this cycle has no bill, show the next billed cycle's gross (first bill target).
+            var cs = d.cycles || [], i0 = Math.max(0, cs.indexOf(cy)), bt = 0;
+            for (var i = i0; i < cs.length; i++) { if ((+cs[i].gross || 0) > 0) { bt = +cs[i].gross; break; } }
+            _cfBillsRecvState.cycleTargetRupees = bt;
             _cfDrawBillsRecvDial();
         }
     });
