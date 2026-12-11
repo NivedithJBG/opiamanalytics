@@ -3652,10 +3652,11 @@ function _cfBillsRecvDialSvg(target, actual, targetCrIn, projValCr){
     // unit the user chose by using this box is never second-guessed.
     var fmt = { unit: 'Lakhs' };
     var divisor = 100;
-    var svg = '<svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;">'
+    var svg = '<svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;overflow:visible;">'
         + arcPath
         + gapPath
         + targetLine
+        + (function(){ if (!(targetCr > 0) && !(maxV > 0)) return ""; var lr = r + sw / 2 + 5, lx = cx + lr * Math.cos(ta), ly = cy - lr * Math.sin(ta), anc = lx < cx - 12 ? "end" : (lx > cx + 12 ? "start" : "middle"); return "<text x=\"" + lx.toFixed(1) + "\" y=\"" + (ly - (anc === "middle" ? 2 : 0)).toFixed(1) + "\" text-anchor=\"" + anc + "\" font-size=\"18\" font-weight=\"700\" fill=\"#333\" font-family=\"Barlow Condensed,Arial\">" + (targetCr * 100).toFixed(2) + "</text>"; })()
         + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
         + '<text x="' + cx + '" y="' + (cy - 30) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + (actual * divisor).toFixed(2) + '</text>'
@@ -3681,7 +3682,7 @@ function _cfDrawBillsRecvDial(){
     // unit the user chose by using this box is never second-guessed.
     var fmt = { unit: 'Lakhs' };
     var divisor = 100;
-    var targetCell = s.editing
+    var targetCell = false   // user 2026-12-11: target is automatic (projected), not editable
         ? '<input class="cf-billsrecv-input" data-field="target" type="number" step="any" value="' + s.target + '" style="width:54px;font-size:13px;padding:0 3px;border:1px solid #b0bec5;border-radius:2px;color:#6b8e23;font-weight:700;">'
         : '<span style="font-size:13px;color:#6b8e23;font-weight:700;">' + (targetCr * divisor).toFixed(2) + '</span>';
     // Actual legend colour always matches whichever arc half the needle
@@ -3693,7 +3694,7 @@ function _cfDrawBillsRecvDial(){
         + _cfBillsRecvDialSvg(s.target, s.actual, targetCr, (+s.projectValue || 0) / 10000000)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
         + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (s.actual * divisor).toFixed(2) + '</span></span>'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + targetCell + ' <button class="cf-billsrecv-pencil" title="Edit Target" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;">&#9998;</button></span>'
+        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + targetCell + '</span>'
         + '</div>'
         + (s.avgDays !== null
             ? '<div style="width:100%;text-align:center;font-family:Barlow Condensed,Arial;padding:2px 6px 0;box-sizing:border-box;"><span style="font-size:12px;color:#111;" title="Days from the most recent bill to its payment (or to today if still unpaid). Average across all bills raised so far: ' + (s.avgAllCycles !== null ? s.avgAllCycles.toFixed(1) : '—') + ' days.">Avg. Collection Time: <span style="font-weight:700;color:#6b8e23;">' + s.avgDays.toFixed(1) + ' days</span></span></div>'
