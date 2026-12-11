@@ -5100,7 +5100,10 @@ class ProjectsmainController extends Controller
             $amt = round((float)$v - (float)($at[$id] ?? 0), 2);
             if (abs($amt) >= 0.01) $rows[] = ['id' => (int)$id, 'name' => $names[$id] ?? ('Account ' . $id), 'amount' => $amt, 'target' => isset($tgt[(int)$id]) ? round($tgt[(int)$id], 2) : null];
         }
-        usort($rows, function($a, $b){ return $b['amount'] <=> $a['amount']; });
+        // Heads with a target but no payment yet are shown too (actual 0), user 2026-12-11.
+        $have = array_flip(array_column($rows, 'id'));
+        foreach ($tgt as $a => $tv) if (!isset($have[$a]) && $tv >= 0.01) $rows[] = ['id' => (int)$a, 'name' => $names[$a] ?? ('Account ' . $a), 'amount' => 0, 'target' => round($tv, 2)];
+        usort($rows, function($a, $b){ return max($b['amount'], (float)($b['target'] ?? 0)) <=> max($a['amount'], (float)($a['target'] ?? 0)); });
         return ['error' => 'No', 'accounts' => $rows, 'wip' => round($g['wip'], 2), 'last_bill' => $g['last_bill'],
                 'other_received' => round(array_sum(array_column($rows, 'amount')) - $g['wip'], 2)];
     }
