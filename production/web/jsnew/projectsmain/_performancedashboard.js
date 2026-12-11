@@ -1209,8 +1209,14 @@ function renderCfC2cDial(){
         el.innerHTML = _cfValueDialHtml(t, a, a.toFixed(1) + ' d', 'Target: ' + t.toFixed(1) + ' d', 'Actual: ' + a.toFixed(1) + ' d');
     }
     draw();
-    _cfFetchTarget('c2c_cycle', function(d){
-        if (gen === _cfLoadGen) { t = +d.target || 0; draw(); }
+    // Target = Billing Days + Collection Days (user 2026-12-11), at the centre of the dial:
+    // left half blue-green (below target), right half orange-red (above).
+    var bill = 0, coll = 0;
+    _cfFetchTarget('billing_cycle', function(d){
+        if (gen === _cfLoadGen) { bill = +d.target || 0; t = bill + coll; draw(); }
+    });
+    _cfFetchTarget('collection_period', function(d){
+        if (gen === _cfLoadGen) { coll = +d.target || 0; t = bill + coll; draw(); }
     });
     _cfQueueAjax({
         type: 'POST', url: '../projectsmain/cfactualc2c', dataType: 'json',
