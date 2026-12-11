@@ -4106,8 +4106,8 @@ function _cfDrawBankDial(){
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + dial.html
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:' + tCol + ';border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target' + (s.cycleNo ? ' (C' + s.cycleNo + ')' : '') + ': <b>' + (s.hasTarget ? ((+s.target || 0) / dial.div).toFixed(2) : '-') + '</b></span>'
         + '<span style="font-size:13px;color:#111;">Opening Bal: ' + wcCell + ' <button class="cf-bank-pencil" title="Edit Opening Balance (Lakhs)" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;">&#9998;</button></span>'
+        + '<span style="font-size:13px;color:#111;">Overdraft: <span style="font-size:13px;color:#d84a30;font-weight:700;">' + ((+s.odLimit || 0) / divisor).toFixed(2) + '</span></span>'
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
