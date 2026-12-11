@@ -3706,13 +3706,23 @@ function renderCfBillsReceivableDial(){
     var gen = _cfLoadGen;
     _cfBillsRecvState = { target: 0, actual: 0, editing: false, avgDays: null, avgAllCycles: null, cycleTargetRupees: 0 };
     _cfDrawBillsRecvDial();
+    // Target = this cycle's gross bill in the projected cash flow (Bank projection), user 2026-12-11.
+    _cfQueueAjax({
+        type: 'POST', url: '../projectsmain/cfbankprojection', dataType: 'json',
+        success: function(d){
+            if (gen !== _cfLoadGen || !d || d.error !== 'No') return;
+            var cy = (d.cycles || []).filter(function(c){ return c.current; })[0] || (d.cycles || [])[0];
+            _cfBillsRecvState.cycleTargetRupees = cy ? (+cy.gross || 0) : 0;
+            _cfDrawBillsRecvDial();
+        }
+    });
     // Dial target = current cycle's Bills Receivable target (see
     // actionCfbillsreceivablecycles). Replaces the manually typed target.
     _cfQueueAjax({
         type: 'POST', url: '../projectsmain/cfbillsreceivablecycles', dataType: 'json',
         success: function(d){
             if (gen === _cfLoadGen && d && d.error === 'No') {
-                _cfBillsRecvState.cycleTargetRupees = +d.current_target || 0; _cfBillsRecvState.projectValue = +d.project_value || 0;
+                _cfBillsRecvState.projectValue = +d.project_value || 0;   // target now from the projected cash flow (below)
                 _cfDrawBillsRecvDial();
             }
         }
