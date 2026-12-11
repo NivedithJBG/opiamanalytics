@@ -748,8 +748,8 @@ function renderCfValueDrivers(){
             if (gen !== _cfLoadGen || !d || d.error !== 'No' || !costEl) return;
             // Target = estimated cost; actual = sum of the activities' Actual Cost
             // in the Project Estimate window. Both in lakhs.
-            var est = (+d.estimated || 0) / 100000;
-            var act = (+d.actual || 0) / 100000;
+            var est = (+d.estimated || 0) / 10000000;   // Crores (user 2026-12-11)
+            var act = (+d.actual || 0) / 10000000;
             costEl.style.display = 'flex';
             costEl.style.flexDirection = 'column';
             costEl.style.justifyContent = 'center';
@@ -757,7 +757,7 @@ function renderCfValueDrivers(){
             // Same bar as Project Duration: full length = estimate (Project Estimate
             // window); actual = Cost Dashboard actual. Over the estimate red-orange,
             // under it green-blue.
-            var lk = function(v){ return (+v).toFixed(2) + ' L'; };
+            var lk = function(v){ return (+v).toFixed(2) + ' Cr'; };
             costEl.innerHTML = _cfDurationBarHtml(est, act, 'Target: ' + lk(est), 'Actual: ' + lk(act) + (d.has_actual ? '' : ' (estimate)'), (act - est >= 0 ? '+' : '') + lk(act - est), lk);
         }
     });
