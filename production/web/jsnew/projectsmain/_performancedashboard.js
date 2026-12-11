@@ -1846,6 +1846,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
     var maxAmt = 0, sumAmt = 0;
     for (var i = 0; i < accounts.length; i++) {
         if (accounts[i].amount > maxAmt) maxAmt = accounts[i].amount;
+        if (accounts[i].target != null && +accounts[i].target > maxAmt) maxAmt = +accounts[i].target;   // WIP head targets
         sumAmt += accounts[i].amount;
     }
     if (maxAmt <= 0) maxAmt = 1;
@@ -1887,7 +1888,16 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
         var hasMembers = acct.members && acct.members.length;
         barsHtml += '<div class="cf-breakdown-bar-col" data-idx="' + j + '" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:' + chartH + 'px;flex:0 0 ' + CW + 'px;min-width:' + CW + 'px;position:relative;' + (hasMembers ? 'cursor:pointer;' : '') + '">'
             + '<div style="font-size:' + FS + 'px;font-weight:700;color:#251840;margin-bottom:4px;white-space:nowrap;">' + fmt.value.toFixed(2) + '</div>'
-            + '<div style="width:70%;max-width:34px;height:' + barPx.toFixed(1) + 'px;background:' + col + ';border-radius:2px 2px 0 0;"></div>'
+            + (acct.target == null ? '<div style="width:70%;max-width:34px;height:' + barPx.toFixed(1) + 'px;background:' + col + ';border-radius:2px 2px 0 0;"></div>'
+               : (function(){   // WIP head with a target (user 2026-12-11): base up to the lower of actual/target,
+                     // orange-red above the target when over, blue-green up to the target when under; yellow target line.
+                     var tPx = Math.max(2, (fmtVal(+acct.target).value / niceMax) * chartH), aPx = acct.amount > 0 ? barPx : 0;
+                     var lo = Math.min(aPx, tPx), hi = Math.max(aPx, tPx), over = aPx > tPx;
+                     return '<div title="Actual ' + fmt.value.toFixed(2) + ' / Target ' + fmtVal(+acct.target).value.toFixed(2) + '" style="position:relative;width:70%;max-width:34px;height:' + hi.toFixed(1) + 'px;display:flex;flex-direction:column-reverse;">'
+                         + '<div style="height:' + lo.toFixed(1) + 'px;background:' + col + ';"></div>'
+                         + '<div style="height:' + (hi - lo).toFixed(1) + 'px;background:' + (over ? '#d84a30' : '#2ba899') + ';border-radius:2px 2px 0 0;"></div>'
+                         + '<div style="position:absolute;left:-3px;right:-3px;bottom:' + (tPx - 2).toFixed(1) + 'px;height:4px;background:#ffff00;border:1px solid #000;box-sizing:border-box;"></div></div>';
+                 })())
             + '</div>';
     }
     var labelsHtml = '';

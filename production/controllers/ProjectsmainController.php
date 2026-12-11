@@ -5076,9 +5076,29 @@ class ProjectsmainController extends Controller
         $at = $g['last_bill'] ? $this->_cfFlowGroups($pid, $g['last_bill'], true)['wip_acc'] : [];
         $names = Yii::$app->db->createCommand("SELECT id, name FROM accounts_item")->queryAll(\PDO::FETCH_KEY_PAIR);
         $rows = [];
+        // Target per head (user 2026-12-11): the current cycle's planned cost of each activity
+        // (actionCfwipcycles current_items), split over its resources by their share of the
+        // activity's cost (rate x quantity), grouped by each resource's account head.
+        $tgt = [];
+        try {
+            $w = $this->actionCfwipcycles();
+            Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+            foreach (($w['current_items'] ?? []) as $it) {
+                $cost = (float)($it['cost'] ?? 0); $wan = (int)($it['wan_id'] ?? 0);
+                if ($cost <= 0 || !$wan) continue;
+                $rs = Yii::$app->db->createCommand(
+                    "SELECT r.Resource_Acc_Id AS acc, SUM(pern.rate * pern.quantity) AS v FROM pricing_estimate_resources_new pern
+                     JOIN resources r ON r.Resource_Id = pern.resource_Id
+                     WHERE pern.activity_id = :w AND pern.project_id = :p AND pern.pricing_status = 0 GROUP BY r.Resource_Acc_Id",
+                    [':w' => $wan, ':p' => $pid])->queryAll();
+                $tot = array_sum(array_map(function($x){ return (float)$x['v']; }, $rs));
+                if ($tot <= 0) continue;
+                foreach ($rs as $x) { $a = (int)$x['acc']; if ($a > 0) $tgt[$a] = ($tgt[$a] ?? 0) + $cost * (float)$x['v'] / $tot; }
+            }
+        } catch (\Throwable $e) { Yii::error('cfwipaccounts target: ' . $e->getMessage()); }
         foreach ($g['wip_acc'] as $id => $v) {
             $amt = round((float)$v - (float)($at[$id] ?? 0), 2);
-            if (abs($amt) >= 0.01) $rows[] = ['id' => (int)$id, 'name' => $names[$id] ?? ('Account ' . $id), 'amount' => $amt];
+            if (abs($amt) >= 0.01) $rows[] = ['id' => (int)$id, 'name' => $names[$id] ?? ('Account ' . $id), 'amount' => $amt, 'target' => isset($tgt[(int)$id]) ? round($tgt[(int)$id], 2) : null];
         }
         usort($rows, function($a, $b){ return $b['amount'] <=> $a['amount']; });
         return ['error' => 'No', 'accounts' => $rows, 'wip' => round($g['wip'], 2), 'last_bill' => $g['last_bill'],
