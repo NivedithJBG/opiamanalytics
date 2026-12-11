@@ -4208,7 +4208,10 @@ function renderCfBankDial(){
             if (gen !== _cfLoadGen || !d || d.error !== 'No') return;
             var cy = (d.cycles || []).filter(function(c){ return c.current; })[0] || (d.cycles || [])[0];
             if (!cy) return;
-            _cfBankState.target = +cy.bal || 0; _cfBankState.hasTarget = true; _cfBankState.cycleNo = cy.cycle;
+            // Same value as the line chart's point for this cycle (user 2026-12-11): lowest balance of the
+            // cycle = balance before it (today's balance for the first) less the cycle's cost and advances.
+            var cs = d.cycles || [], ci = cs.indexOf(cy), prevB = ci > 0 ? (+cs[ci - 1].bal || 0) : (+d.bank_now || 0);
+            _cfBankState.target = prevB - (+cy.cost || 0) - (+cy.adv || 0); _cfBankState.hasTarget = true; _cfBankState.cycleNo = cy.cycle;
             _cfBankState.odLimit = +d.od_limit || 0;
             var lastC = (d.cycles || []).slice(-1)[0]; _cfBankState.closingBal = lastC ? (+lastC.bal || 0) : null;
             // Blue-green share only when the projected END balance is positive (user 2026-12-11).
