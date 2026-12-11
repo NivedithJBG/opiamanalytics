@@ -3618,10 +3618,11 @@ $(document).on('click', '.cf-wip-input', function(e){ e.stopPropagation(); });
 // metric_key "bills_receivable_target" via cfsavetarget/cfgettarget.
 var _cfBillsRecvState = { target: 0, actual: 0, editing: false, avgDays: null };
 
-function _cfBillsRecvDialSvg(target, actual, targetCrIn){
+function _cfBillsRecvDialSvg(target, actual, targetCrIn, projValCr){
     // targetCrIn = the effective target in Crores (current cycle target), user 2026-12-11.
     var targetCr = targetCrIn !== undefined ? targetCrIn : _cfEnteredToRupees(target) / 10000000;
-    var maxV = targetCr > 0 ? targetCr * 2 : 1;
+    // Full dial = project value (user 2026-12-11); the target strip sits at this cycle's target.
+    var maxV = projValCr > 0 ? projValCr : (targetCr > 0 ? targetCr * 2 : 1);
     var f = Math.max(0, Math.min(1, actual / maxV));
     var cx = 105, cy = 82, r = 76, sw = 15;
     function ptF(fr){ var a = Math.PI * (1 - fr); return [(cx + r * Math.cos(a)).toFixed(1), (cy - r * Math.sin(a)).toFixed(1)]; }
@@ -3632,7 +3633,7 @@ function _cfBillsRecvDialSvg(target, actual, targetCrIn){
     }
     // Base dial arc: uniform dark blue-grey
     var arcPath = arc(0, 1, '#3a4a5f');
-    var targetF = 0.5;
+    var targetF = Math.max(0, Math.min(1, targetCr / maxV));
     var ta = Math.PI * (1 - targetF);
     var tr1 = r - sw / 2, tr2 = r + sw / 2;   // strip within the arc
     var tx1 = (cx + tr1 * Math.cos(ta)).toFixed(1), ty1 = (cy - tr1 * Math.sin(ta)).toFixed(1);
@@ -3687,9 +3688,9 @@ function _cfDrawBillsRecvDial(){
     // is currently pointing into (deep orange up to target, olive-green
     // beyond).
     var maxV = targetCr > 0 ? targetCr * 2 : 1;
-    var needleCol = (s.actual / maxV) <= 0.5 ? '#b5540a' : '#6b8e23';
+    var needleCol = s.actual < targetCr ? '#d84a30' : '#2ba899';
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
-        + _cfBillsRecvDialSvg(s.target, s.actual, targetCr)
+        + _cfBillsRecvDialSvg(s.target, s.actual, targetCr, (+s.projectValue || 0) / 10000000)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
         + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (s.actual * divisor).toFixed(2) + '</span></span>'
         + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + targetCell + ' <button class="cf-billsrecv-pencil" title="Edit Target" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;">&#9998;</button></span>'
@@ -3710,7 +3711,7 @@ function renderCfBillsReceivableDial(){
         type: 'POST', url: '../projectsmain/cfbillsreceivablecycles', dataType: 'json',
         success: function(d){
             if (gen === _cfLoadGen && d && d.error === 'No') {
-                _cfBillsRecvState.cycleTargetRupees = +d.current_target || 0;
+                _cfBillsRecvState.cycleTargetRupees = +d.current_target || 0; _cfBillsRecvState.projectValue = +d.project_value || 0;
                 _cfDrawBillsRecvDial();
             }
         }

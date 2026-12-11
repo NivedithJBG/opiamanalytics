@@ -6225,6 +6225,7 @@ class ProjectsmainController extends Controller
             'br_now'         => $brNow,
             'current_cycle'  => (int)$wip['current_cycle'],
             'current_target' => $currentTarget,
+            'project_value'  => $projectValue,
         ];
     }
 
