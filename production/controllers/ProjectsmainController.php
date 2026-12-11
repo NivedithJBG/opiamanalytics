@@ -4709,7 +4709,10 @@ class ProjectsmainController extends Controller
         if (!$projuser) { return json_encode(['error' => 'No project selected']); }
         $pid = (int)$projuser->projectid;
         // Agreed cashflow rules: WIP = expenses + supplier work done - cash received (see _cfFlowGroups).
-        return json_encode(['error' => 'No', 'total' => round($this->_cfFlowGroups($pid)['wip'], 2)]);
+        // cum_cost: all WIP cost paid to date (previous cycles + current), for the dial needle (user 2026-12-11).
+        $cg = $this->_cfFlowGroups($pid, null, true);
+        return json_encode(['error' => 'No', 'total' => round($this->_cfFlowGroups($pid)['wip'], 2),
+                            'cum_cost' => round((float)$cg['wip_cost'] - (float)$cg['refunds'], 2)]);
 
         $sinceDate = $this->_cfLatestContractIncomeDate($pid);
         $total = $this->_cfWipForWindow($pid, $sinceDate, null);

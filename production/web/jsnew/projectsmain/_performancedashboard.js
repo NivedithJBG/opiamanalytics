@@ -3026,13 +3026,15 @@ function _cfDrawWipDial(){
     // Actual (C.WIP) legend colour always matches whichever arc half the
     // needle is currently pointing into (grey up to target, orange
     // beyond).
-    var maxV = targetCr > 0 ? targetCr * 2 : 1;
-    var needleCol = (s.currentWip / maxV) <= 0.5 ? '#e07b00' : '#71797e';
+    // Cumulative dial (user 2026-12-11), same as Bills Receivable: full dial = projected WIP of all
+    // cycles, yellow strip = cumulative projected WIP up to the current cycle, needle = cumulative
+    // WIP cost paid to date; gap orange-red below the target, blue-green above. Values in Crores.
+    var fullCr = (+s.fullRupees || 0) / 10000000, cumT = (+s.cumTargetRupees || 0) / 10000000, cumA = (+s.cumActualRupees || 0) / 10000000;
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
-        + _cfWipDialSvg(s.target, s.currentWip)
-        + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 6px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:12px;color:#111;">C.WIP: <span style="font-size:12px;color:' + needleCol + ';font-weight:700;">' + (s.currentWip * divisor).toFixed(2) + '</span></span>'
-        + '<span style="font-size:12px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>T.WIP: ' + targetCell + '</span>'
+        + _cfBillsRecvDialSvg(null, cumA, cumT, fullCr)
+        + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
+        + '<span style="font-size:13px;color:#111;">Initial: <b>0.00</b></span>'
+        + '<span style="font-size:13px;color:#111;">Final: <b>' + fullCr.toFixed(2) + '</b></span>'
         + '</div>'
         + (s.avgDays !== null
             ? '<div style="width:100%;text-align:center;font-family:Barlow Condensed,Arial;padding:2px 6px 0;box-sizing:border-box;"><span style="font-size:12px;color:#111;" title="Length of the most recent WIP cycle (last Contract Income credit to the one before it, or project start for the first cycle). Average across all closed cycles so far: ' + (s.avgAllCycles !== null ? s.avgAllCycles.toFixed(1) : '—') + ' days.">Avg. Time in WIP: <span style="font-weight:700;color:#081142;">' + s.avgDays.toFixed(1) + ' days</span></span></div>'
@@ -3084,6 +3086,11 @@ function renderCfWipDial(){
                 _cfWipState.cycles = d.cycles || [];
                 _cfWipState.currentCycle = +d.current_cycle || 0;
                 _cfWipState.cycleTargetRupees = +d.current_target || 0;
+                // Cumulative target up to the current cycle (if none yet, up to the first cycle with WIP); full = all cycles.
+                var cs = d.cycles || [], cur = +d.current_cycle || 0, cum = 0, full = 0;
+                cs.forEach(function(c){ full += +c.target || 0; if (+c.cycle <= cur) cum += +c.target || 0; });
+                if (cum <= 0) { for (var i = 0; i < cs.length; i++) { cum += +cs[i].target || 0; if (cum > 0) break; } }
+                _cfWipState.cumTargetRupees = cum; _cfWipState.fullRupees = full;
                 window._cfWipCyclesData = d;   // reused by the Project Cost popup (opens instantly)
                 _cfDrawWipDial();
             }
@@ -3096,6 +3103,7 @@ function renderCfWipDial(){
         success: function(d){
             if (gen === _cfLoadGen && d && d.error === 'No') {
                 _cfWipState.currentWip = (+d.total || 0) / 10000000;
+                _cfWipState.cumActualRupees = +d.cum_cost || 0;
                 _cfDrawWipDial();
             }
         }
