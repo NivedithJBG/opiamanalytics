@@ -2571,7 +2571,7 @@ function _cfShowCurrLiabBreakdown(accounts, title){   // title: also used for th
 
     // Width grows with the number of accounts (about 95px per bar) so the names stay legible.
     var hasTgt = accounts.some(function(a){ return a.target != null; });
-    var winW = Math.round(Math.max(720, Math.min(window.innerWidth - 40, accounts.length * 95 + 80)) * (hasTgt ? 0.9 : 2 / 3)), winH = hasTgt ? Math.min(480, window.innerHeight - 40) : 340, MIN_W = 340, MIN_H = 240;   // reduced by a third; taller for the WIP targets
+    var winW = Math.round(Math.max(720, Math.min(window.innerWidth - 40, accounts.length * 95 + 80)) * (hasTgt ? 0.8 : 2 / 3)), winH = hasTgt ? Math.min(480, window.innerHeight - 40) : 340, MIN_W = 340, MIN_H = 240;   // reduced by a third; taller for the WIP targets
     var left = Math.max(10, (window.innerWidth - winW) / 2);
     var top = Math.max(10, (window.innerHeight - winH) / 2);
 
