@@ -3706,26 +3706,23 @@ function renderCfBillsReceivableDial(){
     var gen = _cfLoadGen;
     _cfBillsRecvState = { target: 0, actual: 0, editing: false, avgDays: null, avgAllCycles: null, cycleTargetRupees: 0 };
     _cfDrawBillsRecvDial();
-    // Target = this cycle's gross bill in the projected cash flow (Bank projection), user 2026-12-11.
-    _cfQueueAjax({
-        type: 'POST', url: '../projectsmain/cfbankprojection', dataType: 'json',
-        success: function(d){
-            if (gen !== _cfLoadGen || !d || d.error !== 'No') return;
-            var cy = (d.cycles || []).filter(function(c){ return c.current; })[0] || (d.cycles || [])[0];
-            // If this cycle has no bill, show the next billed cycle's gross (first bill target).
-            var cs = d.cycles || [], i0 = Math.max(0, cs.indexOf(cy)), bt = 0;
-            for (var i = i0; i < cs.length; i++) { if ((+cs[i].gross || 0) > 0) { bt = +cs[i].gross; break; } }
-            _cfBillsRecvState.cycleTargetRupees = bt;
-            _cfDrawBillsRecvDial();
-        }
-    });
     // Dial target = current cycle's Bills Receivable target (see
     // actionCfbillsreceivablecycles). Replaces the manually typed target.
     _cfQueueAjax({
         type: 'POST', url: '../projectsmain/cfbillsreceivablecycles', dataType: 'json',
         success: function(d){
             if (gen === _cfLoadGen && d && d.error === 'No') {
-                _cfBillsRecvState.projectValue = +d.project_value || 0;   // target now from the projected cash flow (below)
+                _cfBillsRecvState.projectValue = +d.project_value || 0;
+                // Cumulative target (user 2026-12-11): sum of the projected bills of every cycle up to the
+                // current one; if none billed yet, up to the first billed cycle. Actual (cfbillsreceivable)
+                // is already cumulative: all bills credited to Contract Income to date.
+                var cs = d.cycles || [], cur = +d.current_cycle || 0, cum = 0;
+                cs.forEach(function(c){ if (+c.cycle <= cur) cum += +c.target || 0; });
+                if (cum <= 0) { for (var i = 0; i < cs.length; i++) { cum += +cs[i].target || 0; if (cum > 0) break; } }
+                _cfBillsRecvState.cycleTargetRupees = cum;
+                // Cumulative actual = previous cycles + current: bills credited to Contract Income per cycle.
+                var ca = 0; cs.forEach(function(c){ ca += +c.actual || 0; });
+                _cfBillsRecvState.actual = ca / 10000000; _cfBillsRecvState.cumActual = true;
                 _cfDrawBillsRecvDial();
             }
         }
@@ -3737,7 +3734,7 @@ function renderCfBillsReceivableDial(){
         type: 'POST', url: '../projectsmain/cfbillsreceivable', dataType: 'json',
         success: function(d){
             if (gen === _cfLoadGen && d && d.error === 'No') {
-                _cfBillsRecvState.actual = (+d.total || 0) / 10000000;
+                if (!_cfBillsRecvState.cumActual) _cfBillsRecvState.actual = (+d.total || 0) / 10000000;   // fallback only; cumulative billed (above) wins
                 _cfDrawBillsRecvDial();
             }
         }
