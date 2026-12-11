@@ -3618,8 +3618,9 @@ $(document).on('click', '.cf-wip-input', function(e){ e.stopPropagation(); });
 // metric_key "bills_receivable_target" via cfsavetarget/cfgettarget.
 var _cfBillsRecvState = { target: 0, actual: 0, editing: false, avgDays: null };
 
-function _cfBillsRecvDialSvg(target, actual){
-    var targetCr = _cfEnteredToRupees(target) / 10000000;
+function _cfBillsRecvDialSvg(target, actual, targetCrIn){
+    // targetCrIn = the effective target in Crores (current cycle target), user 2026-12-11.
+    var targetCr = targetCrIn !== undefined ? targetCrIn : _cfEnteredToRupees(target) / 10000000;
     var maxV = targetCr > 0 ? targetCr * 2 : 1;
     var f = Math.max(0, Math.min(1, actual / maxV));
     var cx = 105, cy = 82, r = 76, sw = 15;
@@ -3633,7 +3634,7 @@ function _cfBillsRecvDialSvg(target, actual){
     var arcPath = arc(0, 1, '#3a4a5f');
     var targetF = 0.5;
     var ta = Math.PI * (1 - targetF);
-    var tr1 = r - sw / 2 - 3, tr2 = r + sw / 2 + 3;
+    var tr1 = r - sw / 2, tr2 = r + sw / 2;   // strip within the arc
     var tx1 = (cx + tr1 * Math.cos(ta)).toFixed(1), ty1 = (cy - tr1 * Math.sin(ta)).toFixed(1);
     var tx2 = (cx + tr2 * Math.cos(ta)).toFixed(1), ty2 = (cy - tr2 * Math.sin(ta)).toFixed(1);
     var targetLine = '<line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#000" stroke-width="8" stroke-linecap="butt"/>'
@@ -3688,7 +3689,7 @@ function _cfDrawBillsRecvDial(){
     var maxV = targetCr > 0 ? targetCr * 2 : 1;
     var needleCol = (s.actual / maxV) <= 0.5 ? '#b5540a' : '#6b8e23';
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
-        + _cfBillsRecvDialSvg(s.target, s.actual)
+        + _cfBillsRecvDialSvg(s.target, s.actual, targetCr)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
         + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (s.actual * divisor).toFixed(2) + '</span></span>'
         + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + targetCell + ' <button class="cf-billsrecv-pencil" title="Edit Target" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;">&#9998;</button></span>'
