@@ -4144,7 +4144,7 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget, odR, posR){
         out += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#000" stroke-width="8"/>'
              + '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#ffff00" stroke-width="6"/>';
         var lp = pt(fT, r + sw / 2 + 5), anc = lp[0] < cx - 12 ? 'end' : (lp[0] > cx + 12 ? 'start' : 'middle');
-        out += '<text x="' + lp[0].toFixed(1) + '" y="' + (lp[1] - (anc === 'middle' ? 2 : 0)).toFixed(1) + '" text-anchor="' + anc + '" font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">' + (targetR / div).toFixed(2) + '</text>';
+        out += '<text x="' + lp[0].toFixed(1) + '" y="' + (lp[1] - (anc === 'middle' ? 2 : 0)).toFixed(1) + '" text-anchor="' + anc + '" font-size="18" font-weight="700" fill="' + (targetR > 0 ? '#2ba899' : (targetR < 0 ? '#d84a30' : '#333')) + '" font-family="Barlow Condensed,Arial">' + (targetR / div).toFixed(2) + '</text>';
     }
     var n = pt(fOf(actualR), r - 14);
     out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + n[0].toFixed(1) + '" y2="' + n[1].toFixed(1) + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
