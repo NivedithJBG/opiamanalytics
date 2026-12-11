@@ -1896,7 +1896,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
                      return '<div title="Actual ' + fmt.value.toFixed(2) + ' / Target ' + fmtVal(+acct.target).value.toFixed(2) + '" style="position:relative;width:70%;max-width:34px;height:' + hi.toFixed(1) + 'px;display:flex;flex-direction:column-reverse;">'
                          + '<div style="height:' + lo.toFixed(1) + 'px;background:' + col + ';"></div>'
                          + '<div style="height:' + (hi - lo).toFixed(1) + 'px;background:' + (over ? '#d84a30' : '#2ba899') + ';border-radius:2px 2px 0 0;"></div>'
-                         + '<div style="position:absolute;left:-3px;right:-3px;bottom:' + (tPx - 2).toFixed(1) + 'px;height:4px;background:#ffff00;border:1px solid #000;box-sizing:border-box;"></div></div>';
+                         + '</div>';   // no yellow line (user 2026-12-11)
                  })())
             + '</div>';
     }
