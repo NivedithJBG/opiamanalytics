@@ -1887,7 +1887,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
         var col = acct.color || _cfInvestBarColours[j % _cfInvestBarColours.length];
         var hasMembers = acct.members && acct.members.length;
         barsHtml += '<div class="cf-breakdown-bar-col" data-idx="' + j + '" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:' + chartH + 'px;flex:0 0 ' + CW + 'px;min-width:' + CW + 'px;position:relative;' + (hasMembers ? 'cursor:pointer;' : '') + '">'
-            + '<div style="font-size:' + FS + 'px;font-weight:700;color:#251840;margin-bottom:4px;white-space:nowrap;">' + (acct.target == null ? fmt.value.toFixed(2) : (acct.amount > 0 ? fmt.value.toFixed(2) + ' / ' : '') + fmtVal(+acct.target).value.toFixed(2)) + '</div>'   // target heads: target (actual / target once paid)
+            + '<div style="font-size:' + FS + 'px;font-weight:700;color:#251840;margin-bottom:4px;white-space:nowrap;">' + (acct.target == null ? fmt.value.toFixed(2) : (acct.amount > 0 ? ((+acct.amount || 0) / 100000).toFixed(2) + ' L / ' : '') + ((+acct.target || 0) / 100000).toFixed(2) + ' L') + '</div>'   // target heads: target (actual / target once paid)
             + (acct.target == null ? '<div style="width:70%;max-width:34px;height:' + barPx.toFixed(1) + 'px;background:' + col + ';border-radius:2px 2px 0 0;"></div>'
                : (function(){   // WIP head with a target (user 2026-12-11): base up to the lower of actual/target,
                      // orange-red above the target when over, blue-green up to the target when under; yellow target line.
@@ -2495,7 +2495,7 @@ function _cfRedrawCurrLiabBreakdown(){
     var s = window._cfCurrLiabBreakdownState;
     if (!s) return;
     var chartH = Math.max(120, $('#cf-currliab-breakdown-win').height() - 130);
-    var r = _cfInvestBreakdownChartHtml(s.accounts, chartH, undefined, true);
+    var r = _cfInvestBreakdownChartHtml(s.accounts, chartH, undefined, !s.accounts.some(function(a){ return a.target != null; }));   // WIP targets: wider columns for the names
     $('#cf-currliab-breakdown-unit').html(
         '<span style="font-weight:700;color:#251840;">Amount in ' + r.unit + '</span>'
         + '<span style="float:right;font-weight:700;color:#251840;">Total: ' + r.total + ' ' + r.unit + '</span>'
@@ -2571,7 +2571,7 @@ function _cfShowCurrLiabBreakdown(accounts, title){   // title: also used for th
 
     // Width grows with the number of accounts (about 95px per bar) so the names stay legible.
     var hasTgt = accounts.some(function(a){ return a.target != null; });
-    var winW = Math.round(Math.max(720, Math.min(window.innerWidth - 40, accounts.length * 95 + 80)) * 2 / 3), winH = hasTgt ? Math.min(560, window.innerHeight - 40) : 340, MIN_W = 340, MIN_H = 240;   // reduced by a third; taller for the WIP targets
+    var winW = Math.round(Math.max(720, Math.min(window.innerWidth - 40, accounts.length * 95 + 80)) * (hasTgt ? 0.9 : 2 / 3)), winH = hasTgt ? Math.min(480, window.innerHeight - 40) : 340, MIN_W = 340, MIN_H = 240;   // reduced by a third; taller for the WIP targets
     var left = Math.max(10, (window.innerWidth - winW) / 2);
     var top = Math.max(10, (window.innerHeight - winH) / 2);
 
