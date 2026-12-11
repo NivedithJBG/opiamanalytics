@@ -1887,7 +1887,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
         var col = acct.color || _cfInvestBarColours[j % _cfInvestBarColours.length];
         var hasMembers = acct.members && acct.members.length;
         barsHtml += '<div class="cf-breakdown-bar-col" data-idx="' + j + '" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:' + chartH + 'px;flex:0 0 ' + CW + 'px;min-width:' + CW + 'px;position:relative;' + (hasMembers ? 'cursor:pointer;' : '') + '">'
-            + '<div style="font-size:' + FS + 'px;font-weight:700;color:#251840;margin-bottom:4px;white-space:nowrap;">' + fmt.value.toFixed(2) + '</div>'
+            + '<div style="font-size:' + FS + 'px;font-weight:700;color:#251840;margin-bottom:4px;white-space:nowrap;">' + (acct.target == null ? fmt.value.toFixed(2) : (acct.amount > 0 ? fmt.value.toFixed(2) + ' / ' : '') + fmtVal(+acct.target).value.toFixed(2)) + '</div>'   // target heads: target (actual / target once paid)
             + (acct.target == null ? '<div style="width:70%;max-width:34px;height:' + barPx.toFixed(1) + 'px;background:' + col + ';border-radius:2px 2px 0 0;"></div>'
                : (function(){   // WIP head with a target (user 2026-12-11): base up to the lower of actual/target,
                      // orange-red above the target when over, blue-green up to the target when under; yellow target line.
@@ -2570,7 +2570,8 @@ function _cfShowCurrLiabBreakdown(accounts, title){   // title: also used for th
     window._cfCurrLiabBreakdownState = { accounts: accounts };
 
     // Width grows with the number of accounts (about 95px per bar) so the names stay legible.
-    var winW = Math.round(Math.max(720, Math.min(window.innerWidth - 40, accounts.length * 95 + 80)) * 2 / 3), winH = 340, MIN_W = 340, MIN_H = 240;   // reduced by a third
+    var hasTgt = accounts.some(function(a){ return a.target != null; });
+    var winW = Math.round(Math.max(720, Math.min(window.innerWidth - 40, accounts.length * 95 + 80)) * 2 / 3), winH = hasTgt ? Math.min(560, window.innerHeight - 40) : 340, MIN_W = 340, MIN_H = 240;   // reduced by a third; taller for the WIP targets
     var left = Math.max(10, (window.innerWidth - winW) / 2);
     var top = Math.max(10, (window.innerHeight - winH) / 2);
 
