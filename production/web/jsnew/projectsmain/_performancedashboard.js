@@ -1353,7 +1353,7 @@ function _cfInvestDialSvg(target, actual, aboveGood, tiMode, maxCrIn){   // tiMo
         + arcPath
         + gapPath
         + targetLine
-        + (tiMode && targetCr > 0 ? (function(){ var lr = r + sw / 2 + 6, lx = cx + lr * Math.cos(ta), ly = cy - lr * Math.sin(ta), anc = lx < cx - 12 ? 'end' : (lx > cx + 12 ? 'start' : 'middle'); return '<text x="' + lx.toFixed(1) + '" y="' + (ly - (anc === 'middle' ? 2 : 0)).toFixed(1) + '" text-anchor="' + anc + '"'; })() + ' font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">' + (targetCr * divisor).toFixed(2) + '</text>' : '')
+        + (tiMode && targetCr > 0 ? (function(){ var lr = r + sw / 2 + 6, lx = cx + lr * Math.cos(ta), ly = cy - lr * Math.sin(ta), anc = lx < cx - 12 ? 'end' : (lx > cx + 12 ? 'start' : 'middle'); return '<text x="' + lx.toFixed(1) + '" y="' + (ly - (anc === 'middle' ? 2 : 0)).toFixed(1) + '" text-anchor="' + anc + '"'; })() + ' font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">' + (targetCr * divisor).toFixed(2) + ' L</text>' : '')
         + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
         + '<text x="' + cx + '" y="' + (cy - 30) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + (actual * divisor).toFixed(2) + '</text>'
@@ -1445,13 +1445,15 @@ function _cfDrawNetInvDial(){
     // Current cycle: needle = actual, yellow band = target; above target green-blue, below red-orange.
     var needleCol = s.actual > targetCr ? '#d84a30' : '#2ba899';   // more tied up than planned = orange-red
     el.style.position = 'relative';
-    el.innerHTML = (s.average !== null && s.average !== undefined ? '<div style="position:absolute;top:4px;right:8px;font-family:Barlow Condensed,Arial;font-size:13px;color:#111;z-index:1;" title="Average Investment over the project: each cycle&#39;s Total Investment before the client&#39;s payment, actual for completed cycles, projected for the rest, weighted by days">Avg: <b>' + ((+s.average || 0) / 100000).toFixed(2) + '</b></div>' : '')   // user 2026-12-12
+    el.innerHTML = (s.average !== null && s.average !== undefined ? '<div style="position:absolute;top:4px;right:8px;font-family:Barlow Condensed,Arial;font-size:13px;color:#111;z-index:1;" title="Average Investment over the project: each cycle&#39;s Total Investment before the client&#39;s payment, actual for completed cycles, projected for the rest, weighted by days">Avg: <b>' + ((+s.average || 0) / 100000).toFixed(2) + ' L</b></div>' : '')   // user 2026-12-12
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + _cfInvestDialSvg(s.target, s.actual, false, true, (+s.maxRupees || 0) / 10000000)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (s.actual * divisor).toFixed(2) + '</span></span>'
-        + '<span style="font-size:13px;color:#111;">Max: <span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + ((+s.maxRupees || 0) / 100000).toFixed(2) + '</span></span>'   // full dial = maximum projected investment (user 2026-12-12)
+        + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (s.actual * divisor).toFixed(2) + ' L</span></span>'
+        + '<span style="font-size:13px;color:#111;">Max: <span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + ((+s.maxRupees || 0) / 100000).toFixed(2) + ' L</span></span>'   // full dial = maximum projected investment (user 2026-12-12)
         + '</div>'
+        // Legend for the yellow strip (user 2026-12-12).
+        + '<div style="width:100%;text-align:center;font-family:Barlow Condensed,Arial;font-size:13px;color:#111;padding:2px 8px 0;box-sizing:border-box;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border:1px solid #000;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Cycle Target: <b>' + (targetCr * divisor).toFixed(2) + ' L</b></div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
 
