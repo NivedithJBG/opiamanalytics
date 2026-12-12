@@ -3447,7 +3447,7 @@ function _cfCapEffDialSvg(target, actual){
     var nr = r - 14, na = Math.PI * (1 - f);
     var nx = (cx + nr * Math.cos(na)).toFixed(1), ny = (cy - nr * Math.sin(na)).toFixed(1);
     return '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:6px;"><svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;">'
-        + arc(0, 1, '#3a4a5f') + gap
+        + arc(0, 0.5, '#3a4a5f') + arc(0.5, 1, '#13705f')   /* target at the centre: left grey, right deep blue-green (user 2026-12-12) */
         + '<line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#000" stroke-width="8" stroke-linecap="butt"/>'
         + '<line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#ffff00" stroke-width="6" stroke-linecap="butt"/>'
         + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
