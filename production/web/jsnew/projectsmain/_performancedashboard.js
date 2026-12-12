@@ -4147,10 +4147,9 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget, odR, posR){
     // User 2026-12-12: left half (overdraft) orange-red, right half (positive) blue-green,
     // a white strip at the centre (zero balance).
     var out = arc(0, 0.5, '#c2410c') + arc(0.5, 1, '#13705f');   // deeper orange / deeper green (user 2026-12-12)
-    (function(){ var a = Math.PI / 2, r1 = r - sw / 2, r2 = r + sw / 2;
+    (function(){ var a = Math.PI / 2, r1 = r - sw / 2 - 6, r2 = r + sw / 2 + 6;   // longer than the yellow strip so both show when they coincide
         out += '<line x1="' + cx + '" y1="' + (cy - r1).toFixed(1) + '" x2="' + cx + '" y2="' + (cy - r2).toFixed(1) + '" stroke="#000" stroke-width="8"/>'
-             + '<line x1="' + cx + '" y1="' + (cy - r1).toFixed(1) + '" x2="' + cx + '" y2="' + (cy - r2).toFixed(1) + '" stroke="#ffffff" stroke-width="6"/>'
-             + '<text x="' + cx + '" y="' + (cy - r - sw / 2 - 5).toFixed(1) + '" text-anchor="middle" font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">0</text>'; })();
+             + '<line x1="' + cx + '" y1="' + (cy - r1).toFixed(1) + '" x2="' + cx + '" y2="' + (cy - r2).toFixed(1) + '" stroke="#ffffff" stroke-width="6"/>'; })();
     if (hasTarget) {
         var fT = fOf(targetR), a = Math.PI * (1 - fT), r1 = r - sw / 2, r2 = r + sw / 2;
         var x1 = (cx + r1 * Math.cos(a)).toFixed(1), y1 = (cy - r1 * Math.sin(a)).toFixed(1), x2 = (cx + r2 * Math.cos(a)).toFixed(1), y2 = (cy - r2 * Math.sin(a)).toFixed(1);
