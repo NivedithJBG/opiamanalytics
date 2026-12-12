@@ -3774,7 +3774,8 @@ $(document).on('click', '.cf-wip-input', function(e){ e.stopPropagation(); });
 // metric_key "bills_receivable_target" via cfsavetarget/cfgettarget.
 var _cfBillsRecvState = { target: 0, actual: 0, editing: false, avgDays: null };
 
-function _cfBillsRecvDialSvg(target, actual, targetCrIn, projValCr){
+function _cfBillsRecvDialSvg(target, actual, targetCrIn, projValCr, opts){
+    opts = opts || {};
     // targetCrIn = the effective target in Crores (current cycle target), user 2026-12-11.
     var targetCr = targetCrIn !== undefined ? targetCrIn : _cfEnteredToRupees(target) / 10000000;
     // Full dial = project value (user 2026-12-11); the target strip sits at this cycle's target.
@@ -3797,7 +3798,7 @@ function _cfBillsRecvDialSvg(target, actual, targetCrIn, projValCr){
     var targetLine = '<line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#000" stroke-width="8" stroke-linecap="butt"/>'
         + '<line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#ffff00" stroke-width="6" stroke-linecap="butt"/>';
     // Gap arc: colored based on performance (only render if target > 0, inverted for bills receivable: less than target is underperformance)
-    var gapCol = actual < targetCr ? '#d84a30' : '#2ba899';
+    var gapCol = actual < targetCr ? (opts.deep ? '#c2410c' : '#d84a30') : (opts.deep ? '#13705f' : '#2ba899');
     var gapPath = (targetCr > 0) ? (f < targetF ? arc(f, targetF, gapCol) : arc(targetF, f, gapCol)) : '';
     var nr = r - 14, na = Math.PI * (1 - f);
     var nx = (cx + nr * Math.cos(na)).toFixed(1), ny = (cy - nr * Math.sin(na)).toFixed(1);
@@ -3817,6 +3818,8 @@ function _cfBillsRecvDialSvg(target, actual, targetCrIn, projValCr){
         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
         + '<text x="' + cx + '" y="' + (cy - 30) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + (actual * divisor).toFixed(2) + '</text>'
         + '<text x="' + cx + '" y="' + (cy - 14) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + fmt.unit + '</text>'
+        + (opts.tips ? '<text x="' + (cx - r) + '" y="' + (cy + 15) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">0</text>'
+            + '<text x="' + (cx + r) + '" y="' + (cy + 15) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + maxV.toFixed(2) + '</text>' : '')
         + '</svg>';
     return '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:6px;">' + svg + '</div>';
 }
@@ -4956,6 +4959,16 @@ function _cfDrawDial(elId, metricKey, unit, unitFontSize, reverseColors){
     }
     var state = _cfDialState[elId];
     var target = state.target, actual = state.actual || 0;
+    // Contract Income dial (user 2026-12-12): 0 at the left tip, full contract value at the right tip;
+    // yellow strip = cumulative projected Contract Income up to the current cycle; needle = actual;
+    // gap deep orange-red below the target, deep blue-green above.
+    if (elId === 'cf-contractincome') {
+        el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
+            + _cfBillsRecvDialSvg(null, actual, +state.cumTCr || 0, +state.fullCr || 0, { deep: true, tips: true })
+            + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:15px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Cycle Target: <b>' + (+state.cumTCr || 0).toFixed(2) + '</b></div>'
+            + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
+        return;
+    }
     // Target/Actual here are user-entered directly in the panel's
     // declared unit for non-money dials. For money-denominated dials (unit ===
     // 'Crores'), the raw number typed is reinterpreted via the magnitude
@@ -5049,6 +5062,18 @@ function renderCfDial(elId, metricKey, unit, unitFontSize, reverseColors){
     // receivable raised via Bills Receivable) — see
     // actionCfcontractincome.
     if (elId === 'cf-contractincome') {
+        _cfQueueAjax({
+            type: 'POST', url: '../projectsmain/cfbillsreceivablecycles', dataType: 'json',
+            success: function(d){
+                if (gen !== _cfLoadGen || !d || d.error !== 'No') return;
+                var cs = d.cycles || [], cur = +d.current_cycle || 0, cum = 0;
+                cs.forEach(function(c){ if (+c.cycle <= cur) cum += +c.target || 0; });
+                if (cum <= 0) { for (var i = 0; i < cs.length; i++) { cum += +cs[i].target || 0; if (cum > 0) break; } }
+                _cfDialState[elId].fullCr = (+d.project_value || 0) / 10000000;
+                _cfDialState[elId].cumTCr = cum / 10000000;
+                _cfDrawDial(elId, metricKey, unit, unitFontSize, reverseColors);
+            }
+        });
         _cfQueueAjax({
             type: 'POST', url: '../projectsmain/cfcontractincome', dataType: 'json',
             success: function(d){
