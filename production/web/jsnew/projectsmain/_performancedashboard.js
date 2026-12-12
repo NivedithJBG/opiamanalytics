@@ -3853,8 +3853,6 @@ function _cfBillsRecvDialSvg(target, actual, targetCrIn, projValCr, opts){
     // Gap arc: colored based on performance (only render if target > 0, inverted for bills receivable: less than target is underperformance)
     var gapCol = (opts.overBad ? actual > targetCr : actual < targetCr) ? (opts.deep ? '#c2410c' : '#d84a30') : (opts.deep ? '#13705f' : '#2ba899');
     var gapPath = (targetCr > 0 && !opts.noGap) ? (f < targetF ? arc(f, targetF, gapCol) : arc(targetF, f, gapCol)) : '';
-    // Project Expenditure (user 2026-12-13): green fill from 0 to the actual; deep orange-red only beyond the target; the gap stays grey.
-    if (opts.noGap && actual > 0) gapPath = arc(0, Math.min(f, targetCr > 0 ? targetF : f), '#2ba84a') + (targetCr > 0 && f > targetF ? arc(targetF, f, '#c2410c') : '');
     var nr = r - 14, na = Math.PI * (1 - f);
     var nx = (cx + nr * Math.cos(na)).toFixed(1), ny = (cy - nr * Math.sin(na)).toFixed(1);
     // Target is typed directly in Lakhs (the input box's fixed
