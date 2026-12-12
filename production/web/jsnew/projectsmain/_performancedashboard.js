@@ -1574,7 +1574,7 @@ function _cfNetInvAvgLinesHtml(cycles, info){
     (cycles || []).forEach(function(c){ if (!c.current && (c.end_date || '') > today) pts.push({ end_date: c.end_date, tgt: +c.target || 0 }); });
     var over = cur && nowAct !== null && nowAct > (+cur.target || 0);
     return _cfBankTiLinesSvg(pts, [ { key: 'tgt', col: '#3a4a5f', name: 'Projected Investment' },
-                                     { key: 'act', col: over ? '#d84a30' : '#2ba899', name: 'Actual Investment' } ], { slot: 64, fitW: window.innerWidth - 80 - 300 });   // 300: the side panel
+                                     { key: 'act', col: over ? '#d84a30' : '#2ba899', name: 'Actual Investment' } ], { slot: 64, fitW: window.innerWidth - 80 - 300, smooth: true, yScale: 1.8 });   // smoother, flatter line (user 2026-12-12)   // 300: the side panel
 }
 function _cfNetInvCycleBarsHtml(cyc){
     if (!cyc.length) return '<div style="padding:8px 10px;font-size:12px;color:#5a6e8c;">Set Project Duration and Billing Cycle to see the cycle targets.</div>';
@@ -4560,6 +4560,15 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
                 var t = d0 / (d0 - d1), xm = p0[0] + (p1[0] - p0[0]) * t, ym = p0[1] + (p1[1] - p0[1]) * t;
                 seg(p0[0], p0[1], xm, ym, d0 > 0 ? RED : GRN); seg(xm, ym, p1[0], p1[1], d1 > 0 ? RED : GRN);
             }
+        } else if (pts.length > 1 && opts.smooth) {
+            // Smooth curve through the points (Catmull-Rom to cubic Bezier), user 2026-12-12.
+            var dP = 'M' + pts[0][0].toFixed(1) + ',' + pts[0][1].toFixed(1);
+            for (var q2 = 0; q2 < pts.length - 1; q2++) {
+                var a0 = pts[q2 - 1] || pts[q2], a1 = pts[q2], a2 = pts[q2 + 1], a3 = pts[q2 + 2] || a2;
+                var c1x = a1[0] + (a2[0] - a0[0]) / 6, c1y = a1[1] + (a2[1] - a0[1]) / 6, c2x = a2[0] - (a3[0] - a1[0]) / 6, c2y = a2[1] - (a3[1] - a1[1]) / 6;
+                dP += ' C' + c1x.toFixed(1) + ',' + c1y.toFixed(1) + ' ' + c2x.toFixed(1) + ',' + c2y.toFixed(1) + ' ' + a2[0].toFixed(1) + ',' + a2[1].toFixed(1);
+            }
+            out += '<path d="' + dP + '" fill="none" stroke="' + s.col + '" stroke-width="3"/>';
         } else if (pts.length > 1) out += '<polyline points="' + pts.map(function(p){ return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + s.col + '" stroke-width="3"/>';
         pts.forEach(function(p, pi){
             var pc = (bank && s.key === 'bal') ? (p[3].final ? '#2f5fd0' : gapOf(p[3]) > 0 ? RED : GRN) : s.col;   // final point (retention released): always blue
