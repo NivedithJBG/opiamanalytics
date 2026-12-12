@@ -1977,7 +1977,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
                      var lo = Math.min(aPx, tPx), hi = Math.max(aPx, tPx), over = aPx > tPx;
                      return '<div class="cf-bd-bar" title="' + (acct.wipGroup ? '' : 'Actual ' + fmt.value.toFixed(2) + ' / Target ' + fmtVal(+acct.target).value.toFixed(2)) + '" style="position:relative;width:70%;max-width:34px;height:' + hi.toFixed(1) + 'px;display:flex;flex-direction:column-reverse;">'
                          + '<div style="height:' + lo.toFixed(1) + 'px;background:' + col + ';"></div>'
-                         + '<div style="height:' + (hi - lo).toFixed(1) + 'px;background:' + (over ? (acct.deep ? '#c2410c' : '#d84a30') : (acct.deep ? '#13705f' : '#2ba899')) + ';border-radius:2px 2px 0 0;"></div>'
+                         + '<div style="height:' + (hi - lo).toFixed(1) + 'px;background:' + (acct.noGap ? '#c9ced6' : (over ? (acct.deep ? '#c2410c' : '#d84a30') : (acct.deep ? '#13705f' : '#2ba899'))) + ';border-radius:2px 2px 0 0;"></div>'
                          + '</div>';   // no yellow line (user 2026-12-11)
                  })())
             + '</div>';
@@ -2872,7 +2872,7 @@ function _cfDrawProjExpDial(){
     // orange-red above the target (overspent), deep blue-green below.
     if (s.fullCr > 0) {
         el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
-            + _cfBillsRecvDialSvg(null, s.actual, +s.cumTCr || 0, s.fullCr, { deep: true, tips: true, overBad: true })
+            + _cfBillsRecvDialSvg(null, s.actual, +s.cumTCr || 0, s.fullCr, { deep: true, tips: true, overBad: true, noGap: true })   /* no orange-red / blue-green gap (user 2026-12-13) */
             + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:15px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target' + (s.cutOff ? ' to ' + new Date(s.cutOff + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }) : '') + ': <b>' + (+s.cumTCr || 0).toFixed(2) + '</b></div>'
             + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
         return;
@@ -3031,8 +3031,8 @@ $(document).on('click', '#cf-projectexpenditure', function(e){
         if (act === null || tg === null) return;
         var list = [], byName = {};
         (act.accounts || []).forEach(function(g){
-            var G = { name: g.name, amount: +g.amount || 0, target: 0, members: [], wipGroup: true, deep: true };
-            (g.members || []).forEach(function(m){ G.members.push({ id: m.id, name: m.name, amount: +m.amount || 0, target: 0, deep: true }); });
+            var G = { name: g.name, amount: +g.amount || 0, target: 0, members: [], wipGroup: true, deep: true, noGap: true };
+            (g.members || []).forEach(function(m){ G.members.push({ id: m.id, name: m.name, amount: +m.amount || 0, target: 0, deep: true, noGap: true }); });
             byName[g.name] = G; list.push(G);
         });
         (tg.heads || []).forEach(function(h){
@@ -3040,8 +3040,8 @@ $(document).on('click', '#cf-projectexpenditure', function(e){
             list.forEach(function(G){ G.members.forEach(function(m){ if (!hit && m.id && +m.id === +h.id) hit = { G: G, m: m }; }); });
             if (!hit) {
                 var G = byName[h.sub];
-                if (!G) { G = byName[h.sub] = { name: h.sub, amount: 0, target: 0, members: [], wipGroup: true, deep: true }; list.push(G); }
-                var m = { id: h.id, name: h.name, amount: 0, target: 0, deep: true }; G.members.push(m); hit = { G: G, m: m };
+                if (!G) { G = byName[h.sub] = { name: h.sub, amount: 0, target: 0, members: [], wipGroup: true, deep: true, noGap: true }; list.push(G); }
+                var m = { id: h.id, name: h.name, amount: 0, target: 0, deep: true, noGap: true }; G.members.push(m); hit = { G: G, m: m };
             }
             hit.m.target += +h.target || 0; hit.G.target += +h.target || 0;
         });
@@ -3844,7 +3844,7 @@ function _cfBillsRecvDialSvg(target, actual, targetCrIn, projValCr, opts){
         + '<line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#ffff00" stroke-width="6" stroke-linecap="butt"/>';
     // Gap arc: colored based on performance (only render if target > 0, inverted for bills receivable: less than target is underperformance)
     var gapCol = (opts.overBad ? actual > targetCr : actual < targetCr) ? (opts.deep ? '#c2410c' : '#d84a30') : (opts.deep ? '#13705f' : '#2ba899');
-    var gapPath = (targetCr > 0) ? (f < targetF ? arc(f, targetF, gapCol) : arc(targetF, f, gapCol)) : '';
+    var gapPath = (targetCr > 0 && !opts.noGap) ? (f < targetF ? arc(f, targetF, gapCol) : arc(targetF, f, gapCol)) : '';
     var nr = r - 14, na = Math.PI * (1 - f);
     var nx = (cx + nr * Math.cos(na)).toFixed(1), ny = (cy - nr * Math.sin(na)).toFixed(1);
     // Target is typed directly in Lakhs (the input box's fixed
