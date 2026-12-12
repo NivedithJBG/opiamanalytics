@@ -3452,8 +3452,8 @@ function _cfCapEffDialSvg(target, actual){
         + '<line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#ffff00" stroke-width="6" stroke-linecap="butt"/>'
         + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
-        + '<text x="' + cx + '" y="' + (cy - 30) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + actual.toFixed(2) + '</text>'
-        + '<text x="' + cx + '" y="' + (cy - 14) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">Target: ' + target.toFixed(2) + '</text>'
+        + '<text x="' + cx + '" y="' + (cy - 36) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + actual.toFixed(2) + '</text>'
+        + '<text x="' + cx + '" y="' + (cy - 14) + '" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="700"><tspan font-size="13" fill="#5a5a5a">Target </tspan><tspan font-size="20" fill="#000">' + target.toFixed(2) + '</tspan></text>'
         + '</svg></div>';
 }
 function _cfDrawCapEffDial(){
