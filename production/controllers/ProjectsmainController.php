@@ -4478,7 +4478,7 @@ class ProjectsmainController extends Controller
         $enddate = $capDate ? $capDate : '';
 
         $subgroups = Yii::$app->db->createCommand(
-            "SELECT id FROM accounts_sub WHERE master_id='1' AND Status=0 AND name != 'Investments'"
+            "SELECT id FROM accounts_sub WHERE master_id='1' AND Status=0 /* Investments included (user 2026-12-12) */"
         )->queryColumn();
 
         $total = 0;
@@ -5262,6 +5262,58 @@ class ProjectsmainController extends Controller
         }
         foreach ($kept as $k => $v) if (!isset($inGrid[$k])) $full += $v;
         return ['error' => 'No', 'target' => round(array_sum($kept) + $next, 2), 'full' => round($full, 2), 'bills' => $kept, 'next_bill' => $nextDate];
+    }
+
+    // Contribution Margin plan (user 2026-12-13): per bill, planned income (projected bill) less planned cost
+    // of the work in that bill, added up bill after bill. A bill's figures are kept once its date passes
+    // (ci_bill_<k> / cm_cost_<k> / cm_date_<k> in cf_dashboard_targets). Target = up to the coming bill with
+    // income (as Contract Income); full = whole project. Actual at each bill raised = Contract Income to that
+    // date - Project Expenditure to that date.
+    public function actionCfcontribmarginplan()
+    {
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $pid = $this->_cfPid();
+        if (!$pid) return ['error' => 'No project selected'];
+        $w = $this->actionCfwipcycles();
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $db = Yii::$app->db; $today = date('Y-m-d'); $uid = (int)(Yii::$app->user->Id ?: 0);
+        $kv = $db->createCommand("SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND (metric_key LIKE 'ci\\_bill\\_%' OR metric_key LIKE 'cm\\_%')", [':p' => $pid])->queryAll(\PDO::FETCH_KEY_PAIR);
+        $put = function($k, $v) use ($db, $pid, $uid) {
+            $db->createCommand("INSERT INTO cf_dashboard_targets (project_id, metric_key, target_value, updated_by) VALUES (:p, :k, :v, :u)
+                ON DUPLICATE KEY UPDATE target_value = target_value", [':p' => $pid, ':k' => $k, ':v' => $v, ':u' => $uid])->execute();
+        };
+        $bills = [];
+        foreach ($kv as $k => $v) if (preg_match('/^cm_date_(\d+)$/', $k, $m)) {
+            $n = (int)$m[1]; $d = (string)(int)$v;
+            $bills[$n] = ['cycle' => $n, 'date' => substr($d, 0, 4) . '-' . substr($d, 4, 2) . '-' . substr($d, 6, 2),
+                          'rev' => (float)($kv['ci_bill_' . $n] ?? 0), 'cost' => (float)($kv['cm_cost_' . $n] ?? 0), 'kept' => true];
+        }
+        foreach (($w['cycles'] ?? []) as $c) {
+            $n = (int)$c['cycle']; $bd = (string)($c['bill_date'] ?? '');
+            if (isset($bills[$n])) continue;
+            $row = ['cycle' => $n, 'date' => $bd, 'rev' => (float)($kv['ci_bill_' . $n] ?? $c['revenue']), 'cost' => (float)$c['br_cost'], 'kept' => false];
+            if ($bd !== '' && $bd <= $today) {   // bill date passed: keep its plan
+                $put('ci_bill_' . $n, round($row['rev'], 2)); $put('cm_cost_' . $n, round($row['cost'], 2)); $put('cm_date_' . $n, (int)str_replace('-', '', $bd));
+                $row['kept'] = true;
+            }
+            $bills[$n] = $row;
+        }
+        ksort($bills);
+        $cum = 0.0; $plan = []; $target = null; $tDate = null;
+        foreach ($bills as $b) {
+            $cum += $b['rev'] - $b['cost'];
+            $plan[] = ['date' => $b['date'], 'cum' => round($cum, 2)];
+            if ($target === null && $b['date'] > $today && $b['rev'] > 0) { $target = $cum; $tDate = $b['date']; }
+        }
+        if ($target === null) { $target = $cum; $tDate = end($plan)['date'] ?? null; }
+        $ciId = $db->createCommand("SELECT id FROM accounts_item WHERE name='Contract Income' AND Status=0 LIMIT 1")->queryScalar();
+        $actual = [];
+        if ($ciId) foreach ($db->createCommand("SELECT date(date) d, SUM(amount) a FROM journalvoucher WHERE creditacnt = :c AND project_id = :p GROUP BY date(date) ORDER BY 1", [':c' => (int)$ciId, ':p' => $pid])->queryAll() as $r) {
+            $ci = (float)$db->createCommand("SELECT SUM(amount) FROM journalvoucher WHERE creditacnt = :c AND project_id = :p AND date(date) <= :d", [':c' => (int)$ciId, ':p' => $pid, ':d' => $r['d']])->queryScalar();
+            $actual[] = ['date' => $r['d'], 'cum' => round($ci - $this->_cfProjectExpenditureTotal($pid, $r['d']), 2)];
+        }
+        return ['error' => 'No', 'plan' => $plan, 'actual' => $actual, 'target' => round($target, 2), 'target_date' => $tDate, 'full' => round($cum, 2),
+                'now' => round($this->_cfContributionMarginValue($pid), 2)];
     }
 
     public function actionCfprojexptargets()
