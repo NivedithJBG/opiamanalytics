@@ -10342,7 +10342,9 @@ public function beforeAction($action)
         if (!$projuser) { return json_encode(['error' => 'No project selected']); }
         $projectid = $projuser->projectid;
 
-        $capDate = null;   // actual = spent up to today; target = planned cost to the next bill (user 2026-12-12)
+        // Up to the last bill raised only (user 2026-12-12); nothing before the first bill.
+        $capDate = $this->_cfLatestContractIncomeDate($projectid);
+        if (!$capDate) return json_encode(['error' => 'No', 'total' => 0, 'target' => 0, 'accounts' => []]);
         $startdate = $capDate ? '2013-04-01' : '';
         $enddate = $capDate ? $capDate : '';
 
@@ -10401,7 +10403,9 @@ public function beforeAction($action)
         if (!$projuser) { return json_encode(['error' => 'No project selected']); }
         $projectid = $projuser->projectid;
 
-        $capDate = null;   // actual = spent up to today; target = planned cost to the next bill (user 2026-12-12)
+        // Up to the last bill raised only (user 2026-12-12); nothing before the first bill.
+        $capDate = $this->_cfLatestContractIncomeDate($projectid);
+        if (!$capDate) return json_encode(['error' => 'No', 'total' => 0, 'target' => 0, 'accounts' => []]);
         $startdate = $capDate ? '2013-04-01' : '';
         $enddate = $capDate ? $capDate : '';
 
