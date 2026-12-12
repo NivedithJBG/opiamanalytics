@@ -4840,9 +4840,9 @@ class ProjectsmainController extends Controller
         return $d ? substr($d, 0, 10) : $fallback;
     }
 
-    // Days from the cycle base to the projected project end: the planned duration, or
-    // longer when the current Gantt (delays included) ends later. A delay that pushes
-    // the end out adds billing cycles instead of piling into the last one.
+    // Days from the cycle base to the projected project end = the SCHEDULE duration (current Gantt,
+    // delays included), always (user 2026-12-12), longer or shorter than the contract duration.
+    // The contract duration is used only when the project has no scheduled activities yet.
     public static function cfEffectiveDuration($pid, $base, $duration)
     {
         $end = Yii::$app->db->createCommand(
@@ -4854,7 +4854,7 @@ class ProjectsmainController extends Controller
             [':p' => (int)$pid, ':p2' => (int)$pid])->queryScalar();
         if (!$end) return (int)$duration;
         $days = (int)round((strtotime(substr($end, 0, 10)) - $base) / 86400) + 1;
-        return max((int)$duration, $days);
+        return $days > 0 ? $days : (int)$duration;
     }
 
     // Cycle = Billing Period + Collection Period (cost runs over the whole cycle);
