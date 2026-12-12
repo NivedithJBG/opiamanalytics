@@ -1206,7 +1206,7 @@ function renderCfC2cDial(){
         el.style.display = 'flex';
         el.style.flexDirection = 'column';
         el.style.justifyContent = 'center';
-        el.innerHTML = _cfValueDialHtml(t, a, a.toFixed(1) + ' d', 'Target: ' + t.toFixed(1) + ' d', 'Actual: ' + a.toFixed(1) + ' d');
+        el.innerHTML = _cfValueDialHtml(t, a, a.toFixed(1) + ' d', '<b style="color:#1a2540;">Target: ' + t.toFixed(1) + ' d</b>', 'Actual: ' + a.toFixed(1) + ' d');   // target bold too (user 2026-12-12)
     }
     draw();
     // Target = Billing Days + Collection Days (user 2026-12-11), at the centre of the dial:
