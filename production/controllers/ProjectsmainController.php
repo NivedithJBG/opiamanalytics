@@ -5258,7 +5258,7 @@ class ProjectsmainController extends Controller
                     ON DUPLICATE KEY UPDATE target_value = target_value", [':p' => $pid, ':k' => 'ci_bill_' . $k, ':v' => round($kept[$k], 2), ':u' => $uid])->execute();
             }
             $full += $kept[$k] ?? (float)$c['revenue'];
-            if ($nextDate === null && ($c['bill_date'] ?? '') > $today) { $nextDate = $c['bill_date']; $next = (float)$c['revenue']; }   // the coming bill (projection)
+            if ($nextDate === null && ($c['bill_date'] ?? '') > $today && (float)$c['revenue'] > 0) { $nextDate = $c['bill_date']; $next = (float)$c['revenue']; }   // the coming bill with income (a period with no income is skipped, user 2026-12-12)
         }
         foreach ($kept as $k => $v) if (!isset($inGrid[$k])) $full += $v;
         return ['error' => 'No', 'target' => round(array_sum($kept) + $next, 2), 'full' => round($full, 2), 'bills' => $kept, 'next_bill' => $nextDate];
