@@ -5303,7 +5303,7 @@ class ProjectsmainController extends Controller
         foreach ($bills as $b) {
             $cum += $b['rev'] - $b['cost'];
             $plan[] = ['date' => $b['date'], 'cum' => round($cum, 2)];
-            if ($target === null && $b['date'] > $today && $b['rev'] > 0) { $target = $cum; $tDate = $b['date']; }
+            if ($target === null && $b['date'] > $today) { $target = $cum; $tDate = $b['date']; }   // the coming bill, even with no income (user 2026-12-13)
         }
         if ($target === null) { $target = $cum; $tDate = end($plan)['date'] ?? null; }
         $ciId = $db->createCommand("SELECT id FROM accounts_item WHERE name='Contract Income' AND Status=0 LIMIT 1")->queryScalar();

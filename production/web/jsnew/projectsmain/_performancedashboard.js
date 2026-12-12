@@ -3338,7 +3338,7 @@ function _cfDrawContribMarginDial(){
     var s = _cfContribMarginState;
     if (s.plan) {
         el.style.cursor = 'pointer'; el.title = 'Click to see the cumulative Contribution Margin by cycle';
-        var p = s.plan, lo = 0; (p.plan || []).forEach(function(q){ lo = Math.min(lo, +q.cum || 0); }); lo = Math.min(lo, +s.value || 0);
+        var p = s.plan, lo = 0;   // left tip 0 (user 2026-12-13); a negative target sits at the tip, its value below the dial
         var dt = p.target_date ? new Date(p.target_date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }) : '';
         el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
             + _cfCmPlainDialSvg((+s.value || 0) / 1e7, (+p.target || 0) / 1e7, lo / 1e7, Math.max(+p.full || 0, 1) / 1e7)
