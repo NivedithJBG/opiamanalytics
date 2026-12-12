@@ -10188,7 +10188,7 @@ public function beforeAction($action)
                         </thead>
                         <tbody>';
 
-        $sql="SELECT id,name FROM accounts_sub WHERE master_id='1' AND Status=0 AND name != 'Investments' ORDER BY sortorder ASC,id DESC";
+        $sql="SELECT id,name FROM accounts_sub WHERE master_id='1' AND Status=0 ORDER BY sortorder ASC,id DESC";
         $command=$connection->createCommand($sql);
         $dataReader=$command->query();
         $subgroups=$dataReader->readAll();
@@ -10322,7 +10322,7 @@ public function beforeAction($action)
     // Cashflow Dashboard "Project Expenditure" panel: the same
     // "Project Expenditure Total" figure shown at the bottom of the
     // actionProexpenditure() report (every account under a master_id=1
-    // subgroup, excluding "Investments", with account_type IN (5,8,6),
+    // subgroup (Investments included since 2026-12-12), with account_type IN (5,8,6),
     // summed by closing balance).
     //
     // DATE CAP: expense should match income — once Contract Income has
