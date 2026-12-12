@@ -2705,7 +2705,9 @@ class ProjectsmainController extends Controller
             else                            $wcAvg = 0.0;
             $days = max(0, (strtotime(substr((string)$c['end_date'], 0, 10)) - strtotime($prevEnd)) / 86400);
             $prevEnd = substr((string)$c['end_date'], 0, 10);
-            $odInt = $wcAvg * $odRate * $days / 365;
+            // OD interest is already in the cycle cost (estimate's "Interest on OD" overhead) —
+            // not charged again here (user 2026-12-12).
+            $odInt = 0.0;
             $bal += $recv - $cost - $adv - $odInt;
             $out[] = ['cycle' => $k, 'end_date' => ($isOpen && !empty($cur['overdue'])) ? date('Y-m-d') : $c['end_date'],
                       'start_date' => $c['start_date'] ?? null,
