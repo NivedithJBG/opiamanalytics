@@ -2635,7 +2635,7 @@ class ProjectsmainController extends Controller
         $tdsPct = (float)($pctR['tds_pct'] ?? 0) / 100;
         $retPct = (float)($pctR['retention_pct'] ?? 0) / 100;
         $othPct = (float)($pctR['other_ded_pct'] ?? 0) / 100;   // Other Deductions % (project form)
-        $netF = max(0.0, 1 - $tdsPct - $retPct - $othPct);
+        $netF = max(0.0, 1 - $tdsPct - $retPct);   // Other Deductions left out of the cash flow (user 2026-12-12)
         // Retention release on completion: added to the receipt of the first cycle ending on/after
         // the project end date, else the last.
         $gross = function($c) use ($cur, $billedOpen) { return ((int)$c['cycle'] === (int)$cur['cycle'] && $billedOpen > 0) ? $billedOpen : (float)($c['revenue'] ?? 0); };

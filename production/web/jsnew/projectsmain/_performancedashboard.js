@@ -4736,7 +4736,7 @@ function _cfBankTableRows(d){
     var dt = function(s){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? m[3] + ' ' + mon[+m[2] - 1] + ' ' + m[1].slice(2) : ''; };
     return (d.cycles || []).map(function(c, i){
         var out = (+c.cost || 0) + (+c.adv || 0);
-        var ded = (+c.tds || 0) + (+c.ret || 0) + (+c.oth || 0) + (+c.mob || 0) + (+c.mob_int || 0) + (+c.oadv || 0) + (+c.oadv_int || 0);
+        var ded = (+c.tds || 0) + (+c.ret || 0) + (+c.mob || 0) + (+c.mob_int || 0) + (+c.oadv || 0) + (+c.oadv_int || 0);
         var netBill = (+c.gross || 0) - ded;
         return { n: i + 1, end: dt(c.end_date), open: L(c.open), gross: L(c.gross), tds: L(c.tds), ret: L(c.ret), oth: L(c.oth), mob: L(c.mob),
                  mobi: L(c.mob_int), oadv: L(c.oadv), oadvi: L(c.oadv_int), odi: L(c.od_int),
@@ -4754,7 +4754,6 @@ function _cfBankTableCols(rows){
         { k: 'gross', h: 'Bill<br>amount', t: 'Bill amount', sum: 1 },
         { k: 'tds', h: 'TDS', t: 'TDS', sum: 1, ded: 1 },
         { k: 'ret', h: 'Retention', t: 'Retention', sum: 1, ded: 1 },
-        { k: 'oth', h: 'Other<br>deductions', t: 'Other deductions', sum: 1, ded: 1 },
         any('mob') ? { k: 'mob', h: 'Mob. advance<br>recovery', t: 'Mob. advance recovery', sum: 1, ded: 1 } : null,
         any('mobi') ? { k: 'mobi', h: 'Mob. advance<br>interest', t: 'Mob. advance interest', sum: 1, ded: 1 } : null,
         any('oadv') ? { k: 'oadv', h: 'Other advances<br>recovery', t: 'Other advances recovery', sum: 1, ded: 1 } : null,
