@@ -4146,7 +4146,7 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget, odR, posR){
     }
     // User 2026-12-12: left half (overdraft) orange-red, right half (positive) blue-green,
     // a white strip at the centre (zero balance).
-    var out = arc(0, 0.5, '#d84a30') + arc(0.5, 1, '#2ba899');
+    var out = arc(0, 0.5, '#c2410c') + arc(0.5, 1, '#13705f');   // deeper orange / deeper green (user 2026-12-12)
     (function(){ var a = Math.PI / 2, r1 = r - sw / 2, r2 = r + sw / 2;
         out += '<line x1="' + cx + '" y1="' + (cy - r1).toFixed(1) + '" x2="' + cx + '" y2="' + (cy - r2).toFixed(1) + '" stroke="#000" stroke-width="8"/>'
              + '<line x1="' + cx + '" y1="' + (cy - r1).toFixed(1) + '" x2="' + cx + '" y2="' + (cy - r2).toFixed(1) + '" stroke="#ffffff" stroke-width="6"/>'; })();
