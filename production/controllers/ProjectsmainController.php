@@ -3261,7 +3261,7 @@ class ProjectsmainController extends Controller
             $by[(int)$c['cycle']] = max(0.0, $opening - $low);
             $prev = (float)$c['bal'];
         }
-        return $cache[$pid] = ['opening' => $opening, 'by_cycle' => $by, 'bank_now' => (float)($b['bank_now'] ?? $opening)];
+        return $cache[$pid] = ['opening' => $opening, 'by_cycle' => $by, 'bank_now' => (float)($b['bank_now'] ?? $opening), 'cycles' => $b['cycles'] ?? []];
     }
     private function _cfTiActual($pid, $upto = null)
     {
@@ -3910,6 +3910,29 @@ class ProjectsmainController extends Controller
         $funding['party_names'] = array_slice($partyNames, 0, 6, true);
         $funding['withheld'] = round(-$withheld, 2);
         $funding['margin'] = round($funding['received'] - $funding['gst'] - $funding['parties'] - $funding['withheld'], 2);
+        // Funded by (user 2026-12-12): Total Investment (net money drawn from the bank beyond the opening
+        // balance) and what it is made up of, actual today and projected for the current cycle.
+        $tiA = $this->_cfTiActual($pid);
+        $fa = ['bank' => $tiA, 'adv' => $g0['adv'], 'wip' => $g0['wip'], 'br' => $g0['br_cost'], 'withheld' => $withheld, 'mob' => 0.0, 'int' => 0.0];
+        $fa['other'] = $tiA - $fa['adv'] - $fa['wip'] - $fa['br'] - $fa['withheld'];
+        $tp = $this->_cfTiProjection($pid); $fp = null;
+        foreach ($tp['cycles'] as $i => $c) {
+            if ((int)$c['cycle'] !== $cur) continue;
+            $wh = 0.0; $mob = 0.0; $oi = 0.0;
+            foreach ($tp['cycles'] as $j => $p) {
+                if ($j < $i) { $wh += (float)$p['tds'] + (float)$p['ret'] + (float)$p['oth']; $mob += (float)$p['mob'] + (float)$p['mob_int'] + (float)($p['oadv'] ?? 0) + (float)($p['oadv_int'] ?? 0); }
+                if ($j <= $i) $oi += (float)$p['od_int'];
+            }
+            $wc = null; foreach (($w['cycles'] ?? []) as $x) if ((int)$x['cycle'] === $cur) $wc = $x;
+            $work = $wc ? (float)$wc['br_cost'] + (float)$wc['wip_tail'] : 0.0;
+            $t = (float)($tp['by_cycle'][$cur] ?? 0);
+            $fp = ['bank' => $t, 'adv' => $advTarget, 'wip' => $work - $advTarget, 'br' => 0.0, 'withheld' => $wh, 'mob' => $mob, 'int' => $oi];
+            $fp['wip'] = $wc ? (float)$wc['wip_tail'] : 0.0; $fp['br'] = $wc ? (float)$wc['br_cost'] : 0.0;
+            $fp['other'] = $t - $advTarget - $work - $wh - $mob - $oi;
+        }
+        foreach ([&$fa, &$fp] as &$x) if ($x) foreach ($x as $k => $v) $x[$k] = round($v, 2);
+        unset($x);
+        $funding['actual'] = $fa; $funding['projected'] = $fp;
         return json_encode(['error' => 'No', 'cycles' => $cycles, 'adv_target' => $advTarget, 'current_cycle' => $cur,
                             'avg_ti' => $this->_cfProjectedAvgInvestment($pid, $w), 'avg_from' => null, 'funding' => $funding, 'history' => $history, 'history_ti' => $historyTi]);
 
