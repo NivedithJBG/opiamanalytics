@@ -4130,9 +4130,12 @@ function _cfBankDialSvg(wcapital, availed){
 function _cfBankPosDialSvg(targetR, actualR, hasTarget, odR, posR){
     var L = Math.max(+odR || 0, 0), P = Math.max(+posR || 0, 0);
     if (L <= 0) L = Math.max(Math.abs(Math.min(targetR, actualR, 0)), 1);
-    var z = L / (L + P);
-    // Reversed (user 2026-12-11): overdraft on the RIGHT, positive side on the left.
-    var fOf = function(v){ return 1 - (v < 0 ? Math.max(0, z * (1 + v / L)) : (P > 0 ? Math.min(1, z + (1 - z) * v / P) : z)); };
+    // User 2026-12-12: overdraft (negative balance) on the LEFT half, positive balance on the
+    // RIGHT half, zero at the centre. Left half = overdraft limit; right half = the larger of the
+    // limit and the projected positive end balance.
+    P = Math.max(P, L);
+    var z = 0.5;
+    var fOf = function(v){ return v < 0 ? Math.max(0, z * (1 + v / L)) : Math.min(1, z + (1 - z) * v / P); };
     var fmt = _cfFmtMoney(Math.max(L, P, Math.abs(actualR))), div = fmt.unit === 'Crores' ? 10000000 : 100000;
     var cx = 105, cy = 82, r = 76, sw = 15;
     function pt(fr, rad){ var a = Math.PI * (1 - fr); return [cx + rad * Math.cos(a), cy - rad * Math.sin(a)]; }
@@ -4194,8 +4197,8 @@ function _cfDrawBankDial(){
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + dial.html
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + (s.closingBal !== null && s.closingBal !== undefined ? '<span style="font-size:13px;color:#111;">Target: <span style="font-size:13px;color:' + (s.closingBal < 0 ? '#d84a30' : '#2ba899') + ';font-weight:700;">' + (s.closingBal / divisor).toFixed(2) + '</span></span>' : '<span></span>')   // projected end balance of the project
         + '<span style="font-size:13px;color:#111;">Overdraft: <span style="font-size:13px;color:#d84a30;font-weight:700;">' + (-Math.abs(+s.odLimit || 0) / divisor).toFixed(2) + '</span></span>'
+        + (s.closingBal !== null && s.closingBal !== undefined ? '<span style="font-size:13px;color:#111;">Target: <span style="font-size:13px;color:' + (s.closingBal < 0 ? '#d84a30' : '#2ba899') + ';font-weight:700;">' + (s.closingBal / divisor).toFixed(2) + '</span></span>' : '<span></span>')   // projected end balance of the project
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
