@@ -4149,13 +4149,16 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget, odR, posR){
     var out = arc(0, 0.5, '#c2410c') + arc(0.5, 1, '#13705f');   // deeper orange / deeper green (user 2026-12-12)
     (function(){ var a = Math.PI / 2, r1 = r - sw / 2, r2 = r + sw / 2;
         out += '<line x1="' + cx + '" y1="' + (cy - r1).toFixed(1) + '" x2="' + cx + '" y2="' + (cy - r2).toFixed(1) + '" stroke="#000" stroke-width="8"/>'
-             + '<line x1="' + cx + '" y1="' + (cy - r1).toFixed(1) + '" x2="' + cx + '" y2="' + (cy - r2).toFixed(1) + '" stroke="#ffffff" stroke-width="6"/>'; })();
+             + '<line x1="' + cx + '" y1="' + (cy - r1).toFixed(1) + '" x2="' + cx + '" y2="' + (cy - r2).toFixed(1) + '" stroke="#ffffff" stroke-width="6"/>'
+             + '<text x="' + cx + '" y="' + (cy - r - sw / 2 - 5).toFixed(1) + '" text-anchor="middle" font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">0</text>'; })();
     if (hasTarget) {
         var fT = fOf(targetR), a = Math.PI * (1 - fT), r1 = r - sw / 2, r2 = r + sw / 2;
         var x1 = (cx + r1 * Math.cos(a)).toFixed(1), y1 = (cy - r1 * Math.sin(a)).toFixed(1), x2 = (cx + r2 * Math.cos(a)).toFixed(1), y2 = (cy - r2 * Math.sin(a)).toFixed(1);
         out += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#000" stroke-width="8"/>'
              + '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="#ffff00" stroke-width="6"/>';
+        // Zero is labelled at the centre (user 2026-12-12); a target near the centre is put beside it, on its own side.
         var lp = pt(fT, r + sw / 2 + 5), anc = lp[0] < cx - 12 ? 'end' : (lp[0] > cx + 12 ? 'start' : 'middle');
+        if (Math.abs(fT - 0.5) < 0.12) { anc = targetR < 0 ? 'end' : 'start'; lp = [cx + (targetR < 0 ? -14 : 14), cy - r - sw / 2 - 5]; }
         out += '<text x="' + lp[0].toFixed(1) + '" y="' + (lp[1] - (anc === 'middle' ? 2 : 0)).toFixed(1) + '" text-anchor="' + anc + '" font-size="18" font-weight="700" fill="' + (targetR > 0 ? '#2ba899' : (targetR < 0 ? '#d84a30' : '#333')) + '" font-family="Barlow Condensed,Arial">' + (targetR / div).toFixed(2) + '</text>';
     }
     var n = pt(fOf(actualR), r - 14);
