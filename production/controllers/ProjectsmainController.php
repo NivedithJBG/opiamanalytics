@@ -4917,6 +4917,21 @@ class ProjectsmainController extends Controller
     // Days from the cycle base to the projected project end = the SCHEDULE duration (current Gantt,
     // delays included), always (user 2026-12-12), longer or shorter than the contract duration.
     // The contract duration is used only when the project has no scheduled activities yet.
+    // Schedule duration in days (user 2026-12-13): first activity start to last activity end on the Gantt.
+    // Project Overhead (unit Days) takes this as its quantity. Null when nothing is scheduled.
+    public static function cfScheduleDays($pid)
+    {
+        $r = Yii::$app->db->createCommand(
+            "SELECT MIN(s.start_date) a, MAX(DATE_ADD(s.start_date, INTERVAL GREATEST(COALESCE(s.duration, 1), 1) - 1 DAY)) b
+             FROM scheduleactivities s
+             WHERE s.projectId = :p AND s.status = 0 AND s.quantity > 0
+               AND s.start_date IS NOT NULL AND s.start_date <> '0000-00-00'
+               AND s.iow_group_id IN (SELECT iow_group_id FROM iow_group_order WHERE project_id = :p2)",
+            [':p' => (int)$pid, ':p2' => (int)$pid])->queryOne();
+        if (!$r || !$r['a'] || !$r['b']) return null;
+        return (int)round((strtotime(substr($r['b'], 0, 10)) - strtotime(substr($r['a'], 0, 10))) / 86400) + 1;
+    }
+
     public static function cfEffectiveDuration($pid, $base, $duration)
     {
         $end = Yii::$app->db->createCommand(
@@ -6356,9 +6371,11 @@ class ProjectsmainController extends Controller
             $to = $k === $n ? $grid['total'] - 1 : $gB[$k];
             return max(0, $to - $from + 1);
         };
+        $schedDays = self::cfScheduleDays($pid);
         foreach ($ohRows as $o) {
             $rate = (float)$o['rate']; $qty = (float)$o['quantity'];
             $perDay = in_array(strtolower(trim((string)$o['unit'])), ['day', 'days', 'dys', 'dy'], true);
+            if ($perDay && $schedDays) $qty = (float)$schedDays;   // overhead days = schedule duration (user 2026-12-13)
             for ($k = 1; $k <= $n; $k++) {
                 $bars[$k] += $perDay ? $rate * $cycDays($k) : ($duration > 0 ? $qty * $rate * $cycDays($k) / $duration : 0);
                 $oq = (float)($qtd['qtd_rate_' . $o['wan_id']] ?? 0);
