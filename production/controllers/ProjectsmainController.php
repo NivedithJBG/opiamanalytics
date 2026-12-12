@@ -6542,7 +6542,7 @@ class ProjectsmainController extends Controller
         foreach (($est['sections'] ?? []) as $sec) foreach (($sec['items'] ?? []) as $it) {
             if (!empty($it['sched_id'])) continue;
             $actual += (float)($it['a_amount'] ?? $it['amount'] ?? 0);
-            foreach (($it['resources'] ?? []) as $rr) if (!empty($rr['has_actual'])) $hasReal = true;
+            if (abs((float)($it['a_amount'] ?? 0) - (float)($it['amount'] ?? 0)) > 0.5) $hasReal = true;
         }
         return ['error' => 'No', 'estimated' => round($estimated, 2), 'actual' => round($actual, 2), 'has_actual' => $hasReal];
     }
@@ -8525,8 +8525,6 @@ class ProjectsmainController extends Controller
             $scActualUnitCost = $mbQty > 0 ? $mbAmount / $mbQty : null;
             $actualUnitCostTotal = 0.0;
             $schedQty = (float)($sa['quantity'] ?? 0);
-            // Estimate-only rows (Project Overhead): no Gantt quantity; per unit = 1 (user 2026-12-13).
-            if (!$actid && $actQty > 0) $schedQty = $actQty;
             $ratio    = ($schedQty > 0) ? $actQty / $schedQty : 0.0;
 
             // Support Resources' Actual Consumption = Actual Project Duration
