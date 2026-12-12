@@ -3523,8 +3523,8 @@ function _cfRoiDialSvg(target, percent){
         return '<path d="M' + p1[0] + ',' + p1[1] + ' A' + r + ',' + r + ' 0 0,1 ' + p2[0] + ',' + p2[1] + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '" stroke-linecap="butt"/>';
     }
     // Base dial arc: uniform dark blue-grey
-    var arcPath = arc(0, 1, '#3a4a5f');
-    var targetF = maxV > 0 ? Math.max(0, Math.min(1, target / maxV)) : 0.5;
+    var arcPath = arc(0, 0.5, '#3a4a5f') + arc(0.5, 1, '#13705f');   // target at the centre: left grey, right deep blue-green (user 2026-12-12)
+    var targetF = 0.5;
     var ta = Math.PI * (1 - targetF);
     var tr1 = r - sw / 2 - 3, tr2 = r + sw / 2 + 3;
     var tx1 = (cx + tr1 * Math.cos(ta)).toFixed(1), ty1 = (cy - tr1 * Math.sin(ta)).toFixed(1);
@@ -3534,7 +3534,7 @@ function _cfRoiDialSvg(target, percent){
     // Gap arc: colored based on performance. ROI:
     // - Blue-green if percent > target (good - higher ROI), orange-red if less
     var gapCol = percent < target ? '#d84a30' : '#2ba899';
-    var gapPath = (target > 0) ? (f < targetF ? arc(f, targetF, gapCol) : arc(targetF, f, gapCol)) : '';
+    var gapPath = '';   // halves show above/below target (user 2026-12-12)
     var nr = r - 14, na = Math.PI * (1 - f);
     var nx = (cx + nr * Math.cos(na)).toFixed(1), ny = (cy - nr * Math.sin(na)).toFixed(1);
     var svg = '<svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;">'
@@ -3544,6 +3544,8 @@ function _cfRoiDialSvg(target, percent){
         + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
         + '<text x="' + cx + '" y="' + (cy - 22) + '" text-anchor="middle" font-size="26" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + percent.toFixed(2) + '%</text>'
+        + '<text x="' + (cx - r) + '" y="' + (cy + 15) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">0%</text>'
+        + '<text x="' + (cx + r) + '" y="' + (cy + 15) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + maxV.toFixed(2) + '%</text>'
         + '</svg>';
     return '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:6px;">' + svg + '</div>';
 }
@@ -3560,10 +3562,7 @@ function _cfDrawRoiDial(){
     var needleCol = (s.percent / maxV) <= 0.5 ? '#b5540a' : '#00838f';
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + _cfRoiDialSvg(s.target, s.percent)
-        + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + s.percent.toFixed(2) + '%</span>'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + targetCell + '</span>'   // projected, not editable (user 2026-12-12)
-        + '</div>'
+        + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:17px;font-weight:700;color:#000;line-height:1.1;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + (+s.target || 0).toFixed(2) + '%</div>'   // actual is in the dial; target below it (user 2026-12-12)
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
 
