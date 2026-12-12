@@ -3291,7 +3291,14 @@ class ProjectsmainController extends Controller
         Yii::$app->response->format = $fmt;
         $start = $w['cycles'][0]['start_date'] ?? null;
         if (!$start) $start = substr((string)Yii::$app->db->createCommand("SELECT start_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar(), 0, 10) ?: date('Y-m-d');
+        self::$cfTiStartCache[$pid] = substr($start, 0, 10);
         return $cache[$pid] = (float)$this->_cfFlowGroups($pid, date('Y-m-d', strtotime(substr($start, 0, 10) . ' -1 day')), true)['bank'];
+    }
+    private static $cfTiStartCache = [];
+    private function _cfTiStart($pid)
+    {
+        if (!isset(self::$cfTiStartCache[$pid])) $this->_cfTiBase($pid);
+        return self::$cfTiStartCache[$pid] ?? null;
     }
 
     private function _cfProjectedAvgInvestment($pid, $w = null, $allProjected = false)
@@ -3320,13 +3327,20 @@ class ProjectsmainController extends Controller
                UNION SELECT date(date) FROM journalvoucher WHERE project_id=:p2) t
              WHERE d IS NOT NULL AND d > '1900-01-01' AND d <= :to ORDER BY d", [':p1' => $pid, ':p2' => $pid, ':to' => $asOf]
         )->queryColumn();
+        // Same basis as the targets (user 2026-12-12): Total Investment = cost paid out - cash received,
+        // from the start of the first billing cycle (money tied up before the project not counted).
+        $start = $this->_cfTiStart($pid);
+        if ($start && $start <= $asOf) {
+            $dates = array_values(array_filter($dates, function($d) use ($start) { return $d > $start; }));
+            array_unshift($dates, $start);
+        } elseif ($start) $dates = [];
         if (!$dates) return ['avg' => null, 'from' => null];
         $sum = 0.0; $days = 0;
         $end = strtotime($asOf) + 86400;   // the last day counts as a full day
         foreach ($dates as $i => $d) {
             $next = isset($dates[$i + 1]) ? strtotime($dates[$i + 1]) : $end;
             $w = max(0, (int)round(($next - strtotime($d)) / 86400));
-            $sum += $this->_cfFlowGroups($pid, $d)['ti'] * $w;
+            $sum += $this->_cfTiActual($pid, $d) * $w;
             $days += $w;
         }
         return ['avg' => $days ? round($sum / $days, 2) : null, 'from' => $dates[0]];
