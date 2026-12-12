@@ -1673,8 +1673,32 @@ function _cfShowNetInvCycles(cycles, info){
     var avgFrom = info && info.avg_from ? new Date(info.avg_from + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }) : '';
     // Funded by: bank overdraft + cash received beyond cost (GST, margin, net of
     // withheld) = Total Investment today.
+    // Made up of (user 2026-12-12): what a cycle's projected investment consists of, just before
+    // the client's payment. Pick the cycle from the list; defaults to the current cycle.
+    function madeBody(k){
+        var m = info && info.made && info.made[k]; if (!m) return '<div style="text-align:center;color:#5a6e8c;">-</div>';
+        var L = function(v){ return ((+v || 0) / 100000).toFixed(2); };
+        var row = function(lbl, v, st){ return '<div style="display:flex;justify-content:space-between;gap:6px;' + (st || '') + '"><span>' + lbl + '</span><span>' + L(v) + '</span></div>'; };
+        var gap = (+m.cost || 0) - (+m.billed || 0);
+        return row('Cost paid out', m.cost)
+            + row('Less: bills paid by client', -(+m.billed || 0))
+            + row('= ' + (gap >= 0 ? 'Cost not yet covered by bills' : 'Margin received'), gap, 'border-top:1px dashed #b8c2d3;margin-top:2px;padding-top:2px;font-weight:600;')
+            + row('Withheld by client (TDS, retention)', m.withheld)
+            + row('Advance recovery + interest', m.adv_rec)
+            + (Math.abs(+m.before || 0) >= 1 ? row('Drawn before today', m.before) : '')
+            + row('Total Investment', Math.max(0, +m.total || 0), 'border-top:1px solid #b8c2d3;margin-top:3px;padding-top:3px;font-weight:700;');
+    }
+    $(document).off('change.cfmade').on('change.cfmade', '#cf-ni-made-sel', function(){ $('#cf-ni-made-body').html(madeBody(+this.value)); });
     function fundBox(){
-        return '';   // the old Total Investment funding split no longer applies (user 2026-12-12)
+        if (info && info.made) {
+            var curK = 1; cycles.forEach(function(c, i){ if (c.current) curK = i + 1; });
+            var opts = cycles.map(function(c, i){ return '<option value="' + (i + 1) + '"' + (i + 1 === curK ? ' selected' : '') + '>' + c.name + '</option>'; }).join('');
+            return '<div style="border:1px solid #dde2e9;border-radius:6px;padding:8px 10px;font-size:12px;color:#111;">'
+                + '<div style="font-size:12px;font-weight:700;color:#081142;text-transform:uppercase;letter-spacing:.3px;text-align:center;margin-bottom:4px;">Made up of (L)</div>'
+                + '<div style="text-align:center;margin-bottom:5px;"><select id="cf-ni-made-sel" style="font-size:12px;padding:1px 4px;">' + opts + '</select> <span style="color:#5a6e8c;">projected</span></div>'
+                + '<div id="cf-ni-made-body">' + madeBody(curK) + '</div></div>';
+        }
+        return '';
         var f = info && info.funding; if (!f) return '';
         var L = function(v){ return ((+v || 0) / 100000).toFixed(2); };
         var row = function(lbl, v, b){ return '<div style="display:flex;justify-content:space-between;gap:6px;' + (b ? 'border-top:1px solid #b8c2d3;margin-top:3px;padding-top:3px;font-weight:700;' : '') + '"><span>' + lbl + '</span><span>' + L(v) + '</span></div>'; };

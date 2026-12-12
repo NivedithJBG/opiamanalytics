@@ -3256,13 +3256,23 @@ class ProjectsmainController extends Controller
         $b = $this->actionCfbankprojection();
         Yii::$app->response->format = $fmt;
         $opening = $this->_cfTiBase($pid);
-        $prev = (float)($b['bank_now'] ?? $opening); $by = [];
+        $prev = (float)($b['bank_now'] ?? $opening); $by = []; $made = [];
+        // What each cycle's investment is made up of (user 2026-12-12), up to just before its payment:
+        // investment = drawn before today + (cost paid out - bills paid) + withheld (TDS, retention)
+        //            + advance recovery and interest.
+        $before = $opening - $prev; $costCum = 0.0; $grossPaid = 0.0; $withheld = 0.0; $advRec = 0.0;
         foreach (($b['cycles'] ?? []) as $c) {
             $low = $prev - (float)$c['cost'] - (float)($c['adv'] ?? 0) - (float)($c['od_int'] ?? 0);
             $by[(int)$c['cycle']] = max(0.0, $opening - $low);
+            $costCum += (float)$c['cost'] + (float)($c['adv'] ?? 0) + (float)($c['od_int'] ?? 0);
+            $made[(int)$c['cycle']] = ['before' => round($before, 2), 'cost' => round($costCum, 2), 'billed' => round($grossPaid, 2),
+                'withheld' => round($withheld, 2), 'adv_rec' => round($advRec, 2), 'total' => round($opening - $low, 2)];
+            $grossPaid += (float)$c['gross'];
+            $withheld += (float)$c['tds'] + (float)$c['ret'] - (float)($c['ret_rel'] ?? 0);
+            $advRec += (float)$c['mob'] + (float)$c['mob_int'] + (float)$c['oadv'] + (float)$c['oadv_int'];
             $prev = (float)$c['bal'];
         }
-        return $cache[$pid] = ['opening' => $opening, 'by_cycle' => $by, 'bank_now' => (float)($b['bank_now'] ?? $opening)];
+        return $cache[$pid] = ['opening' => $opening, 'by_cycle' => $by, 'made' => $made, 'bank_now' => (float)($b['bank_now'] ?? $opening)];
     }
     private function _cfTiActual($pid, $upto = null)
     {
@@ -3925,7 +3935,7 @@ class ProjectsmainController extends Controller
         $funding['withheld'] = round(-$withheld, 2);
         $funding['margin'] = round($funding['received'] - $funding['gst'] - $funding['parties'] - $funding['withheld'], 2);
         return json_encode(['error' => 'No', 'cycles' => $cycles, 'adv_target' => $advTarget, 'current_cycle' => $cur,
-                            'avg_ti' => $this->_cfProjectedAvgInvestment($pid, $w), 'avg_from' => null, 'funding' => $funding, 'history' => $history, 'history_ti' => $historyTi]);
+                            'avg_ti' => $this->_cfProjectedAvgInvestment($pid, $w), 'avg_from' => null, 'funding' => $funding, 'made' => $this->_cfTiProjection($pid)['made'], 'history' => $history, 'history_ti' => $historyTi]);
 
         $allRows = $this->_cfNetInvestmentPerCycleRows($pid);
         $rows = array_values(array_filter($allRows, function($r) { return $r['name'] !== 'Current'; }));
