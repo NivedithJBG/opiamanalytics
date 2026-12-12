@@ -4195,7 +4195,8 @@ function _cfDrawBankDial(){
     // half the needle is currently pointing into (grey up to target,
     // orange beyond).
     var needleCol = availedRupees < 0 ? '#d84a30' : '#2ba899';
-    var dial = _cfBankPosDialSvg(+s.target || 0, availedRupees, !!s.hasTarget, s.odLimit, s.posMax);
+    // Yellow strip = projected bank balance at the project end (user 2026-12-12), not the cycle target.
+    var dial = _cfBankPosDialSvg(+s.closingBal || 0, availedRupees, s.closingBal !== null && s.closingBal !== undefined, s.odLimit, s.posMax);
     var tCol = (+s.target || 0) < 0 ? '#c9b400' : '#2ecc71';
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + dial.html
