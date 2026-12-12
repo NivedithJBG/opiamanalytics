@@ -3236,6 +3236,27 @@ class ProjectsmainController extends Controller
     // Average investment in the project from its first transaction to today: the
     // Total Investment after each transaction date, weighted by the number of days
     // it stayed at that value (until the next transaction date, or today).
+    // Average Investment over the whole project (user 2026-12-12): each cycle's Total Investment just
+    // before the client's payment (Advances and Deposits + Bills Receivable at cost + WIP since the bill),
+    // actual for completed cycles, projected for the current and later cycles, weighted by cycle days.
+    // Changes as each cycle is completed and its actual replaces the projection.
+    private function _cfProjectedAvgInvestment($pid, $w = null)
+    {
+        if ($w === null) { $w = $this->actionCfwipcycles(); Yii::$app->response->format = \yii\web\Response::FORMAT_RAW; }
+        $cur = (int)($w['current_cycle'] ?? 0);
+        $adv = 100000 * (float)Yii::$app->db->createCommand(
+            "SELECT target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key = 'investments_target'", [':p' => $pid])->queryScalar();
+        $sumW = 0.0; $sumD = 0;
+        foreach (($w['cycles'] ?? []) as $c) {
+            $days = max(1, (int)round((strtotime($c['end_date']) - strtotime($c['start_date'] ?? $c['end_date'])) / 86400) + 1);
+            $v = (int)$c['cycle'] < $cur
+                ? (float)$this->_cfFlowGroups($pid, date('Y-m-d', strtotime($c['end_date'] . ' -1 day')))['ti']
+                : $adv + (float)($c['br_cost'] ?? 0) + (float)($c['wip_tail'] ?? 0);
+            $sumW += $v * $days; $sumD += $days;
+        }
+        return $sumD ? $sumW / $sumD : null;
+    }
+
     private function _cfAverageInvestment($pid, $asOf = null)
     {
         $asOf = $asOf ?: date('Y-m-d');
@@ -3616,8 +3637,8 @@ class ProjectsmainController extends Controller
         if (!$projuser) { return json_encode(['error' => 'No project selected']); }
         $pid = (int)$projuser->projectid;
         // Agreed cashflow rules: Total Investment = Advances and Deposits + WIP (= money tied up).
-        $avg = $this->_cfAverageInvestment($pid);   // shown at the top right of the dial (user 2026-12-12)
-        return json_encode(['error' => 'No', 'total' => round($this->_cfFlowGroups($pid)['ti'], 2), 'average' => $avg['avg'] !== null ? round((float)$avg['avg'], 2) : null]);
+        $avg = $this->_cfProjectedAvgInvestment($pid);   // shown at the top right of the dial (user 2026-12-12)
+        return json_encode(['error' => 'No', 'total' => round($this->_cfFlowGroups($pid)['ti'], 2), 'average' => $avg !== null ? round($avg, 2) : null]);
 
         $total = $this->_cfNetInvestmentAsOf($pid, null);
 
@@ -3855,7 +3876,7 @@ class ProjectsmainController extends Controller
         $funding['withheld'] = round(-$withheld, 2);
         $funding['margin'] = round($funding['received'] - $funding['gst'] - $funding['parties'] - $funding['withheld'], 2);
         return json_encode(['error' => 'No', 'cycles' => $cycles, 'adv_target' => $advTarget, 'current_cycle' => $cur,
-                            'avg_ti' => $avg['avg'], 'avg_from' => $avg['from'], 'funding' => $funding, 'history' => $history, 'history_ti' => $historyTi]);
+                            'avg_ti' => $this->_cfProjectedAvgInvestment($pid, $w), 'avg_from' => null, 'funding' => $funding, 'history' => $history, 'history_ti' => $historyTi]);
 
         $allRows = $this->_cfNetInvestmentPerCycleRows($pid);
         $rows = array_values(array_filter($allRows, function($r) { return $r['name'] !== 'Current'; }));
