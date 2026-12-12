@@ -1573,7 +1573,7 @@ function _cfNetInvAvgLinesHtml(cycles, info){
     pts.push({ end_date: today, act: nowAct, tgt: cur ? +cur.target || 0 : undefined, actual: true, current: true });
     (cycles || []).forEach(function(c){ if (!c.current && (c.end_date || '') > today) pts.push({ end_date: c.end_date, tgt: +c.target || 0 }); });
     var over = cur && nowAct !== null && nowAct > (+cur.target || 0);
-    return _cfBankTiLinesSvg(pts, [ { key: 'tgt', col: '#3a4a5f', name: 'Projected Investment' },
+    return _cfBankTiLinesSvg(pts, [ { key: 'tgt', col: '#2f6fd0', name: 'Projected Investment' },   // blue, not black (user 2026-12-12)
                                      { key: 'act', col: over ? '#d84a30' : '#2ba899', name: 'Actual Investment' } ], { slot: 64, fitW: window.innerWidth - 80 - 300, smooth: true, yScale: 1.8 });   // smoother, flatter line (user 2026-12-12)   // 300: the side panel
 }
 function _cfNetInvCycleBarsHtml(cyc){
@@ -1684,7 +1684,7 @@ function _cfShowNetInvCycles(cycles, info){
         + '<button id="cf-netinv-breakdown-close" style="background:none;border:none;font-size:20px;cursor:pointer;color:#fff;line-height:1;">&times;</button>'
         + '</div>'
         + '<div style="flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:8px 16px 0;font-family:Barlow Condensed,Arial;font-size:12px;color:#111;">'
-        + '<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#3a4a5f;margin-right:5px;vertical-align:middle;"></span>Projected Investment</span>'
+        + '<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2f6fd0;margin-right:5px;vertical-align:middle;"></span>Projected Investment</span>'
         // One dot for the actual, in its present colour: green below the target average, red otherwise.
         + '<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + (function(){ var c = cycles.filter(function(x){ return x.current; })[0]; return c && c.actual !== null && +c.actual > +c.target ? '#d84a30' : '#2ba899'; })() + ';margin-right:5px;vertical-align:middle;"></span>Actual Investment</span>'
         + '</div>'
