@@ -3309,11 +3309,43 @@ function _cfContribMarginDialSvg(target, percent, valueLabel){
     return '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:6px;">' + svg + '</div>';
 }
 
+// Contribution Margin dial (user 2026-12-13), like Project Expenditure: plain grey dial, yellow strip = planned
+// cumulative margin up to the coming bill with income, needle = actual; tips = lowest planned (can be below 0
+// while set-up costs come before income) and the whole project's planned margin. No pencil.
+function _cfCmPlainDialSvg(actualCr, targetCr, loCr, hiCr){
+    var span = (hiCr - loCr) || 1, F = function(v){ return Math.max(0, Math.min(1, (v - loCr) / span)); };
+    var f = F(actualCr), tf = F(targetCr);
+    var cx = 105, cy = 82, r = 76, sw = 15;
+    function ptF(fr){ var a = Math.PI * (1 - fr); return [(cx + r * Math.cos(a)).toFixed(1), (cy - r * Math.sin(a)).toFixed(1)]; }
+    var p1 = ptF(0), p2 = ptF(1);
+    var ta = Math.PI * (1 - tf), tr1 = r - sw / 2, tr2 = r + sw / 2;
+    var tx1 = (cx + tr1 * Math.cos(ta)).toFixed(1), ty1 = (cy - tr1 * Math.sin(ta)).toFixed(1), tx2 = (cx + tr2 * Math.cos(ta)).toFixed(1), ty2 = (cy - tr2 * Math.sin(ta)).toFixed(1);
+    var nr = r - 14, na = Math.PI * (1 - f), nx = (cx + nr * Math.cos(na)).toFixed(1), ny = (cy - nr * Math.sin(na)).toFixed(1);
+    var T = function(x, y, t, sz, col){ return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-size="' + sz + '" font-weight="700" fill="' + col + '" font-family="Barlow Condensed,Arial">' + t + '</text>'; };
+    return '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:6px;"><svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" style="display:block;overflow:visible;">'
+        + '<path d="M' + p1[0] + ',' + p1[1] + ' A' + r + ',' + r + ' 0 0,1 ' + p2[0] + ',' + p2[1] + '" fill="none" stroke="#3a4a5f" stroke-width="' + sw + '"/>'
+        + '<line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#000" stroke-width="8"/><line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#ffff00" stroke-width="6"/>'
+        + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
+        + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
+        + T(cx, cy - 30, actualCr.toFixed(2), 24, '#000') + T(cx, cy - 14, 'Crores', 14, '#5a5a5a')
+        + T(cx - r, cy + 17, loCr.toFixed(2), 18, '#333') + T(cx + r, cy + 17, hiCr.toFixed(2), 18, '#333')
+        + '</svg></div>';
+}
 function _cfDrawContribMarginDial(){
     var el = document.getElementById('cf-contribmargin');
     if (!el) return;
     el.style.justifyContent = 'center';
     var s = _cfContribMarginState;
+    if (s.plan) {
+        el.style.cursor = 'pointer'; el.title = 'Click to see the cumulative Contribution Margin by cycle';
+        var p = s.plan, lo = 0; (p.plan || []).forEach(function(q){ lo = Math.min(lo, +q.cum || 0); }); lo = Math.min(lo, +s.value || 0);
+        var dt = p.target_date ? new Date(p.target_date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }) : '';
+        el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
+            + _cfCmPlainDialSvg((+s.value || 0) / 1e7, (+p.target || 0) / 1e7, lo / 1e7, Math.max(+p.full || 0, 1) / 1e7)
+            + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:15px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target' + (dt ? ' to ' + dt : '') + ': <b>' + ((+p.target || 0) / 1e7).toFixed(2) + '</b></div>'
+            + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
+        return;
+    }
     var fmt = _cfFmtMoney(s.value); // s.value is already raw rupees
     var divisor = fmt.unit === 'Crores' ? 10000000 : 100000;
     var targetCell = s.editing
@@ -3326,7 +3358,7 @@ function _cfDrawContribMarginDial(){
         + _cfContribMarginDialSvg(s.target, s.percent, valueLabel)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
         + '<span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + s.percent.toFixed(2) + '%</span>'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + targetCell + ' <button class="cf-contribmargin-pencil" title="Edit Target" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;">&#9998;</button></span>'
+        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + targetCell + '</span>'   // no pencil (user 2026-12-13)
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
@@ -3335,9 +3367,8 @@ function renderCfContribMarginDial(){
     var gen = _cfLoadGen;
     _cfContribMarginState = { target: 0, value: 0, percent: 0, editing: false };
     _cfDrawContribMarginDial();
-    _cfFetchTarget('contribution_margin_target', function(d){
-        if (gen === _cfLoadGen) { _cfContribMarginState.target = +d.target || 0; _cfDrawContribMarginDial(); }
-    });
+    _cfQueueAjax({ type: 'POST', url: '../projectsmain/cfcontribmarginplan', dataType: 'json',
+        success: function(d){ if (gen === _cfLoadGen && d && d.error === 'No') { _cfContribMarginState.plan = d; _cfDrawContribMarginDial(); } } });
     _cfQueueAjax({
         type: 'POST', url: '../projectsmain/cfcontributionmargin', dataType: 'json',
         success: function(d){
@@ -3350,6 +3381,12 @@ function renderCfContribMarginDial(){
     });
 }
 
+$(document).on('click', '#cf-contribmargin', function(){
+    var d = _cfContribMarginState && _cfContribMarginState.plan; if (!d) return;
+    _cfShowContractIncomeBreakdown([], 0, 0, []);
+    window._cfContractIncomeBreakdownState.cm = d;
+    _cfRedrawContractIncomeBreakdown();
+});
 $(document).on('click', '.cf-contribmargin-pencil', function(e){
     e.preventDefault(); e.stopPropagation();
     var s = _cfContribMarginState;
@@ -5381,6 +5418,21 @@ function _cfContractIncomeCumLinesHtml(accounts, cycles){
 function _cfRedrawContractIncomeBreakdown(){
     var s = window._cfContractIncomeBreakdownState;
     if (!s) return;
+    if (s.cm) {   // Contribution Margin popup (user 2026-12-13): cumulative line chart, actual and planned, after each bill
+        var cm = s.cm, pts = [];
+        (cm.plan || []).forEach(function(q){ pts.push({ end_date: q.date, prj: +q.cum || 0 }); });
+        (cm.actual || []).forEach(function(q){ var hit = pts.filter(function(x){ return x.end_date === q.date; })[0]; if (hit) hit.act = +q.cum || 0; else pts.push({ end_date: q.date, act: +q.cum || 0 }); });
+        pts.sort(function(a, b){ return a.end_date < b.end_date ? -1 : 1; });
+        $('#cf-ci-breakdown-win span').first().text('Contribution Margin — Cumulative by Cycle');
+        $('#cf-ci-breakdown-unit').html('<span style="font-weight:700;color:#251840;">Cumulative Contribution Margin (Crores)</span>'
+            + '<span style="margin-left:14px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#0d3f7a;margin-right:4px;vertical-align:middle;"></span>Actual</span>'
+            + '<span style="margin-left:10px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#b5540a;margin-right:4px;vertical-align:middle;"></span>Planned</span>'
+            + '<span style="float:right;font-weight:700;color:#b5540a;">Actual: ' + ((+cm.now || 0) / 1e7).toFixed(2) + ' Cr &nbsp; Planned total: ' + ((+cm.full || 0) / 1e7).toFixed(2) + ' Cr</span>');
+        $('#cf-ci-breakdown-chart').html(pts.length ? _cfBankTiLinesSvg(pts, [ { key: 'act', col: '#0d3f7a', name: 'Actual cumulative Contribution Margin' },
+                                                                              { key: 'prj', col: '#b5540a', name: 'Planned cumulative Contribution Margin' } ], { fitW: window.innerWidth - 80, cr: true })
+                                                : '<div style="padding:20px;color:#8a94a3;font-size:12px;text-align:center;">No data yet</div>');
+        return;
+    }
     if (s.cycles) {
         var tot = s.cycles.reduce(function(t, c){ return t + (+c.revenue || 0); }, 0);
         var lk = function(v){ return (v / 10000000).toFixed(2); };
