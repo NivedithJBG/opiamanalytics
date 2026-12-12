@@ -4119,7 +4119,7 @@ class ProjectsmainController extends Controller
     //   (Advances and Deposits target + Bills Receivable at cost + WIP since the bill);
     //   billing and margin are scaled to exactly a year (x 365 / the year's days).
     //   Capital Efficiency = billing / Average Investment; ROI % = margin / Average Investment x 100.
-    // Targets = the average of the years, weighted by each year's Average Investment.
+    // Targets = the average of the years.
     private function _cfProjectedEffTargets($pid)
     {
         $w = $this->actionCfwipcycles(); Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
@@ -4140,21 +4140,17 @@ class ProjectsmainController extends Controller
                 $years[$y]['days'] += $days;
             }
         }
-        $ce = []; $ro = []; $out = []; $sRev = 0.0; $sCm = 0.0; $sAvg = 0.0;
+        $ce = []; $ro = []; $out = [];
         foreach ($years as $y) {
             $avg = $y['days'] ? $y['ti_w'] / $y['days'] : 0; $k = 365 / max(1, $y['days']);   // scaled to exactly a year
             $rev = $y['rev'] * $k; $cm = ($y['rev'] - $y['cost']) * $k;
             $row = ['year' => $y['year'], 'days' => $y['days'], 'billing' => round($y['rev'], 2), 'cost' => round($y['cost'], 2),
                     'avg_investment' => round($avg, 2), 'cap_eff' => $avg > 0 ? round($rev / $avg, 2) : null, 'roi' => $avg > 0 ? round($cm / $avg * 100, 2) : null];
             if ($row['cap_eff'] !== null) { $ce[] = $row['cap_eff']; $ro[] = $row['roi']; }
-            $sRev += $rev; $sCm += $cm; $sAvg += $avg;
             $out[] = $row;
         }
         return ['years' => $out, 'avg' => (float)$this->_cfProjectedAvgInvestment($pid, $w, true),
-                // Average of the years weighted by each year's investment (user 2026-12-12): a year with
-                // almost nothing invested (the bank back near its opening balance) would otherwise give
-                // a huge ratio. = sum of yearly billing (margin) / sum of yearly Average Investment.
-                'cap_eff' => $sAvg > 0 ? $sRev / $sAvg : null, 'roi' => $sAvg > 0 ? $sCm / $sAvg * 100 : null];
+                'cap_eff' => $ce ? array_sum($ce) / count($ce) : null, 'roi' => $ro ? array_sum($ro) / count($ro) : null];
     }
 
     // Days from the first transaction to today: actuals are scaled to a year with it (365 / days).

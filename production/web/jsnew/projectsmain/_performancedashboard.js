@@ -3460,7 +3460,7 @@ function renderCfCapEffDial(){
             if (gen !== _cfLoadGen || !d || d.error !== 'No') return;
             _cfCapEffState.value = d.value === null || d.value === undefined ? null : +d.value;
             if (d.target !== null && d.target !== undefined) _cfCapEffState.target = +d.target;
-            _cfCapEffState.tipT = 'Target per year = average of the project years, weighted by their investment:' + (d.years || []).map(function(y){ return '\nYear ' + y.year + ': billing ' + (y.billing / 100000).toFixed(2) + ' L / Avg Investment ' + (y.avg_investment / 100000).toFixed(2) + ' L = ' + (y.cap_eff === null ? '-' : y.cap_eff.toFixed(2)) + ' (ROI ' + (y.roi === null ? '-' : y.roi.toFixed(2)) + '%)' + (y.days < 365 ? ' [' + y.days + ' days, scaled to a year]' : ''); }).join('');
+            _cfCapEffState.tipT = 'Target per year = average of the project years:' + (d.years || []).map(function(y){ return '\nYear ' + y.year + ': billing ' + (y.billing / 100000).toFixed(2) + ' L / Avg Investment ' + (y.avg_investment / 100000).toFixed(2) + ' L = ' + (y.cap_eff === null ? '-' : y.cap_eff.toFixed(2)) + ' (ROI ' + (y.roi === null ? '-' : y.roi.toFixed(2)) + '%)' + (y.days < 365 ? ' [' + y.days + ' days, scaled to a year]' : ''); }).join('');
             _cfCapEffState.tip = 'Actual per year: Contract Income (scaled to a year) ' + ((+d.contract_income || 0) / 100000).toFixed(2) + ' L / Average Investment to date ' + ((+d.average_investment || 0) / 100000).toFixed(2) + ' L\n' + _cfCapEffState.tipT;
             _cfDrawCapEffDial();
         } });
