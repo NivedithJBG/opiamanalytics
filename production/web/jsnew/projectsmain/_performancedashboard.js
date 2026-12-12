@@ -1312,9 +1312,10 @@ function renderCfBars(){
 // via cfsavetarget/cfgettarget.
 var _cfInvestState = { target: 0, actual: 0, editing: false };
 
-function _cfInvestDialSvg(target, actual, aboveGood, tiMode){   // tiMode: Total Investment (user 2026-12-12): target value at the strip, gap orange-red above the target, blue-green below
+function _cfInvestDialSvg(target, actual, aboveGood, tiMode, maxCrIn){   // tiMode: Total Investment (user 2026-12-12): target value at the strip, gap orange-red above the target, blue-green below
     var targetCr = _cfEnteredToRupees(target) / 10000000;
     var maxV = targetCr > 0 ? targetCr * 2 : 1;
+    if (tiMode && maxCrIn > 0) maxV = Math.max(maxCrIn, targetCr);   // full dial = maximum projected investment (user 2026-12-12)
     var f = Math.max(0, Math.min(1, actual / maxV));
     var cx = 105, cy = 82, r = 76, sw = 15;
     function ptF(fr){ var a = Math.PI * (1 - fr); return [(cx + r * Math.cos(a)).toFixed(1), (cy - r * Math.sin(a)).toFixed(1)]; }
@@ -1325,7 +1326,7 @@ function _cfInvestDialSvg(target, actual, aboveGood, tiMode){   // tiMode: Total
     }
     // Base dial arc: uniform dark blue-grey
     var arcPath = arc(0, 1, '#3a4a5f');
-    var targetF = 0.5;
+    var targetF = tiMode ? Math.max(0, Math.min(1, targetCr / maxV)) : 0.5;
     var ta = Math.PI * (1 - targetF);
     var tr1 = r - sw / 2 - 3, tr2 = r + sw / 2 + 3;
     var tx1 = (cx + tr1 * Math.cos(ta)).toFixed(1), ty1 = (cy - tr1 * Math.sin(ta)).toFixed(1);
@@ -1352,7 +1353,7 @@ function _cfInvestDialSvg(target, actual, aboveGood, tiMode){   // tiMode: Total
         + arcPath
         + gapPath
         + targetLine
-        + (tiMode && targetCr > 0 ? '<text x="' + cx + '" y="' + (cy - r - sw / 2 - 6).toFixed(1) + '" text-anchor="middle" font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">' + (targetCr * divisor).toFixed(2) + '</text>' : '')
+        + (tiMode && targetCr > 0 ? (function(){ var lr = r + sw / 2 + 6, lx = cx + lr * Math.cos(ta), ly = cy - lr * Math.sin(ta), anc = lx < cx - 12 ? 'end' : (lx > cx + 12 ? 'start' : 'middle'); return '<text x="' + lx.toFixed(1) + '" y="' + (ly - (anc === 'middle' ? 2 : 0)).toFixed(1) + '" text-anchor="' + anc + '"'; })() + ' font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">' + (targetCr * divisor).toFixed(2) + '</text>' : '')
         + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
         + '<text x="' + cx + '" y="' + (cy - 30) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + (actual * divisor).toFixed(2) + '</text>'
@@ -1444,7 +1445,7 @@ function _cfDrawNetInvDial(){
     // Current cycle: needle = actual, yellow band = target; above target green-blue, below red-orange.
     var needleCol = s.actual > targetCr ? '#d84a30' : '#2ba899';   // more tied up than planned = orange-red
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
-        + _cfInvestDialSvg(s.target, s.actual, false, true)
+        + _cfInvestDialSvg(s.target, s.actual, false, true, (+s.maxRupees || 0) / 10000000)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
         + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (s.actual * divisor).toFixed(2) + '</span></span>'
         + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: <span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + (targetCr * divisor).toFixed(2) + '</span></span>'
@@ -1461,6 +1462,7 @@ function renderCfNetInvDial(){
     function setTarget(){
         if (gen !== _cfLoadGen || advT === null || wipT === null) return;
         _cfNetInvState.target = advT + wipT / 100000;
+        _cfNetInvState.maxRupees = advT * 100000 + (+_cfNetInvState.peakMaxRupees || 0);
         _cfDrawNetInvDial();
     }
     _cfFetchTarget('investments_target', function(d){ advT = +d.target || 0; setTarget(); });
@@ -1469,6 +1471,8 @@ function renderCfNetInvDial(){
     var peakOf = function(d){
         var cs = (d && d.cycles) || [], cur = +d.current_cycle || 0;
         var c = cs.filter(function(x){ return +x.cycle === cur; })[0] || cs[0];
+        var mx = 0; cs.forEach(function(x){ mx = Math.max(mx, (+x.br_cost || 0) + (+x.wip_tail || 0)); });
+        _cfNetInvState.peakMaxRupees = mx;
         return c ? (+c.br_cost || 0) + (+c.wip_tail || 0) : 0;
     };
     if (window._cfWipCyclesData && window._cfWipCyclesData.cycles && window._cfWipCyclesData.cycles.length && window._cfWipCyclesData.cycles[0].br_cost !== undefined) { wipT = peakOf(window._cfWipCyclesData); setTarget(); }
