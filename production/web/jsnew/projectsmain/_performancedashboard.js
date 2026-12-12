@@ -1690,7 +1690,7 @@ function _cfShowNetInvCycles(cycles, info){
     }
     $(document).off('change.cfmade').on('change.cfmade', '#cf-ni-made-sel', function(){ $('#cf-ni-made-body').html(madeBody(+this.value)); });
     function fundBox(){
-        if (info && info.made) {
+        if (false && info && info.made) {   // removed (user 2026-12-12)
             var curK = 1; cycles.forEach(function(c, i){ if (c.current) curK = i + 1; });
             var opts = cycles.map(function(c, i){ return '<option value="' + (i + 1) + '"' + (i + 1 === curK ? ' selected' : '') + '>' + c.name + '</option>'; }).join('');
             return '<div style="border:1px solid #dde2e9;border-radius:6px;padding:8px 10px;font-size:12px;color:#111;">'
