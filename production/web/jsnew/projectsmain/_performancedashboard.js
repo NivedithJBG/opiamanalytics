@@ -3462,8 +3462,8 @@ function _cfCapEffDialSvg(target, actual){
         + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
         + '<text x="' + cx + '" y="' + (cy - 22) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + actual.toFixed(2) + '</text>'
-        + '<text x="' + (cx - r) + '" y="' + (cy + 15) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">0</text>'
-        + '<text x="' + (cx + r) + '" y="' + (cy + 15) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + maxV.toFixed(2) + '</text>'   /* dial ends: 0 and twice the target (user 2026-12-12) */
+        + '<text x="' + (cx - r) + '" y="' + (cy + 17) + '" text-anchor="middle" font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">0</text>'
+        + '<text x="' + (cx + r) + '" y="' + (cy + 17) + '" text-anchor="middle" font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">' + maxV.toFixed(2) + '</text>'   /* dial ends: 0 and twice the target (user 2026-12-12) */
         + '</svg></div>';
 }
 function _cfDrawCapEffDial(){
@@ -3553,8 +3553,8 @@ function _cfRoiDialSvg(target, percent){
         + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
         + '<text x="' + cx + '" y="' + (cy - 22) + '" text-anchor="middle" font-size="26" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + percent.toFixed(2) + '%</text>'
-        + '<text x="' + (cx - r) + '" y="' + (cy + 15) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">0%</text>'
-        + '<text x="' + (cx + r) + '" y="' + (cy + 15) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + maxV.toFixed(2) + '%</text>'
+        + '<text x="' + (cx - r) + '" y="' + (cy + 17) + '" text-anchor="middle" font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">0%</text>'
+        + '<text x="' + (cx + r) + '" y="' + (cy + 17) + '" text-anchor="middle" font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">' + maxV.toFixed(2) + '%</text>'
         + '</svg>';
     return '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:6px;">' + svg + '</div>';
 }
@@ -3818,8 +3818,8 @@ function _cfBillsRecvDialSvg(target, actual, targetCrIn, projValCr, opts){
         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
         + '<text x="' + cx + '" y="' + (cy - 30) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + (actual * divisor).toFixed(2) + '</text>'
         + '<text x="' + cx + '" y="' + (cy - 14) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + fmt.unit + '</text>'
-        + (opts.tips ? '<text x="' + (cx - r) + '" y="' + (cy + 15) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">0</text>'
-            + '<text x="' + (cx + r) + '" y="' + (cy + 15) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#5a5a5a" font-family="Barlow Condensed,Arial">' + maxV.toFixed(2) + '</text>' : '')
+        + (opts.tips ? '<text x="' + (cx - r) + '" y="' + (cy + 17) + '" text-anchor="middle" font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">0</text>'
+            + '<text x="' + (cx + r) + '" y="' + (cy + 17) + '" text-anchor="middle" font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">' + maxV.toFixed(2) + '</text>' : '')
         + '</svg>';
     return '<div style="flex:none;width:100%;display:flex;justify-content:center;margin-top:6px;">' + svg + '</div>';
 }
