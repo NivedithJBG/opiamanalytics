@@ -3774,7 +3774,8 @@ class ProjectsmainController extends Controller
             if ($k < $cur) $g = $this->_cfFlowGroups($pid, $c['end_date']);
             elseif ($k === $cur) $g = $this->_cfFlowGroups($pid);
             $cycles[] = ['name' => 'C' . $k . ' ' . date('M', strtotime($c['end_date'])), 'end_date' => $c['end_date'],
-                         'target' => round($advTarget + (float)$c['target'], 2), 'adv' => round($advTarget, 2), 'wip' => round((float)$c['target'], 2),
+                         // Projected Total Investment just before the client's payment (user 2026-12-12).
+                         'target' => round($advTarget + (float)($c['br_cost'] ?? 0) + (float)($c['wip_tail'] ?? 0), 2), 'adv' => round($advTarget, 2), 'wip' => round((float)($c['wip_tail'] ?? 0), 2), 'br' => round((float)($c['br_cost'] ?? 0), 2),
                          'end_label' => $c['end_label'] ?? '', 'current' => $k === $cur,
                          'actual' => $g ? round($g['ti'], 2) : null,
                          'actual_adv' => $g ? round($g['adv'], 2) : null, 'actual_wip' => $g ? round($g['wip'], 2) : null,
@@ -5892,6 +5893,9 @@ class ProjectsmainController extends Controller
         // Revenue per cycle = quantity planned in the cycle x quoted rate (Project Cost
         // popup's Qtd Rate), by the same overlap method as the cost.
         $revs = array_fill(1, $n, 0.0);
+        // Projected Total Investment just before the client's payment of cycle k (user 2026-12-12):
+        // billed cost of bill k still unpaid (Bills Receivable at cost) + Work In Progress since bill k.
+        $brc = array_fill(1, $n, 0.0); $wtail = array_fill(1, $n, 0.0);
         $qtd = $db->createCommand(
             "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key LIKE 'qtd\\_rate\\_%'", [':p' => $pid]
         )->queryAll(\PDO::FETCH_KEY_PAIR);
@@ -5921,7 +5925,9 @@ class ProjectsmainController extends Controller
                     $overlap = min($aEnd, $cEnd) - max($aStart, $cStart) + 1;
                     if ($overlap > 0) $bars[$k] += $value * $overlap / $curDuration;
                     $rOv = min($aEnd, $rEnd) - max($aStart, $rStart) + 1;
-                    if ($rOv > 0) $revs[$k] += (float)$a['quantity'] * $qrate * $rOv / $curDuration;
+                    if ($rOv > 0) { $revs[$k] += (float)$a['quantity'] * $qrate * $rOv / $curDuration; $brc[$k] += $value * $rOv / $curDuration; }
+                    $tOv = min($aEnd, $cEnd) - max($aStart, $rEnd + 1) + 1;
+                    if ($tOv > 0) $wtail[$k] += $value * $tOv / $curDuration;
                     continue;
                 }
                 $overlap = min($remEnd, $cEnd) - max($remStart, $cStart) + 1;
@@ -5931,7 +5937,9 @@ class ProjectsmainController extends Controller
                     if ($k === $current) { $curPart = $part; $curDays = $overlap; }
                 }
                 $rOv = min($remEnd, $rEnd) - max($remStart, $rStart) + 1;
-                if ($rOv > 0 && $remQty > 0) $revs[$k] += $remQty * $qrate * $rOv / $remDays;
+                if ($rOv > 0 && $remQty > 0) { $revs[$k] += $remQty * $qrate * $rOv / $remDays; $brc[$k] += $remQty * (float)$a['rate'] * $rOv / $remDays; }
+                $tOv = min($remEnd, $cEnd) - max($remStart, $rEnd + 1) + 1;
+                if ($tOv > 0 && $remQty > 0) $wtail[$k] += $remQty * (float)$a['rate'] * $tOv / $remDays;
             }
             $barStart = substr((string)$a['bar_start'], 0, 10);
             if ((int)$a['completed_status'] === 1) continue;
@@ -6037,6 +6045,9 @@ class ProjectsmainController extends Controller
                 $bars[$k] += $perDay ? $rate * $cycDays($k) : ($duration > 0 ? $qty * $rate * $cycDays($k) / $duration : 0);
                 $oq = (float)($qtd['qtd_rate_' . $o['wan_id']] ?? 0);
                 if ($oq) $revs[$k] += $perDay ? $oq * $billDaysK($k) : ($duration > 0 ? $qty * $oq * $billDaysK($k) / $duration : 0);
+                $brc[$k] += $perDay ? $rate * $billDaysK($k) : ($duration > 0 ? $qty * $rate * $billDaysK($k) / $duration : 0);
+                $td = $k === $n ? 0 : max(0, min($gE[$k], $grid['total'] - 1) - $gB[$k]);
+                $wtail[$k] += $perDay ? $rate * $td : ($duration > 0 ? $qty * $rate * $td / $duration : 0);
             }
             $d = $cycDays($current);
             $cq = $perDay ? $d : ($duration > 0 ? $qty * $d / $duration : 0);
@@ -6072,6 +6083,8 @@ class ProjectsmainController extends Controller
                 'end_label' => date('M', $base + $labelDay * 86400),
                 'target'    => round($bars[$k], 2),
                 'revenue'   => round($revs[$k], 2),
+                'br_cost'   => round($brc[$k], 2),     // Bills Receivable at cost just before the payment
+                'wip_tail'  => round($wtail[$k], 2),   // Work In Progress since the bill
             ];
         }
 

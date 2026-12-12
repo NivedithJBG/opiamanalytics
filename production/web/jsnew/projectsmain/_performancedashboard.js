@@ -1454,7 +1454,7 @@ function renderCfNetInvDial(){
     var gen = _cfLoadGen;
     _cfNetInvState = { target: 0, actual: 0 };
     _cfDrawNetInvDial();
-    // Target (Lakhs) = Advances and Deposits target + current cycle's WIP target.
+    // Target (Lakhs) = Advances and Deposits target + Bills Receivable at cost + WIP (see peakOf).
     var advT = null, wipT = null;
     function setTarget(){
         if (gen !== _cfLoadGen || advT === null || wipT === null) return;
@@ -1462,9 +1462,16 @@ function renderCfNetInvDial(){
         _cfDrawNetInvDial();
     }
     _cfFetchTarget('investments_target', function(d){ advT = +d.target || 0; setTarget(); });
-    if (window._cfWipCyclesData) { wipT = +window._cfWipCyclesData.current_target || 0; setTarget(); }
+    // Projected Total Investment of the current cycle (user 2026-12-12), just before the client's payment:
+    // Advances and Deposits + Bills Receivable at cost (billed, unpaid) + Work In Progress since the bill.
+    var peakOf = function(d){
+        var cs = (d && d.cycles) || [], cur = +d.current_cycle || 0;
+        var c = cs.filter(function(x){ return +x.cycle === cur; })[0] || cs[0];
+        return c ? (+c.br_cost || 0) + (+c.wip_tail || 0) : 0;
+    };
+    if (window._cfWipCyclesData && window._cfWipCyclesData.cycles && window._cfWipCyclesData.cycles.length && window._cfWipCyclesData.cycles[0].br_cost !== undefined) { wipT = peakOf(window._cfWipCyclesData); setTarget(); }
     else _cfQueueAjax({ type: 'POST', url: '../projectsmain/cfwipcycles', dataType: 'json',
-        success: function(d){ wipT = (d && d.error === 'No') ? (+d.current_target || 0) : 0; setTarget(); },
+        success: function(d){ wipT = (d && d.error === 'No') ? peakOf(d) : 0; setTarget(); },
         error: function(){ wipT = 0; setTarget(); } });
     _cfQueueAjax({
         type: 'POST', url: '../projectsmain/cfnetinvestment', dataType: 'json',
