@@ -5249,7 +5249,7 @@ class ProjectsmainController extends Controller
         foreach ($db->createCommand("SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key LIKE 'ci\\_bill\\_%'", [':p' => $pid])->queryAll(\PDO::FETCH_KEY_PAIR) as $k => $v)
             $kept[(int)substr($k, 8)] = (float)$v;
         $uid = (int)(Yii::$app->user->Id ?: 0);
-        $full = 0.0; $inGrid = [];
+        $full = 0.0; $inGrid = []; $next = 0.0; $nextDate = null;
         foreach (($w['cycles'] ?? []) as $c) {
             $k = (int)$c['cycle']; $inGrid[$k] = true;
             if (!isset($kept[$k]) && ($c['bill_date'] ?? '9999') <= $today) {
@@ -5258,9 +5258,10 @@ class ProjectsmainController extends Controller
                     ON DUPLICATE KEY UPDATE target_value = target_value", [':p' => $pid, ':k' => 'ci_bill_' . $k, ':v' => round($kept[$k], 2), ':u' => $uid])->execute();
             }
             $full += $kept[$k] ?? (float)$c['revenue'];
+            if ($nextDate === null && ($c['bill_date'] ?? '') > $today) { $nextDate = $c['bill_date']; $next = (float)$c['revenue']; }   // the coming bill (projection)
         }
         foreach ($kept as $k => $v) if (!isset($inGrid[$k])) $full += $v;
-        return ['error' => 'No', 'target' => round(array_sum($kept), 2), 'full' => round($full, 2), 'bills' => $kept];
+        return ['error' => 'No', 'target' => round(array_sum($kept) + $next, 2), 'full' => round($full, 2), 'bills' => $kept, 'next_bill' => $nextDate];
     }
 
     public function actionCfprojexptargets()
@@ -6142,11 +6143,11 @@ class ProjectsmainController extends Controller
         // Cumulative planned cost per activity from its start to the current cycle's end (Project
         // Expenditure target, user 2026-12-12): value x planned days done by then / duration.
         $cumItems = []; $ohFrom = 0;
-        // Cut-off (user 2026-12-12): the last bill raised (Contract Income credit), same as the actual;
-        // before the first bill nothing is counted.
-        $ciId = $db->createCommand("SELECT id FROM accounts_item WHERE name='Contract Income' AND Status=0 LIMIT 1")->queryScalar();
-        $lastBill = $ciId ? $db->createCommand("SELECT MAX(date(date)) FROM journalvoucher WHERE creditacnt = :c AND project_id = :p", [':c' => (int)$ciId, ':p' => $pid])->queryScalar() : null;
-        $cutDay = $lastBill ? $dayOf($lastBill) : -100000000;
+        // Cut-off (user 2026-12-12): the coming bill date (every billing-days from the start) - the target is
+        // the projected cost up to it; the actual counts up to the last bill raised and catches up when it is raised.
+        $cutDay = $gB[$n];
+        for ($k = 1; $k <= $n; $k++) if ($gB[$k] >= $today) { $cutDay = $gB[$k]; break; }
+        $lastBill = date('Y-m-d', $base + $cutDay * 86400);
         foreach ($acts as $a) {
             $cd0 = max(1, (int)$a['duration']); $as0 = $dayOf($a['start_date']); $ohFrom = min($ohFrom, $as0);
             $dn = max(0, min($cd0, min($as0 + $cd0 - 1, $cutDay) - $as0 + 1));
