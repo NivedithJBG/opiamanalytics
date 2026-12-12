@@ -5108,13 +5108,13 @@ function renderCfDial(elId, metricKey, unit, unitFontSize, reverseColors){
     // actionCfcontractincome.
     if (elId === 'cf-contractincome') {
         _cfQueueAjax({
-            type: 'POST', url: '../projectsmain/cfbillsreceivablecycles', dataType: 'json',
+            type: 'POST', url: '../projectsmain/cfwipcycles', dataType: 'json',
             success: function(d){
                 if (gen !== _cfLoadGen || !d || d.error !== 'No') return;
-                var cs = d.cycles || [], cur = +d.current_cycle || 0, cum = 0;
-                cs.forEach(function(c){ if (+c.cycle <= cur) cum += +c.target || 0; });
-                if (cum <= 0) { for (var i = 0; i < cs.length; i++) { cum += +cs[i].target || 0; if (cum > 0) break; } }
-                var est = 0; cs.forEach(function(c){ est += +c.target || 0; });   // estimate total: quantities x quoted rates (user 2026-12-12)
+                // A Contract Income cycle closes on the day its bill is raised (user 2026-12-12): target =
+                // projected bills whose bill date has come (today or earlier); full dial = all bills.
+                var cs = d.cycles || [], today = new Date().toISOString().slice(0, 10), cum = 0, est = 0;
+                cs.forEach(function(c){ est += +c.revenue || 0; if ((c.bill_date || '9999') <= today) cum += +c.revenue || 0; });
                 _cfDialState[elId].fullCr = est / 10000000;
                 _cfDialState[elId].cumTCr = cum / 10000000;
                 _cfDrawDial(elId, metricKey, unit, unitFontSize, reverseColors);
