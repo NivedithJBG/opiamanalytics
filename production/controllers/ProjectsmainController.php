@@ -3240,7 +3240,7 @@ class ProjectsmainController extends Controller
     // before the client's payment (Advances and Deposits + Bills Receivable at cost + WIP since the bill),
     // actual for completed cycles, projected for the current and later cycles, weighted by cycle days.
     // Changes as each cycle is completed and its actual replaces the projection.
-    private function _cfProjectedAvgInvestment($pid, $w = null)
+    private function _cfProjectedAvgInvestment($pid, $w = null, $allProjected = false)
     {
         if ($w === null) { $w = $this->actionCfwipcycles(); Yii::$app->response->format = \yii\web\Response::FORMAT_RAW; }
         $cur = (int)($w['current_cycle'] ?? 0);
@@ -3249,7 +3249,7 @@ class ProjectsmainController extends Controller
         $sumW = 0.0; $sumD = 0;
         foreach (($w['cycles'] ?? []) as $c) {
             $days = max(1, (int)round((strtotime($c['end_date']) - strtotime($c['start_date'] ?? $c['end_date'])) / 86400) + 1);
-            $v = (int)$c['cycle'] < $cur
+            $v = (!$allProjected && (int)$c['cycle'] < $cur)
                 ? (float)$this->_cfFlowGroups($pid, date('Y-m-d', strtotime($c['end_date'] . ' -1 day')))['ti']
                 : $adv + (float)($c['br_cost'] ?? 0) + (float)($c['wip_tail'] ?? 0);
             $sumW += $v * $days; $sumD += $days;
@@ -4076,6 +4076,19 @@ class ProjectsmainController extends Controller
     // Capital efficiency (agreed 2026-10-25) = Contract Income / Average Investment
     // (day-weighted Total Investment, same as ROI and the Total Investment popup),
     // both from the first transaction to today.
+    // Projected targets for Capital Efficiency and ROI (user 2026-12-12), whole project:
+    //   Capital Efficiency = project value / projected Average Investment (all cycles projected)
+    //   ROI % = (project value - total estimated cost) / projected Average Investment x 100
+    private function _cfProjectedEffTargets($pid)
+    {
+        $w = $this->actionCfwipcycles(); Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $avg = (float)$this->_cfProjectedAvgInvestment($pid, $w, true);
+        $pv = (float)Yii::$app->db->createCommand("SELECT project_value FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar();
+        $cost = (float)($w['total_cost'] ?? 0);
+        return ['avg' => $avg, 'project_value' => $pv, 'total_cost' => $cost,
+                'cap_eff' => $avg > 0 ? $pv / $avg : null, 'roi' => $avg > 0 ? ($pv - $cost) / $avg * 100 : null];
+    }
+
     public function actionCfcapitalefficiency()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
@@ -4084,8 +4097,10 @@ class ProjectsmainController extends Controller
         $ci = (float)$this->_cfLatestContractIncomeAmount($pid);
         $avg = $this->_cfAverageInvestment($pid);
         $a = (float)($avg['avg'] ?? 0);
+        $t = $this->_cfProjectedEffTargets($pid);
         return ['error' => 'No', 'value' => $a > 0 ? round($ci / $a, 2) : null,
-                'contract_income' => round($ci, 2), 'average_investment' => round($a, 2), 'from' => $avg['from']];
+                'contract_income' => round($ci, 2), 'average_investment' => round($a, 2), 'from' => $avg['from'],
+                'target' => $t['cap_eff'] !== null ? round($t['cap_eff'], 2) : null, 'target_avg' => round($t['avg'], 2), 'project_value' => round($t['project_value'], 2)];
     }
 
     public function actionCfroi()
@@ -4105,6 +4120,7 @@ class ProjectsmainController extends Controller
             'error' => 'No',
             'value' => round($contributionMarginValue, 2),
             'percent' => round($roiPct, 2),
+            'target' => (function() use ($pid) { $t = $this->_cfProjectedEffTargets($pid); Yii::$app->response->format = \yii\web\Response::FORMAT_HTML; return $t['roi'] !== null ? round($t['roi'], 2) : null; })(),
         ]);
     }
 

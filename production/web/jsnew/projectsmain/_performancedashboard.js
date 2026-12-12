@@ -3164,7 +3164,7 @@ function renderCfWipDial(){
 var _cfContribMarginState = { target: 0, value: 0, percent: 0, editing: false };
 
 function _cfContribMarginDialSvg(target, percent, valueLabel){
-    var maxV = target > 0 ? Math.min(100, target * 2) : 100;
+    var maxV = target > 0 ? target * 2 : 100;   // no 100% cap: projected ROI can exceed it (user 2026-12-12)
     var f = Math.max(0, Math.min(1, percent / maxV));
     var cx = 105, cy = 82, r = 76, sw = 15;
     function ptF(fr){ var a = Math.PI * (1 - fr); return [(cx + r * Math.cos(a)).toFixed(1), (cy - r * Math.sin(a)).toFixed(1)]; }
@@ -3216,7 +3216,7 @@ function _cfDrawContribMarginDial(){
     var targetCell = s.editing
         ? '<input class="cf-contribmargin-input" data-field="target" type="number" step="any" value="' + s.target + '" style="width:54px;font-size:13px;padding:0 3px;border:1px solid #b0bec5;border-radius:2px;color:#5a5a5a;font-weight:700;">'
         : '<span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + s.target.toFixed(2) + '%</span>';
-    var maxV = s.target > 0 ? Math.min(100, s.target * 2) : 100;
+    var maxV = s.target > 0 ? s.target * 2 : 100;
     var needleCol = (s.percent / maxV) <= 0.5 ? '#b5540a' : '#00838f';
     var valueLabel = (s.value / divisor).toFixed(2) + ' ' + fmt.unit;
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
@@ -3279,7 +3279,7 @@ $(document).on('click', '.cf-contribmargin-pencil', function(e){
 var _cfFreeCashState = { target: 0, value: 0, percent: 0, avgInvestment: 0, editing: false };
 
 function _cfFreeCashDialSvg(target, percent, centerLabel){
-    var maxV = target > 0 ? Math.min(100, target * 2) : 100;
+    var maxV = target > 0 ? target * 2 : 100;   // no 100% cap: projected ROI can exceed it (user 2026-12-12)
     var f = Math.max(0, Math.min(1, percent / maxV));
     var cx = 105, cy = 82, r = 76, sw = 15;
     function ptF(fr){ var a = Math.PI * (1 - fr); return [(cx + r * Math.cos(a)).toFixed(1), (cy - r * Math.sin(a)).toFixed(1)]; }
@@ -3426,7 +3426,7 @@ function _cfDrawCapEffDial(){
         + _cfCapEffDialSvg(+s.target || 0, v)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
         + '<span style="font-size:13px;color:#111;">Actual: <span style="font-weight:700;color:' + (v < (+s.target || 0) ? '#d84a30' : '#2ba899') + ';">' + (s.value === null ? '-' : v.toFixed(2)) + '</span></span>'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + tCell + ' <button class="cf-capeff-pencil" title="Edit Target" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;">&#9998;</button></span>'
+        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + tCell + '</span>'   // projected, not editable (user 2026-12-12)
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
@@ -3434,14 +3434,14 @@ function renderCfCapEffDial(){
     var gen = _cfLoadGen;
     _cfCapEffState = { target: 0, value: null, editing: false, tip: '' };
     _cfDrawCapEffDial();
-    _cfFetchTarget('capital_efficiency_target', function(d){
-        if (gen === _cfLoadGen) { _cfCapEffState.target = +d.target || 0; _cfDrawCapEffDial(); }
-    });
+    // Target = projected (project value / projected Average Investment), from cfcapitalefficiency (user 2026-12-12).
     _cfQueueAjax({ type: 'POST', url: '../projectsmain/cfcapitalefficiency', dataType: 'json',
         success: function(d){
             if (gen !== _cfLoadGen || !d || d.error !== 'No') return;
             _cfCapEffState.value = d.value === null || d.value === undefined ? null : +d.value;
-            _cfCapEffState.tip = 'Contract Income ' + ((+d.contract_income || 0) / 100000).toFixed(2) + ' L / Average Investment ' + ((+d.average_investment || 0) / 100000).toFixed(2) + ' L';
+            if (d.target !== null && d.target !== undefined) _cfCapEffState.target = +d.target;
+            _cfCapEffState.tipT = 'Target: project value ' + ((+d.project_value || 0) / 100000).toFixed(2) + ' L / projected Average Investment ' + ((+d.target_avg || 0) / 100000).toFixed(2) + ' L';
+            _cfCapEffState.tip = 'Actual: Contract Income ' + ((+d.contract_income || 0) / 100000).toFixed(2) + ' L / Average Investment to date ' + ((+d.average_investment || 0) / 100000).toFixed(2) + ' L\n' + _cfCapEffState.tipT;
             _cfDrawCapEffDial();
         } });
 }
@@ -3471,7 +3471,7 @@ $(document).on('click', '.cf-capeff-pencil', function(e){
 var _cfRoiState = { target: 0, value: 0, percent: 0, editing: false };
 
 function _cfRoiDialSvg(target, percent){
-    var maxV = target > 0 ? Math.min(100, target * 2) : 100;
+    var maxV = target > 0 ? target * 2 : 100;   // no 100% cap: projected ROI can exceed it (user 2026-12-12)
     var f = Math.max(0, Math.min(1, percent / maxV));
     var cx = 105, cy = 82, r = 76, sw = 15;
     function ptF(fr){ var a = Math.PI * (1 - fr); return [(cx + r * Math.cos(a)).toFixed(1), (cy - r * Math.sin(a)).toFixed(1)]; }
@@ -3514,13 +3514,13 @@ function _cfDrawRoiDial(){
     var targetCell = s.editing
         ? '<input class="cf-roi-input" data-field="target" type="number" step="any" value="' + s.target + '" style="width:54px;font-size:13px;padding:0 3px;border:1px solid #b0bec5;border-radius:2px;color:#5a5a5a;font-weight:700;">'
         : '<span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + s.target.toFixed(2) + '%</span>';
-    var maxV = s.target > 0 ? Math.min(100, s.target * 2) : 100;
+    var maxV = s.target > 0 ? s.target * 2 : 100;
     var needleCol = (s.percent / maxV) <= 0.5 ? '#b5540a' : '#00838f';
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + _cfRoiDialSvg(s.target, s.percent)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
         + '<span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + s.percent.toFixed(2) + '%</span>'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + targetCell + ' <button class="cf-roi-pencil" title="Edit Target" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;">&#9998;</button></span>'
+        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + targetCell + '</span>'   // projected, not editable (user 2026-12-12)
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
@@ -3529,15 +3529,14 @@ function renderCfRoiDial(){
     var gen = _cfLoadGen;
     _cfRoiState = { target: 0, value: 0, percent: 0, editing: false };
     _cfDrawRoiDial();
-    _cfFetchTarget('roi_target', function(d){
-        if (gen === _cfLoadGen) { _cfRoiState.target = +d.target || 0; _cfDrawRoiDial(); }
-    });
+    // Target = projected ROI from cfroi (user 2026-12-12).
     _cfQueueAjax({
         type: 'POST', url: '../projectsmain/cfroi', dataType: 'json',
         success: function(d){
             if (gen === _cfLoadGen && d && d.error === 'No') {
                 _cfRoiState.value = +d.value || 0;
                 _cfRoiState.percent = +d.percent || 0;
+                if (d.target !== null && d.target !== undefined) _cfRoiState.target = +d.target;
                 _cfDrawRoiDial();
             }
         }
