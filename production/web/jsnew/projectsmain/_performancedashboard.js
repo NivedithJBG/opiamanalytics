@@ -3047,7 +3047,7 @@ $(document).on('click', '#cf-projectexpenditure', function(e){
         });
         list.forEach(function(G){ G.members.sort(function(a, b){ return Math.max(b.amount, b.target) - Math.max(a.amount, a.target); }); });
         list.sort(function(a, b){ return Math.max(b.amount, b.target) - Math.max(a.amount, a.target); });
-        _cfShowCurrLiabBreakdown(list, 'Project Expenditure — actual vs target, to the latest bill (today before the first bill)');
+        _cfShowCurrLiabBreakdown(list, 'Project Expenditure — actual to date vs planned cost to the next bill');
     }
     $.ajax({ type: 'POST', url: '../financerequests/cfprojectexpenditurebreakdown', dataType: 'json',
         success: function(d){ act = (d && d.error === 'No') ? d : { accounts: [] }; show(); }, error: function(){ act = { accounts: [] }; show(); } });

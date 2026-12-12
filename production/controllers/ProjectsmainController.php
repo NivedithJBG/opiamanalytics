@@ -6142,11 +6142,11 @@ class ProjectsmainController extends Controller
         // Cumulative planned cost per activity from its start to the current cycle's end (Project
         // Expenditure target, user 2026-12-12): value x planned days done by then / duration.
         $cumItems = []; $ohFrom = 0;
-        // Cut-off (user 2026-12-12, matching): the latest bill raised (Contract Income credit), else today;
-        // same date the actual Project Expenditure is taken to.
-        $ciId = $db->createCommand("SELECT id FROM accounts_item WHERE name='Contract Income' AND Status=0 LIMIT 1")->queryScalar();
-        $lastBill = $ciId ? $db->createCommand("SELECT MAX(date(date)) FROM journalvoucher WHERE creditacnt = :c AND project_id = :p", [':c' => (int)$ciId, ':p' => $pid])->queryScalar() : null;
-        $cutDay = $dayOf($lastBill ?: date('Y-m-d'));
+        // Cut-off (user 2026-12-12): the next bill date (bill every billing-days, e.g. 30) on or after today;
+        // the target is the planned cost up to it, cycle after cycle (actual = spent up to today).
+        $cutDay = $gB[$n];
+        for ($k = 1; $k <= $n; $k++) if ($gB[$k] >= $today) { $cutDay = $gB[$k]; break; }
+        $lastBill = date('Y-m-d', $base + $cutDay * 86400);
         foreach ($acts as $a) {
             $cd0 = max(1, (int)$a['duration']); $as0 = $dayOf($a['start_date']); $ohFrom = min($ohFrom, $as0);
             $dn = max(0, min($cd0, min($as0 + $cd0 - 1, $cutDay) - $as0 + 1));
