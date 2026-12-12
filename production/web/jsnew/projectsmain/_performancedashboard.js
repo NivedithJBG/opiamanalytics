@@ -5069,7 +5069,8 @@ function renderCfDial(elId, metricKey, unit, unitFontSize, reverseColors){
                 var cs = d.cycles || [], cur = +d.current_cycle || 0, cum = 0;
                 cs.forEach(function(c){ if (+c.cycle <= cur) cum += +c.target || 0; });
                 if (cum <= 0) { for (var i = 0; i < cs.length; i++) { cum += +cs[i].target || 0; if (cum > 0) break; } }
-                _cfDialState[elId].fullCr = (+d.project_value || 0) / 10000000;
+                var est = 0; cs.forEach(function(c){ est += +c.target || 0; });   // estimate total: quantities x quoted rates (user 2026-12-12)
+                _cfDialState[elId].fullCr = est / 10000000;
                 _cfDialState[elId].cumTCr = cum / 10000000;
                 _cfDrawDial(elId, metricKey, unit, unitFontSize, reverseColors);
             }
