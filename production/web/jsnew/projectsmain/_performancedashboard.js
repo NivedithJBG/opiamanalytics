@@ -1966,7 +1966,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
         var acct = accounts[j];
         var fmt = fmtVal(acct.amount);
         var barPx = Math.max(2, (fmt.value / niceMax) * chartH);
-        var col = acct.color || _cfInvestBarColours[j % _cfInvestBarColours.length];
+        var col = acct.color || (acct.noGap ? '#3a4a5f' : _cfInvestBarColours[j % _cfInvestBarColours.length]);   // Project Expenditure: dark grey (user 2026-12-13)
         var hasMembers = acct.members && acct.members.length;
         barsHtml += '<div class="cf-breakdown-bar-col" data-idx="' + j + '" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:' + chartH + 'px;' + colCss + ';position:relative;' + (hasMembers ? 'cursor:pointer;' : '') + '">'
             + '<div style="font-size:' + FS + 'px;font-weight:700;color:#251840;margin-bottom:4px;white-space:nowrap;">' + (acct.target == null ? fmt.value.toFixed(2) : (acct.amount > 0 ? ((+acct.amount || 0) / 100000).toFixed(2) + ' L / ' : '') + ((+acct.target || 0) / 100000).toFixed(2) + ' L') + '</div>'   // target heads: target (actual / target once paid)
