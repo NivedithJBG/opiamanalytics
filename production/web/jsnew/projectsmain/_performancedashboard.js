@@ -5108,15 +5108,13 @@ function renderCfDial(elId, metricKey, unit, unitFontSize, reverseColors){
     // actionCfcontractincome.
     if (elId === 'cf-contractincome') {
         _cfQueueAjax({
-            type: 'POST', url: '../projectsmain/cfwipcycles', dataType: 'json',
+            type: 'POST', url: '../projectsmain/cfcontractincometarget', dataType: 'json',
             success: function(d){
                 if (gen !== _cfLoadGen || !d || d.error !== 'No') return;
-                // A Contract Income cycle closes on the day its bill is raised (user 2026-12-12): target =
-                // projected bills whose bill date has come (today or earlier); full dial = all bills.
-                var cs = d.cycles || [], today = new Date().toISOString().slice(0, 10), cum = 0, est = 0;
-                cs.forEach(function(c){ est += +c.revenue || 0; if ((c.bill_date || '9999') <= today) cum += +c.revenue || 0; });
-                _cfDialState[elId].fullCr = est / 10000000;
-                _cfDialState[elId].cumTCr = cum / 10000000;
+                // Cumulative projected bills whose bill date has come; a bill's target is kept once its
+                // date passes, even after the client pays (user 2026-12-12). Full dial = estimate total.
+                _cfDialState[elId].fullCr = (+d.full || 0) / 10000000;
+                _cfDialState[elId].cumTCr = (+d.target || 0) / 10000000;
                 _cfDrawDial(elId, metricKey, unit, unitFontSize, reverseColors);
             }
         });

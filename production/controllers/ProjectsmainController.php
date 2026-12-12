@@ -5233,6 +5233,36 @@ class ProjectsmainController extends Controller
     // Project Expenditure targets (user 2026-12-12): cumulative planned cost from the start to the
     // current cycle's end (cfwipcycles cum_items), split over each activity's resources by their
     // share of its cost and grouped by the resource's account head. Also the estimate's total cost.
+    // Contract Income dial target (user 2026-12-12): cumulative projected bills whose bill date has come.
+    // A bill's projected value is kept (cf_dashboard_targets 'ci_bill_<cycle>') once its date has passed,
+    // so it stays in the total after the client pays and the cycle list moves on; later cycles follow
+    // the current projection. Full dial = kept bills + projected bills still to come.
+    public function actionCfcontractincometarget()
+    {
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $pid = $this->_cfPid();
+        if (!$pid) return ['error' => 'No project selected'];
+        $w = $this->actionCfwipcycles();
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $db = Yii::$app->db; $today = date('Y-m-d');
+        $kept = [];
+        foreach ($db->createCommand("SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key LIKE 'ci\\_bill\\_%'", [':p' => $pid])->queryAll(\PDO::FETCH_KEY_PAIR) as $k => $v)
+            $kept[(int)substr($k, 8)] = (float)$v;
+        $uid = (int)(Yii::$app->user->Id ?: 0);
+        $full = 0.0; $inGrid = [];
+        foreach (($w['cycles'] ?? []) as $c) {
+            $k = (int)$c['cycle']; $inGrid[$k] = true;
+            if (!isset($kept[$k]) && ($c['bill_date'] ?? '9999') <= $today) {
+                $kept[$k] = (float)$c['revenue'];
+                $db->createCommand("INSERT INTO cf_dashboard_targets (project_id, metric_key, target_value, updated_by) VALUES (:p, :k, :v, :u)
+                    ON DUPLICATE KEY UPDATE target_value = target_value", [':p' => $pid, ':k' => 'ci_bill_' . $k, ':v' => round($kept[$k], 2), ':u' => $uid])->execute();
+            }
+            $full += $kept[$k] ?? (float)$c['revenue'];
+        }
+        foreach ($kept as $k => $v) if (!isset($inGrid[$k])) $full += $v;
+        return ['error' => 'No', 'target' => round(array_sum($kept), 2), 'full' => round($full, 2), 'bills' => $kept];
+    }
+
     public function actionCfprojexptargets()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
