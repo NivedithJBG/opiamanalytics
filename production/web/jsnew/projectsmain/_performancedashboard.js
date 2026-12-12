@@ -4663,7 +4663,7 @@ function _cfShowBankTiLines(cycles, note, d){
     var winW = Math.min(860, window.innerWidth - 20), winH = 470;
     var html = '<div id="cf-bank-ti-win" style="position:fixed;left:' + Math.max(10, (window.innerWidth - winW) / 2) + 'px;top:' + Math.max(10, (window.innerHeight - winH) / 2) + 'px;width:' + winW + 'px;height:' + winH + 'px;min-width:360px;min-height:260px;max-width:98vw;resize:both;background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:200600;display:flex;flex-direction:column;overflow:hidden;">'
         + '<div id="cf-bank-ti-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:linear-gradient(135deg,#37475a,#26313f);cursor:move;user-select:none;touch-action:none;">'
-        + '<span style="font-family:Barlow Condensed,Arial;font-size:15px;font-weight:700;color:#fff;">Bank &mdash; Project cash-flow cycle (Lakhs)</span>'
+        + '<span style="font-family:Barlow Condensed,Arial;font-size:15px;font-weight:700;color:#fff;">Bank &mdash; Project cash-flow cycle (Crores)</span>'
         + '<span style="display:flex;align-items:center;gap:12px;">'
         + '<button type="button" id="cf-bank-tbl-btn" style="background:#fff;color:#26313f;border:none;border-radius:4px;padding:3px 10px;min-width:64px;font-family:Barlow Condensed,Arial;font-size:13px;font-weight:700;cursor:pointer;">Table</button>'
         + '<button type="button" id="cf-bank-ti-close" style="background:none;border:none;font-size:20px;cursor:pointer;color:#fff;line-height:1;">&times;</button></span></div>'
@@ -4675,7 +4675,7 @@ function _cfShowBankTiLines(cycles, note, d){
         + '</div>'
         + '<div style="flex:1;min-height:0;display:flex;gap:12px;padding:8px 16px 16px;">'
         + '<div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;">'
-        + '<div style="flex:1;min-height:0;overflow:auto;">' + _cfBankTiLinesSvg(cycles, null, odAvg ? { note: 'Average Funding Required: ' + (odAvg / 100000).toFixed(0) + ' L' } : {}) + '</div></div>'
+        + '<div style="flex:1;min-height:0;overflow:auto;">' + _cfBankTiLinesSvg(cycles, null, odAvg ? { cr: true, note: 'Average Funding Required: ' + (odAvg / 10000000).toFixed(2) + ' Cr' } : { cr: true }) + '</div></div>'
         // (Overdraft-per-cycle bar chart removed on request: only the bank balance line.)
         + '</div></div>';
     $('body').append(html);
@@ -5250,9 +5250,9 @@ function _cfContractIncomeCumLinesHtml(accounts, cycles){
         if (isMar) prevCum = cumAt(q);
     });
     // Legend box inside the chart (upper left, above the rising line): turnover of each financial year.
-    var fyBox = marks.length ? { title: 'Financial Year Turnover (31 Mar year end)', rows: marks.map(function(mk){ return [mk.fy, _cfIndianComma(mk.amt / 100000) + ' L']; }) } : null;
+    var fyBox = marks.length ? { title: 'Financial Year Turnover (31 Mar year end)', rows: marks.map(function(mk){ return [mk.fy, (mk.amt / 10000000).toFixed(2) + ' Cr']; }) } : null;
     return _cfBankTiLinesSvg(pts, [ { key: 'act', col: '#0d3f7a', name: 'Actual cumulative Contract Income' },
-                                     { key: 'prj', col: '#b5540a', name: 'Projected cumulative Contract Income' } ], { fitW: window.innerWidth - 80, marks: marks });
+                                     { key: 'prj', col: '#b5540a', name: 'Projected cumulative Contract Income' } ], { fitW: window.innerWidth - 80, marks: marks, cr: true });
 }
 
 function _cfRedrawContractIncomeBreakdown(){
@@ -5260,11 +5260,11 @@ function _cfRedrawContractIncomeBreakdown(){
     if (!s) return;
     if (s.cycles) {
         var tot = s.cycles.reduce(function(t, c){ return t + (+c.revenue || 0); }, 0);
-        var lk = function(v){ return _cfIndianComma(v / 100000); };
-        $('#cf-ci-breakdown-unit').html('<span style="font-weight:700;color:#251840;">Cumulative Contract Income (Lakhs)</span>'
+        var lk = function(v){ return (v / 10000000).toFixed(2); };
+        $('#cf-ci-breakdown-unit').html('<span style="font-weight:700;color:#251840;">Cumulative Contract Income (Crores)</span>'
             + '<span style="margin-left:14px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#0d3f7a;margin-right:4px;vertical-align:middle;"></span>Actual</span>'
             + '<span style="margin-left:10px;"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#b5540a;margin-right:4px;vertical-align:middle;"></span>Projected</span>'
-            + '<span style="float:right;font-weight:700;color:#b5540a;">Actual: ' + lk(s.cumulative) + ' L &nbsp; Projected total: ' + lk(s.cumulative + tot) + ' L</span>');
+            + '<span style="float:right;font-weight:700;color:#b5540a;">Actual: ' + lk(s.cumulative) + ' Cr &nbsp; Projected total: ' + lk(s.cumulative + tot) + ' Cr</span>');
         $('#cf-ci-breakdown-chart').html(_cfContractIncomeCumLinesHtml(s.accounts, s.cycles));
         return;
     }
