@@ -794,7 +794,7 @@ function _cfShowCostCyclePopup(d){
         no++;
         sub += +it.cost || 0;
         total += +it.cost || 0;
-        rows += '<tr class="cf-cc-row" data-g="' + (window._cfCostGroups.length - 1) + '" data-schedid="' + (+it.sched_id || 0) + '" style="cursor:pointer;" title="Open the Cost Dashboard"><td>' + no + '</td><td style="text-align:left;">' + esc(it.name) + '</td><td>' + esc(it.unit) + '</td>'
+        rows += '<tr class="cf-cc-row" data-g="' + (window._cfCostGroups.length - 1) + '" data-schedid="' + (+it.sched_id || 0) + '" style="cursor:pointer;" title="Open the Cost Dashboard"><td>' + no + '</td><td class="cf-cc-name" data-wan="' + (+it.wan_id || 0) + '" style="text-align:left;">' + esc(it.name) + '</td><td>' + esc(it.unit) + '</td>'
             + '<td>' + n2(it.quantity) + '</td><td>' + n2(it.cycle_qty) + '</td><td>' + n2(it.done_cycle) + '</td><td>' + n2(it.rate) + '</td>'
             + '<td style="font-weight:700;">' + n2(it.cost) + '</td>'
             // Quoted rate: typed here for now (to be filled from the BOQ later).
@@ -888,6 +888,40 @@ $(document).on('change', '.cf-qtd-in', function(){
         error: function(){ el.style.borderColor = '#d84a30'; }
     });
 });
+// Hover on an activity name in the Project Cost popup: its resources (unit, rate, amount) and
+// their total = the activity's unit rate, same table as the Project Estimate (user 2026-12-12).
+(function(){
+    var cache = {}, cur = null;
+    function tip(){
+        var t = document.getElementById('cf-cc-restip');
+        if (!t) { t = document.createElement('div'); t.id = 'cf-cc-restip';
+            t.style.cssText = 'display:none;position:fixed;z-index:200800;background:#fff;border:1px solid #c9a46a;border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.3);font-family:Montserrat,Arial,sans-serif;font-size:13px;pointer-events:none;';
+            document.body.appendChild(t); }
+        return t;
+    }
+    var n2 = function(v){ return (+v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var esc = function(v){ return $('<div>').text(v == null ? '' : v).html(); };
+    function show(cell, res){
+        var th = 'padding:7px 12px;background:#8a5a1c;color:#fff;font-weight:700;text-align:left;', td = 'padding:7px 12px;border-top:1px solid #ecdcc0;color:#333;';
+        var tot = 0, rows = res.map(function(r){ tot += +r.amount || 0; return '<tr><td style="' + td + '">' + esc(r.name) + '</td><td style="' + td + '">' + esc(r.unit) + '</td><td style="' + td + 'text-align:right;">' + n2(r.rate) + '</td><td style="' + td + 'text-align:right;">' + n2(r.amount) + '</td></tr>'; }).join('');
+        var t = tip();
+        t.innerHTML = res.length ? '<table style="border-collapse:collapse;min-width:420px;"><thead><tr><th style="' + th + '">Resource</th><th style="' + th + '">Unit</th><th style="' + th + 'text-align:right;">Rate</th><th style="' + th + 'text-align:right;">Amount</th></tr></thead><tbody>' + rows
+            + '<tr><td colspan="3" style="' + td + 'text-align:right;font-weight:700;background:#f7ecd8;">Total (Unit Rate)</td><td style="' + td + 'text-align:right;font-weight:700;color:#8a5a1c;background:#f7ecd8;">' + n2(tot) + '</td></tr></tbody></table>'
+            : '<div style="padding:8px 12px;color:#666;">No resources allocated</div>';
+        t.style.display = 'block';
+        var r = cell.getBoundingClientRect(), tw = t.offsetWidth, h = t.offsetHeight;
+        var top = r.bottom + 2; if (top + h > window.innerHeight - 6) top = Math.max(6, r.top - h - 2);
+        t.style.left = Math.max(6, Math.min(r.left + 20, window.innerWidth - tw - 6)) + 'px'; t.style.top = top + 'px';
+    }
+    $(document).on('mouseenter', '#cf-costcycle-win .cf-cc-name', function(){
+        var cell = this, wan = +this.dataset.wan; cur = cell;
+        if (!wan) return;
+        if (cache[wan]) { show(cell, cache[wan]); return; }
+        $.ajax({ type: 'POST', url: '../projectsmain/cfactivityresources', dataType: 'json', data: { wan_id: wan },
+            success: function(d){ cache[wan] = (d && d.resources) || []; if (cur === cell) show(cell, cache[wan]); } });
+    });
+    $(document).on('mouseleave', '#cf-costcycle-win .cf-cc-name', function(){ cur = null; tip().style.display = 'none'; });
+})();
 $(document).on('click', '#cf-costcycle-close', function(){ $('#cf-costcycle-win').remove(); $(document).off('.cfcost'); });
 $(document).on('click', '#cf-value-cost', function(){
     // Uses the cycle data already loaded for the WIP dial, so it opens at once;

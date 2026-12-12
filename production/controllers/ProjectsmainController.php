@@ -5899,6 +5899,24 @@ class ProjectsmainController extends Controller
         return ['error' => 'No'];
     }
 
+    // Resources of one project activity (wan_id) per unit of the activity: name, unit, rate,
+    // quantity and amount. Hover table in the Value Drivers Project Cost popup, same as the
+    // Project Estimate's (user 2026-12-12).
+    public function actionCfactivityresources()
+    {
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $pid = $this->_cfPid(); $wan = (int)Yii::$app->request->post('wan_id');
+        if (!$pid || !$wan) return ['error' => 'No', 'resources' => []];
+        $rows = Yii::$app->db->createCommand(
+            "SELECT r.Name AS name, r.Unit AS unit, pern.rate, pern.quantity
+             FROM pricing_estimate_resources_new pern JOIN resources r ON r.Resource_Id = pern.resource_Id
+             WHERE pern.activity_id = :a AND pern.project_id = :p AND pern.pricing_status = 0 ORDER BY pern.pricing_resourceid",
+            [':a' => $wan, ':p' => $pid])->queryAll();
+        foreach ($rows as &$r) { $r['rate'] = (float)$r['rate']; $r['quantity'] = (float)$r['quantity']; $r['amount'] = round($r['rate'] * $r['quantity'], 2); }
+        unset($r);
+        return ['error' => 'No', 'resources' => $rows];
+    }
+
     public function actionCfwipcycles()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
