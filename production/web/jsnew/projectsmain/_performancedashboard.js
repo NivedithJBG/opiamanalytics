@@ -1979,8 +1979,8 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
                          // incurred; any spend above the plan in deep orange-red on top.
                          return '<div class="cf-bd-bar" title="' + (acct.wipGroup ? '' : 'Actual ' + fmt.value.toFixed(2) + ' / Planned ' + fmtVal(+acct.target).value.toFixed(2)) + '" style="position:relative;width:70%;max-width:34px;height:' + hi.toFixed(1) + 'px;">'
                              + '<div style="position:absolute;left:0;right:0;bottom:0;height:' + tPx.toFixed(1) + 'px;background:#3a4a5f;border-radius:2px 2px 0 0;"></div>'
-                             + (aPx > 0 ? '<div style="position:absolute;left:18%;right:18%;bottom:0;height:' + lo.toFixed(1) + 'px;background:#2ba84a;"></div>' : '')
-                             + (over ? '<div style="position:absolute;left:18%;right:18%;bottom:' + tPx.toFixed(1) + 'px;height:' + (aPx - tPx).toFixed(1) + 'px;background:#c2410c;border-radius:2px 2px 0 0;"></div>' : '')
+                             + (aPx > 0 ? '<div style="position:absolute;left:0;right:0;bottom:0;height:' + lo.toFixed(1) + 'px;background:#2ba84a;"></div>' : '')
+                             + (over ? '<div style="position:absolute;left:0;right:0;bottom:' + tPx.toFixed(1) + 'px;height:' + (aPx - tPx).toFixed(1) + 'px;background:#c2410c;border-radius:2px 2px 0 0;"></div>' : '')
                              + '</div>';
                      }
                      return '<div class="cf-bd-bar" title="' + (acct.wipGroup ? '' : 'Actual ' + fmt.value.toFixed(2) + ' / Target ' + fmtVal(+acct.target).value.toFixed(2)) + '" style="position:relative;width:70%;max-width:34px;height:' + hi.toFixed(1) + 'px;display:flex;flex-direction:column-reverse;">'
