@@ -1966,7 +1966,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
         var acct = accounts[j];
         var fmt = fmtVal(acct.amount);
         var barPx = Math.max(2, (fmt.value / niceMax) * chartH);
-        var col = acct.color || (acct.noGap ? '#3a4a5f' : _cfInvestBarColours[j % _cfInvestBarColours.length]);   // Project Expenditure: dark grey (user 2026-12-13)
+        var col = acct.color || (acct.noGap && acct.deep ? '#3a4a5f' : _cfInvestBarColours[j % _cfInvestBarColours.length]);   // Project Expenditure: dark grey; WIP keeps its colours (user 2026-12-13)
         var hasMembers = acct.members && acct.members.length;
         barsHtml += '<div class="cf-breakdown-bar-col" data-idx="' + j + '" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:' + chartH + 'px;' + colCss + ';position:relative;' + (hasMembers ? 'cursor:pointer;' : '') + '">'
             + '<div style="font-size:' + FS + 'px;font-weight:700;color:#251840;margin-bottom:4px;white-space:nowrap;">' + (acct.target == null ? fmt.value.toFixed(2) : (acct.amount > 0 ? ((+acct.amount || 0) / 100000).toFixed(2) + ' L / ' : '') + ((+acct.target || 0) / 100000).toFixed(2) + ' L') + '</div>'   // target heads: target (actual / target once paid)
@@ -1978,7 +1978,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
                      if (acct.noGap) {   // Project Expenditure (user 2026-12-13): dark grey bar = planned to date; green fill = actual
                          // incurred; any spend above the plan in deep orange-red on top.
                          return '<div class="cf-bd-bar" title="' + (acct.wipGroup ? '' : 'Actual ' + fmt.value.toFixed(2) + ' / Planned ' + fmtVal(+acct.target).value.toFixed(2)) + '" style="position:relative;width:70%;max-width:34px;height:' + hi.toFixed(1) + 'px;">'
-                             + '<div style="position:absolute;left:0;right:0;bottom:0;height:' + tPx.toFixed(1) + 'px;background:#3a4a5f;border-radius:2px 2px 0 0;"></div>'
+                             + '<div style="position:absolute;left:0;right:0;bottom:0;height:' + tPx.toFixed(1) + 'px;background:' + col + ';border-radius:2px 2px 0 0;"></div>'
                              + (aPx > 0 ? '<div style="position:absolute;left:0;right:0;bottom:0;height:' + lo.toFixed(1) + 'px;background:#2ba84a;"></div>' : '')
                              + (over ? '<div style="position:absolute;left:0;right:0;bottom:' + tPx.toFixed(1) + 'px;height:' + (aPx - tPx).toFixed(1) + 'px;background:#c2410c;border-radius:2px 2px 0 0;"></div>' : '')
                              + '</div>';
