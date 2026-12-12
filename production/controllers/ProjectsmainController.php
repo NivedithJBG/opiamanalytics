@@ -4076,17 +4076,53 @@ class ProjectsmainController extends Controller
     // Capital efficiency (agreed 2026-10-25) = Contract Income / Average Investment
     // (day-weighted Total Investment, same as ROI and the Total Investment popup),
     // both from the first transaction to today.
-    // Projected targets for Capital Efficiency and ROI (user 2026-12-12), whole project:
-    //   Capital Efficiency = project value / projected Average Investment (all cycles projected)
-    //   ROI % = (project value - total estimated cost) / projected Average Investment x 100
+    // Projected targets for Capital Efficiency and ROI, per year (user 2026-12-12).
+    // The projected cycles are grouped into project years (365 days from the first cycle's start,
+    // each cycle in the year of its payment date). For each year:
+    //   billing (projected bills), cost, Contribution Margin = billing - cost,
+    //   Average Investment = day-weighted Total Investment just before each payment
+    //   (Advances and Deposits target + Bills Receivable at cost + WIP since the bill);
+    //   a part year is scaled up to a full year (billing and margin x 365 / its days).
+    //   Capital Efficiency = billing / Average Investment; ROI % = margin / Average Investment x 100.
+    // Targets = the average of the years.
     private function _cfProjectedEffTargets($pid)
     {
         $w = $this->actionCfwipcycles(); Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
-        $avg = (float)$this->_cfProjectedAvgInvestment($pid, $w, true);
-        $pv = (float)Yii::$app->db->createCommand("SELECT project_value FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar();
-        $cost = (float)($w['total_cost'] ?? 0);
-        return ['avg' => $avg, 'project_value' => $pv, 'total_cost' => $cost,
-                'cap_eff' => $avg > 0 ? $pv / $avg : null, 'roi' => $avg > 0 ? ($pv - $cost) / $avg * 100 : null];
+        $cs = $w['cycles'] ?? [];
+        $adv = 100000 * (float)Yii::$app->db->createCommand(
+            "SELECT target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key = 'investments_target'", [':p' => $pid])->queryScalar();
+        $years = [];
+        if ($cs) {
+            $t0 = strtotime($cs[0]['start_date']);
+            foreach ($cs as $c) {
+                $y = (int)floor((strtotime($c['end_date']) - $t0) / 86400 / 365) + 1;
+                $days = max(1, (int)round((strtotime($c['end_date']) - strtotime($c['start_date'])) / 86400) + 1);
+                if (!isset($years[$y])) $years[$y] = ['year' => $y, 'rev' => 0.0, 'cost' => 0.0, 'ti_w' => 0.0, 'days' => 0];
+                $years[$y]['rev'] += (float)$c['revenue'];
+                $years[$y]['cost'] += (float)$c['target'];
+                $years[$y]['ti_w'] += ($adv + (float)($c['br_cost'] ?? 0) + (float)($c['wip_tail'] ?? 0)) * $days;
+                $years[$y]['days'] += $days;
+            }
+        }
+        $ce = []; $ro = []; $out = [];
+        foreach ($years as $y) {
+            $avg = $y['days'] ? $y['ti_w'] / $y['days'] : 0; $k = 365 / max(1, min(365, $y['days']));
+            $rev = $y['rev'] * $k; $cm = ($y['rev'] - $y['cost']) * $k;
+            $row = ['year' => $y['year'], 'days' => $y['days'], 'billing' => round($y['rev'], 2), 'cost' => round($y['cost'], 2),
+                    'avg_investment' => round($avg, 2), 'cap_eff' => $avg > 0 ? round($rev / $avg, 2) : null, 'roi' => $avg > 0 ? round($cm / $avg * 100, 2) : null];
+            if ($row['cap_eff'] !== null) { $ce[] = $row['cap_eff']; $ro[] = $row['roi']; }
+            $out[] = $row;
+        }
+        return ['years' => $out, 'avg' => (float)$this->_cfProjectedAvgInvestment($pid, $w, true),
+                'cap_eff' => $ce ? array_sum($ce) / count($ce) : null, 'roi' => $ro ? array_sum($ro) / count($ro) : null];
+    }
+
+    // Days from the first transaction to today: actuals are scaled to a year with it (365 / days).
+    private function _cfYearFactor($from)
+    {
+        if (!$from) return 1.0;
+        $d = max(1, (int)floor((time() - strtotime($from)) / 86400) + 1);
+        return 365 / $d;
     }
 
     public function actionCfcapitalefficiency()
@@ -4098,9 +4134,11 @@ class ProjectsmainController extends Controller
         $avg = $this->_cfAverageInvestment($pid);
         $a = (float)($avg['avg'] ?? 0);
         $t = $this->_cfProjectedEffTargets($pid);
-        return ['error' => 'No', 'value' => $a > 0 ? round($ci / $a, 2) : null,
+        // Actual per year (user 2026-12-12): Contract Income to date scaled to a year / Average Investment to date.
+        $yf = $this->_cfYearFactor($avg['from']);
+        return ['error' => 'No', 'value' => $a > 0 ? round($ci * $yf / $a, 2) : null,
                 'contract_income' => round($ci, 2), 'average_investment' => round($a, 2), 'from' => $avg['from'],
-                'target' => $t['cap_eff'] !== null ? round($t['cap_eff'], 2) : null, 'target_avg' => round($t['avg'], 2), 'project_value' => round($t['project_value'], 2)];
+                'target' => $t['cap_eff'] !== null ? round($t['cap_eff'], 2) : null, 'years' => $t['years']];
     }
 
     public function actionCfroi()
@@ -4113,8 +4151,10 @@ class ProjectsmainController extends Controller
         $contributionMarginValue = $this->_cfContributionMarginValue($pid);
         // Average Investment = day-weighted Total Investment (Advances + WIP) from the
         // first transaction to today, as in the Total Investment popup (agreed 2026-10-24).
-        $averageInvestment = (float)($this->_cfAverageInvestment($pid)['avg'] ?? 0);
-        $roiPct = $averageInvestment > 0 ? ($contributionMarginValue / $averageInvestment) * 100 : 0;
+        $ai = $this->_cfAverageInvestment($pid);
+        $averageInvestment = (float)($ai['avg'] ?? 0);
+        // Per year (user 2026-12-12): Contribution Margin to date scaled to a year.
+        $roiPct = $averageInvestment > 0 ? ($contributionMarginValue * $this->_cfYearFactor($ai['from']) / $averageInvestment) * 100 : 0;
 
         return json_encode([
             'error' => 'No',
