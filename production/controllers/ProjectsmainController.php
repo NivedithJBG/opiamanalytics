@@ -3616,7 +3616,8 @@ class ProjectsmainController extends Controller
         if (!$projuser) { return json_encode(['error' => 'No project selected']); }
         $pid = (int)$projuser->projectid;
         // Agreed cashflow rules: Total Investment = Advances and Deposits + WIP (= money tied up).
-        return json_encode(['error' => 'No', 'total' => round($this->_cfFlowGroups($pid)['ti'], 2)]);
+        $avg = $this->_cfAverageInvestment($pid);   // shown at the top right of the dial (user 2026-12-12)
+        return json_encode(['error' => 'No', 'total' => round($this->_cfFlowGroups($pid)['ti'], 2), 'average' => $avg['avg'] !== null ? round((float)$avg['avg'], 2) : null]);
 
         $total = $this->_cfNetInvestmentAsOf($pid, null);
 

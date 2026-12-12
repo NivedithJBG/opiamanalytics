@@ -1444,7 +1444,9 @@ function _cfDrawNetInvDial(){
     var maxV = targetCr > 0 ? targetCr * 2 : 1;
     // Current cycle: needle = actual, yellow band = target; above target green-blue, below red-orange.
     var needleCol = s.actual > targetCr ? '#d84a30' : '#2ba899';   // more tied up than planned = orange-red
-    el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
+    el.style.position = 'relative';
+    el.innerHTML = (s.average !== null && s.average !== undefined ? '<div style="position:absolute;top:4px;right:8px;font-family:Barlow Condensed,Arial;font-size:13px;color:#111;z-index:1;" title="Average Investment: Total Investment weighted by days, from the first transaction to today">Avg: <b>' + ((+s.average || 0) / 100000).toFixed(2) + '</b></div>' : '')   // user 2026-12-12
+        + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + _cfInvestDialSvg(s.target, s.actual, false, true, (+s.maxRupees || 0) / 10000000)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
         + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (s.actual * divisor).toFixed(2) + '</span></span>'
@@ -1484,6 +1486,7 @@ function renderCfNetInvDial(){
         success: function(d){
             if (gen === _cfLoadGen && d && d.error === 'No') {
                 _cfNetInvState.actual = (+d.total || 0) / 10000000;
+                _cfNetInvState.average = d.average;
                 _cfDrawNetInvDial();
             }
         }
