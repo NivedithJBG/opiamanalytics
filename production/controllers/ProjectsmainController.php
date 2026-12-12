@@ -6148,10 +6148,23 @@ class ProjectsmainController extends Controller
         $cutDay = $gB[$n];
         for ($k = 1; $k <= $n; $k++) if ($gB[$k] >= $today) { $cutDay = $gB[$k]; break; }
         $lastBill = date('Y-m-d', $base + $cutDay * 86400);
+        // Reset on each bill raised (user 2026-12-12): up to the last bill raised the target is the estimated
+        // cost of the work actually done (quantity reported done by that date x the estimate's rate); after it,
+        // the planned cost up to the coming billing date. Before the first bill: all planned.
+        $ciId = $db->createCommand("SELECT id FROM accounts_item WHERE name='Contract Income' AND Status=0 LIMIT 1")->queryScalar();
+        $billRaised = $ciId ? $db->createCommand("SELECT MAX(date(date)) FROM journalvoucher WHERE creditacnt = :c AND project_id = :p", [':c' => (int)$ciId, ':p' => $pid])->queryScalar() : null;
+        $doneBy = [];
+        if ($billRaised && $acts) $doneBy = $db->createCommand("SELECT activity_id, SUM(currentqty) FROM schedule_progress_report_log
+                WHERE date(report_date) <= :d AND activity_id IN (" . implode(',', array_map(function($a){ return (int)$a['id']; }, $acts)) . ") GROUP BY activity_id", [':d' => $billRaised])->queryAll(\PDO::FETCH_KEY_PAIR);
+        $brDay = $billRaised ? $dayOf($billRaised) : -100000000;
         foreach ($acts as $a) {
             $cd0 = max(1, (int)$a['duration']); $as0 = $dayOf($a['start_date']); $ohFrom = min($ohFrom, $as0);
-            $dn = max(0, min($cd0, min($as0 + $cd0 - 1, $cutDay) - $as0 + 1));
-            if ($dn > 0) $cumItems[(int)$a['wan_id']] = ($cumItems[(int)$a['wan_id']] ?? 0) + (float)$a['quantity'] * (float)$a['rate'] * $dn / $cd0;
+            $doneQ = min((float)$a['quantity'], (float)($doneBy[(int)$a['id']] ?? 0));
+            // After the bill: the quantity still to do, spread over the activity's days left (work not done moves on).
+            $rs = max($as0, $brDay + 1); $re = max($as0 + $cd0 - 1, $rs);
+            $win = max(0, min($re, $cutDay) - $rs + 1);
+            $v = $doneQ * (float)$a['rate'] + ((float)$a['quantity'] - $doneQ) * (float)$a['rate'] * $win / ($re - $rs + 1);
+            if ($v > 0) $cumItems[(int)$a['wan_id']] = ($cumItems[(int)$a['wan_id']] ?? 0) + $v;
         }
         foreach ($acts as $a) {
             $curDuration = max(1, (int)$a['duration']);
