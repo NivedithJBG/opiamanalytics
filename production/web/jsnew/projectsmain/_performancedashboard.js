@@ -1674,27 +1674,20 @@ function _cfShowNetInvCycles(cycles, info){
     // Funded by: bank overdraft + cash received beyond cost (GST, margin, net of
     // withheld) = Total Investment today.
     function fundBox(){
-        // Funded by (user 2026-12-12): the bank overdraft beyond the opening balance = Total Investment,
-        // and what it is made up of; actual today and projected for the current cycle.
-        var f = info && info.funding; if (!f || !f.actual) return '';
-        var a = f.actual, p = f.projected;
-        var L = function(v){ return v === null || v === undefined ? '-' : ((+v || 0) / 100000).toFixed(2); };
-        var row = function(lbl, k, b){ return '<tr' + (b ? ' style="font-weight:700;border-top:1px solid #b8c2d3;"' : '') + '><td style="padding:2px 6px 2px 0;">' + lbl + '</td><td style="text-align:right;padding:2px 0 2px 6px;">' + L(a[k]) + '</td>' + (p ? '<td style="text-align:right;padding:2px 0 2px 8px;">' + L(p[k]) + '</td>' : '') + '</tr>'; };
+        return '';   // the old Total Investment funding split no longer applies (user 2026-12-12)
+        var f = info && info.funding; if (!f) return '';
+        var L = function(v){ return ((+v || 0) / 100000).toFixed(2); };
+        var row = function(lbl, v, b){ return '<div style="display:flex;justify-content:space-between;gap:6px;' + (b ? 'border-top:1px solid #b8c2d3;margin-top:3px;padding-top:3px;font-weight:700;' : '') + '"><span>' + lbl + '</span><span>' + L(v) + '</span></div>'; };
         return '<div style="border:1px solid #dde2e9;border-radius:6px;padding:8px 10px;font-size:12px;color:#111;">'
             + '<div style="font-size:12px;font-weight:700;color:#081142;text-transform:uppercase;letter-spacing:.3px;text-align:center;margin-bottom:4px;">Funded by (L)</div>'
-            + '<table style="width:100%;border-collapse:collapse;font-size:12px;">'
-            + '<tr style="color:#5a6e8c;font-size:11px;"><td></td><td style="text-align:right;">Actual today</td>' + (p ? '<td style="text-align:right;padding-left:8px;">Projected, this cycle</td>' : '') + '</tr>'
-            + row('Bank overdraft beyond the opening balance', 'bank', true)
-            + '<tr><td colspan="3" style="padding-top:5px;color:#5a6e8c;font-size:11px;">Made up of</td></tr>'
-            + row('Advances and Deposits', 'adv')
-            + row('Work In Progress (unbilled work at cost)', 'wip')
-            + row('Bills Receivable at cost', 'br')
-            + row('Kept back by client (TDS, retention, others)', 'withheld')
-            + row('Mobilisation advance recovered + interest', 'mob')
-            + row('Overdraft interest', 'int')
-            + row('Unbilled costs, less margin received, and other', 'other')
-            + row('Total Investment', 'bank', true)
-            + '</table></div>';
+            + row('Bank overdraft', f.bank)
+            + (f.gst !== undefined
+                ? row('GST collected, net of input GST', f.gst)
+                  + row('<span title="' + $('<div>').text(Object.keys(f.party_names || {}).map(function(k){ return k + ': ' + ((f.party_names[k] || 0) / 100000).toFixed(2); }).join('\n')).html() + '">Parties not yet paid / advances received</span>', f.parties)
+                  + row('Withheld by client (retention, TDS)', f.withheld)
+                  + row('Margin and other', f.margin)
+                : row('GST + margin received, net of withheld', f.received))
+            + row('Total Investment', f.total, true) + '</div>';
     }
     function statBox(title, v, note){
         return '<div style="border:1px solid #dde2e9;border-radius:6px;padding:8px 10px;text-align:center;">'
