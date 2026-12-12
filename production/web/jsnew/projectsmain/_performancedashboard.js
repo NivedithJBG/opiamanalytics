@@ -3934,7 +3934,7 @@ function _cfRedrawBillsRecvBreakdown(){
     $('#cf-billsrecv-breakdown-unit').html(
         '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + AC + ';margin-right:5px;vertical-align:middle;"></span>Actual Bills Receivable &nbsp; &nbsp; '
         + '<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + PC + ';margin-right:5px;vertical-align:middle;"></span>Projected Bills Receivable'
-        + '<span style="float:right;font-weight:700;color:#251840;">Contract Income till Today: ' + ((+s.brNow || 0) / 100000).toFixed(2) + ' Lakhs</span>'
+        + '<span style="float:right;font-weight:700;color:#251840;">Contract Income till Today: ' + ((+s.brNow || 0) / 10000000).toFixed(2) + ' Crores</span>'
     );
     // Actual first (hollow dots: the balance after each past bill, then today), then the
     // projected Bills Receivable of each cycle still to come (solid dots).
@@ -3944,8 +3944,8 @@ function _cfRedrawBillsRecvBreakdown(){
     var cyc = (s.history || []).map(function(h){ return { end_date: h.end_date, act: +h.br || 0 }; });
     if (cyc.length) cyc[cyc.length - 1].prj = cyc[cyc.length - 1].act;
     (s.cycles || []).forEach(function(c){ if ((c.end_date || '') > today) cyc.push({ cycle: c.cycle, end_date: c.end_date, prj: +c.target || 0 }); });
-    $('#cf-billsrecv-breakdown-chart').html(_cfBankTiLinesSvg(cyc, [ { key: 'act', col: AC, name: 'Actual Bills Receivable' }, { key: 'prj', col: PC, name: 'Projected Bills Receivable' } ], { fitW: window.innerWidth - 80, lblEvery: 2, yScale: 1.8, avgLine: avgBr ? { v: avgBr, col: AV } : null })
-        + (avgBr ? '<div style="text-align:right;font-family:Barlow Condensed,Arial;font-size:12px;font-weight:700;color:#251840;padding:2px 10px 0;">Average Bills Receivable: ' + (avgBr / 100000).toFixed(2) + ' Lakhs</div>' : ''));   // fits the window: no scrolling; alternate months
+    $('#cf-billsrecv-breakdown-chart').html(_cfBankTiLinesSvg(cyc, [ { key: 'act', col: AC, name: 'Actual Bills Receivable' }, { key: 'prj', col: PC, name: 'Projected Bills Receivable' } ], { fitW: window.innerWidth - 80, lblEvery: 2, yScale: 1.8, cr: true, avgLine: avgBr ? { v: avgBr, col: AV } : null })
+        + (avgBr ? '<div style="text-align:right;font-family:Barlow Condensed,Arial;font-size:12px;font-weight:700;color:#251840;padding:2px 10px 0;">Average Bills Receivable: ' + (avgBr / 10000000).toFixed(2) + ' Crores</div>' : ''));   // fits the window: no scrolling; alternate months
 }
 
 function _cfShowBillsRecvBreakdown(){
