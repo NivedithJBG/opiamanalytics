@@ -3240,6 +3240,36 @@ class ProjectsmainController extends Controller
     // before the client's payment (Advances and Deposits + Bills Receivable at cost + WIP since the bill),
     // actual for completed cycles, projected for the current and later cycles, weighted by cycle days.
     // Changes as each cycle is completed and its actual replaces the projection.
+    // Total Investment = the net money the project has drawn from the bank beyond the opening
+    // balance (user 2026-12-12): every payment not yet recovered, i.e. unpaid work at cost plus
+    // amounts kept back by the client (TDS, retention, others), mobilisation advance recovery and
+    // interest, overdraft interest and costs never billed. Actual = opening - bank balance.
+    // Projected per cycle = opening - the Bank chart's lowest balance of the cycle (just before the
+    // client's payment). Matches the Bank chart.
+    private function _cfTiProjection($pid)
+    {
+        static $cache = [];
+        if (isset($cache[$pid])) return $cache[$pid];
+        $fmt = Yii::$app->response->format;
+        $b = $this->actionCfbankprojection();
+        Yii::$app->response->format = $fmt;
+        $opening = 100000 * (float)Yii::$app->db->createCommand(
+            "SELECT target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key = 'bank_opening'", [':p' => $pid])->queryScalar();
+        $prev = (float)($b['bank_now'] ?? $opening); $by = [];
+        foreach (($b['cycles'] ?? []) as $c) {
+            $low = $prev - (float)$c['cost'] - (float)($c['adv'] ?? 0) - (float)($c['od_int'] ?? 0);
+            $by[(int)$c['cycle']] = max(0.0, $opening - $low);
+            $prev = (float)$c['bal'];
+        }
+        return $cache[$pid] = ['opening' => $opening, 'by_cycle' => $by, 'bank_now' => (float)($b['bank_now'] ?? $opening)];
+    }
+    private function _cfTiActual($pid, $upto = null)
+    {
+        $o = 100000 * (float)Yii::$app->db->createCommand(
+            "SELECT target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key = 'bank_opening'", [':p' => $pid])->queryScalar();
+        return max(0.0, $o - (float)$this->_cfFlowGroups($pid, $upto, true)['bank']);
+    }
+
     private function _cfProjectedAvgInvestment($pid, $w = null, $allProjected = false)
     {
         if ($w === null) { $w = $this->actionCfwipcycles(); Yii::$app->response->format = \yii\web\Response::FORMAT_RAW; }
@@ -3249,9 +3279,10 @@ class ProjectsmainController extends Controller
         $sumW = 0.0; $sumD = 0;
         foreach (($w['cycles'] ?? []) as $c) {
             $days = max(1, (int)round((strtotime($c['end_date']) - strtotime($c['start_date'] ?? $c['end_date'])) / 86400) + 1);
+            $tp = $this->_cfTiProjection($pid)['by_cycle'];
             $v = (!$allProjected && (int)$c['cycle'] < $cur)
-                ? (float)$this->_cfFlowGroups($pid, date('Y-m-d', strtotime($c['end_date'] . ' -1 day')))['ti']
-                : $adv + (float)($c['br_cost'] ?? 0) + (float)($c['wip_tail'] ?? 0);
+                ? $this->_cfTiActual($pid, date('Y-m-d', strtotime($c['end_date'] . ' -1 day')))
+                : ($tp[(int)$c['cycle']] ?? ($adv + (float)($c['br_cost'] ?? 0) + (float)($c['wip_tail'] ?? 0)));
             $sumW += $v * $days; $sumD += $days;
         }
         return $sumD ? $sumW / $sumD : null;
@@ -3638,7 +3669,11 @@ class ProjectsmainController extends Controller
         $pid = (int)$projuser->projectid;
         // Agreed cashflow rules: Total Investment = Advances and Deposits + WIP (= money tied up).
         $avg = $this->_cfProjectedAvgInvestment($pid);   // shown at the top right of the dial (user 2026-12-12)
-        return json_encode(['error' => 'No', 'total' => round($this->_cfFlowGroups($pid)['ti'], 2), 'average' => $avg !== null ? round($avg, 2) : null]);
+        $tp = $this->_cfTiProjection($pid); $cur = (int)(self::cfCurrentCycle($pid)['cycle'] ?? 0);
+        $ct = $tp['by_cycle'][$cur] ?? ($tp['by_cycle'] ? reset($tp['by_cycle']) : 0);
+        Yii::$app->response->format = \yii\web\Response::FORMAT_RAW;
+        return json_encode(['error' => 'No', 'total' => round($this->_cfTiActual($pid), 2), 'average' => $avg !== null ? round($avg, 2) : null,
+                            'cycle_target' => round($ct, 2), 'max' => $tp['by_cycle'] ? round(max($tp['by_cycle']), 2) : 0]);
 
         $total = $this->_cfNetInvestmentAsOf($pid, null);
 
@@ -3797,9 +3832,9 @@ class ProjectsmainController extends Controller
             elseif ($k === $cur) $g = $this->_cfFlowGroups($pid);
             $cycles[] = ['name' => 'C' . $k . ' ' . date('M', strtotime($c['end_date'])), 'end_date' => $c['end_date'],
                          // Projected Total Investment just before the client's payment (user 2026-12-12).
-                         'target' => round($advTarget + (float)($c['br_cost'] ?? 0) + (float)($c['wip_tail'] ?? 0), 2), 'adv' => round($advTarget, 2), 'wip' => round((float)($c['wip_tail'] ?? 0), 2), 'br' => round((float)($c['br_cost'] ?? 0), 2),
+                         'target' => round($this->_cfTiProjection($pid)['by_cycle'][$k] ?? ($advTarget + (float)($c['br_cost'] ?? 0) + (float)($c['wip_tail'] ?? 0)), 2), 'adv' => round($advTarget, 2), 'wip' => round((float)($c['wip_tail'] ?? 0), 2), 'br' => round((float)($c['br_cost'] ?? 0), 2),
                          'end_label' => $c['end_label'] ?? '', 'current' => $k === $cur,
-                         'actual' => $g ? round($g['ti'], 2) : null,
+                         'actual' => $g ? round($this->_cfTiActual($pid, $k < $cur ? $c['end_date'] : null), 2) : null,
                          'actual_adv' => $g ? round($g['adv'], 2) : null, 'actual_wip' => $g ? round($g['wip'], 2) : null,
                          'actual_br' => $g ? round($g['br'], 2) : null, 'actual_br_cost' => $g ? round($g['br_cost'], 2) : null];
         }
@@ -3839,7 +3874,7 @@ class ProjectsmainController extends Controller
         foreach (Yii::$app->db->createCommand(
             "SELECT DISTINCT date(v.date) FROM voucher v JOIN accounts_item ai ON ai.id = v.creditacnt
              WHERE v.contra = 0 AND v.project_id = :p AND ai.name = 'Bills Receivable' AND date(v.date) < CURDATE() ORDER BY 1", [':p' => $pid])->queryColumn() as $e) {
-            $historyTi[] = ['end_date' => $e, 'ti' => round($this->_cfFlowGroups($pid, date('Y-m-d', strtotime($e . ' -1 day')))['ti'], 2)];
+            $historyTi[] = ['end_date' => $e, 'ti' => round($this->_cfTiActual($pid, date('Y-m-d', strtotime($e . ' -1 day'))), 2)];
         }
         // How today's Total Investment is funded: the bank overdraft, cash received
         // beyond the cost cleared at bills (GST collected + margin, net of amounts the
@@ -4100,7 +4135,8 @@ class ProjectsmainController extends Controller
                 if (!isset($years[$y])) $years[$y] = ['year' => $y, 'rev' => 0.0, 'cost' => 0.0, 'ti_w' => 0.0, 'days' => 0];
                 $years[$y]['rev'] += (float)$c['revenue'];
                 $years[$y]['cost'] += (float)$c['target'];
-                $years[$y]['ti_w'] += ($adv + (float)($c['br_cost'] ?? 0) + (float)($c['wip_tail'] ?? 0)) * $days;
+                $tp = $this->_cfTiProjection($pid)['by_cycle'];
+                $years[$y]['ti_w'] += ($tp[(int)$c['cycle']] ?? ($adv + (float)($c['br_cost'] ?? 0) + (float)($c['wip_tail'] ?? 0))) * $days;
                 $years[$y]['days'] += $days;
             }
         }

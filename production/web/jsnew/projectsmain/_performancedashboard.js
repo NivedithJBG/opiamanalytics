@@ -1495,34 +1495,17 @@ function renderCfNetInvDial(){
     var gen = _cfLoadGen;
     _cfNetInvState = { target: 0, actual: 0 };
     _cfDrawNetInvDial();
-    // Target (Lakhs) = Advances and Deposits target + Bills Receivable at cost + WIP (see peakOf).
-    var advT = null, wipT = null;
-    function setTarget(){
-        if (gen !== _cfLoadGen || advT === null || wipT === null) return;
-        _cfNetInvState.target = advT + wipT / 100000;
-        _cfNetInvState.maxRupees = advT * 100000 + (+_cfNetInvState.peakMaxRupees || 0);
-        _cfDrawNetInvDial();
-    }
-    _cfFetchTarget('investments_target', function(d){ advT = +d.target || 0; setTarget(); });
-    // Projected Total Investment of the current cycle (user 2026-12-12), just before the client's payment:
-    // Advances and Deposits + Bills Receivable at cost (billed, unpaid) + Work In Progress since the bill.
-    var peakOf = function(d){
-        var cs = (d && d.cycles) || [], cur = +d.current_cycle || 0;
-        var c = cs.filter(function(x){ return +x.cycle === cur; })[0] || cs[0];
-        var mx = 0; cs.forEach(function(x){ mx = Math.max(mx, (+x.br_cost || 0) + (+x.wip_tail || 0)); });
-        _cfNetInvState.peakMaxRupees = mx;
-        return c ? (+c.br_cost || 0) + (+c.wip_tail || 0) : 0;
-    };
-    if (window._cfWipCyclesData && window._cfWipCyclesData.cycles && window._cfWipCyclesData.cycles.length && window._cfWipCyclesData.cycles[0].br_cost !== undefined) { wipT = peakOf(window._cfWipCyclesData); setTarget(); }
-    else _cfQueueAjax({ type: 'POST', url: '../projectsmain/cfwipcycles', dataType: 'json',
-        success: function(d){ wipT = (d && d.error === 'No') ? peakOf(d) : 0; setTarget(); },
-        error: function(){ wipT = 0; setTarget(); } });
+    // Total Investment = net money drawn from the bank beyond the opening balance (user 2026-12-12):
+    // actual = today; yellow strip = this cycle's projected figure (the Bank chart's lowest point of
+    // the cycle less the opening balance); full dial = the highest projected figure.
     _cfQueueAjax({
         type: 'POST', url: '../projectsmain/cfnetinvestment', dataType: 'json',
         success: function(d){
             if (gen === _cfLoadGen && d && d.error === 'No') {
                 _cfNetInvState.actual = (+d.total || 0) / 10000000;
                 _cfNetInvState.average = d.average;
+                _cfNetInvState.target = (+d.cycle_target || 0) / 100000;   // Lakhs
+                _cfNetInvState.maxRupees = +d.max || 0;
                 _cfDrawNetInvDial();
             }
         }
@@ -1691,6 +1674,7 @@ function _cfShowNetInvCycles(cycles, info){
     // Funded by: bank overdraft + cash received beyond cost (GST, margin, net of
     // withheld) = Total Investment today.
     function fundBox(){
+        return '';   // the old Total Investment funding split no longer applies (user 2026-12-12)
         var f = info && info.funding; if (!f) return '';
         var L = function(v){ return ((+v || 0) / 100000).toFixed(2); };
         var row = function(lbl, v, b){ return '<div style="display:flex;justify-content:space-between;gap:6px;' + (b ? 'border-top:1px solid #b8c2d3;margin-top:3px;padding-top:3px;font-weight:700;' : '') + '"><span>' + lbl + '</span><span>' + L(v) + '</span></div>'; };
