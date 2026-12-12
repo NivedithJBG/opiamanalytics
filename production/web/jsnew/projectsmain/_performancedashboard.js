@@ -506,11 +506,20 @@ function cfBuildSegmentWindows(){
 // The Cashflow button opens the three windows, or closes them if they are open.
 $(document).on('click', '.cashflow-dashboard-btn', function(e){
     e.preventDefault();
+    try {
     if ($('#cf-win-value').is(':visible')) { cfHideSegmentWindows(); return; }
     cfBuildSegmentWindows();
     cfShowSegmentWindows();
     if (!_cfLoading) { renderCfBars(); }
+    } catch (err) { _cfDebugBanner('Cashflow button error: ' + (err && err.message) + ' | ' + String(err && err.stack || '').split('\n').slice(0, 3).join(' | ')); }
 });
+// TEMP debug (2026-12-12): shows script errors on screen so they can be reported without devtools.
+function _cfDebugBanner(msg){
+    var d = document.getElementById('cf-debug-banner');
+    if (!d) { d = document.createElement('div'); d.id = 'cf-debug-banner'; d.style.cssText = 'position:fixed;left:10px;right:10px;bottom:10px;z-index:999999;background:#b00020;color:#fff;font:13px Arial;padding:8px 12px;border-radius:4px;white-space:pre-wrap;'; d.onclick = function(){ d.remove(); }; document.body.appendChild(d); }
+    d.textContent = msg + '   (click to close)';
+}
+window.addEventListener('error', function(ev){ if (ev && ev.filename && /performancedashboard/.test(ev.filename)) _cfDebugBanner('Script error: ' + ev.message + ' @ line ' + ev.lineno); });
 // Touch dragging for the Cashflow windows (jQuery UI drag responds to the mouse only).
 // Dragging the title bar moves that window; the page does not scroll while dragging.
 $(document).on('touchstart', '.cf-seg-hdr', function(e){
