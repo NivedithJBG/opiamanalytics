@@ -1448,7 +1448,7 @@ function _cfDrawNetInvDial(){
         + _cfInvestDialSvg(s.target, s.actual, false, true, (+s.maxRupees || 0) / 10000000)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
         + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (s.actual * divisor).toFixed(2) + '</span></span>'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: <span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + (targetCr * divisor).toFixed(2) + '</span></span>'
+        + '<span style="font-size:13px;color:#111;">Max: <span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + ((+s.maxRupees || 0) / 100000).toFixed(2) + '</span></span>'   // full dial = maximum projected investment (user 2026-12-12)
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
