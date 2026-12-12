@@ -8518,6 +8518,9 @@ class ProjectsmainController extends Controller
             $scActualUnitCost = $mbQty > 0 ? $mbAmount / $mbQty : null;
             $actualUnitCostTotal = 0.0;
             $schedQty = (float)($sa['quantity'] ?? 0);
+            // Estimate-only rows (Project Overhead): quantity = schedule days, not the old
+            // stored 900; one resource day per day (user 2026-12-13).
+            if (!$actid && $actQty > 0) $schedQty = $actQty;
             $ratio    = ($schedQty > 0) ? $actQty / $schedQty : 0.0;
 
             // Support Resources' Actual Consumption = Actual Project Duration
