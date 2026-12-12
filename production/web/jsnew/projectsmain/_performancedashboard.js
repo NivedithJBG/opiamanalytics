@@ -3327,6 +3327,11 @@ function _cfCmPlainDialSvg(actualCr, targetCr, loCr, hiCr){
         + '<line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#000" stroke-width="8"/><line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#ffff00" stroke-width="6"/>'
         + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
+        + (function(){   // strip value (user 2026-12-13); at the left tip it sits just outside the dial
+            var lr = r + sw / 2 + 5, lx = cx + lr * Math.cos(ta), ly = cy - lr * Math.sin(ta), anc = lx < cx - 12 ? 'end' : (lx > cx + 12 ? 'start' : 'middle');
+            if (tf < 0.02) { lx = cx - r - sw / 2 - 4; ly = cy - 4; anc = 'end'; }
+            return '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + anc + '" font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">' + targetCr.toFixed(2) + '</text>';
+        })()
         + T(cx, cy - 30, actualCr.toFixed(2), 24, '#000') + T(cx, cy - 14, 'Crores', 14, '#5a5a5a')
         + T(cx - r, cy + 17, loCr.toFixed(2), 18, '#333') + T(cx + r, cy + 17, hiCr.toFixed(2), 18, '#333')
         + '</svg></div>';
