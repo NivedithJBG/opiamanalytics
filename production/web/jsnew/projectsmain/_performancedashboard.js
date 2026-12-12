@@ -4144,9 +4144,12 @@ function _cfBankPosDialSvg(targetR, actualR, hasTarget, odR, posR){
         var p1 = pt(f1, r), p2 = pt(f2, r);
         return '<path d="M' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1) + ' A' + r + ',' + r + ' 0 0,1 ' + p2[0].toFixed(1) + ',' + p2[1].toFixed(1) + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '" stroke-linecap="butt"/>';
     }
-    // Grey full dial like Bills Receivable; gap between actual and target: orange-red below, blue-green above (user 2026-12-11).
-    var out = arc(0, 1, '#3a4a5f');
-    if (hasTarget) { var gA = fOf(actualR), gT = fOf(targetR); out += arc(Math.min(gA, gT), Math.max(gA, gT), actualR < targetR ? '#d84a30' : '#2ba899'); }
+    // User 2026-12-12: left half (overdraft) orange-red, right half (positive) blue-green,
+    // a white strip at the centre (zero balance).
+    var out = arc(0, 0.5, '#d84a30') + arc(0.5, 1, '#2ba899');
+    (function(){ var a = Math.PI / 2, r1 = r - sw / 2, r2 = r + sw / 2;
+        out += '<line x1="' + cx + '" y1="' + (cy - r1).toFixed(1) + '" x2="' + cx + '" y2="' + (cy - r2).toFixed(1) + '" stroke="#000" stroke-width="8"/>'
+             + '<line x1="' + cx + '" y1="' + (cy - r1).toFixed(1) + '" x2="' + cx + '" y2="' + (cy - r2).toFixed(1) + '" stroke="#ffffff" stroke-width="6"/>'; })();
     if (hasTarget) {
         var fT = fOf(targetR), a = Math.PI * (1 - fT), r1 = r - sw / 2, r2 = r + sw / 2;
         var x1 = (cx + r1 * Math.cos(a)).toFixed(1), y1 = (cy - r1 * Math.sin(a)).toFixed(1), x2 = (cx + r2 * Math.cos(a)).toFixed(1), y2 = (cy - r2 * Math.sin(a)).toFixed(1);
