@@ -3162,11 +3162,8 @@ function _cfDrawWipDial(){
     // WIP cost paid to date; gap orange-red below the target, blue-green above. Values in Crores.
     var fullCr = (+s.fullRupees || 0) / 10000000, cumT = (+s.cumTargetRupees || 0) / 10000000, cumA = (+s.cumActualRupees || 0) / 10000000;
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
-        + _cfBillsRecvDialSvg(null, cumA, cumT, fullCr)
-        + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:#111;">Initial: <b>0.00</b></span>'
-        + '<span style="font-size:13px;color:#111;">Final: <b>' + fullCr.toFixed(2) + '</b></span>'
-        + '</div>'
+        + _cfBillsRecvDialSvg(null, cumA, cumT, fullCr, { tips: true, noGap: true })   /* plain: yellow strip + needle (user 2026-12-13) */
+        + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:15px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Cycle Target: <b>' + cumT.toFixed(2) + '</b></div>'
         + (s.avgDays !== null
             ? '<div style="width:100%;text-align:center;font-family:Barlow Condensed,Arial;padding:2px 6px 0;box-sizing:border-box;"><span style="font-size:12px;color:#111;" title="Length of the most recent WIP cycle (last Contract Income credit to the one before it, or project start for the first cycle). Average across all closed cycles so far: ' + (s.avgAllCycles !== null ? s.avgAllCycles.toFixed(1) : '—') + ' days.">Avg. Time in WIP: <span style="font-weight:700;color:#081142;">' + s.avgDays.toFixed(1) + ' days</span></span></div>'
             : '')
@@ -3787,7 +3784,8 @@ $(document).on('click', '#cf-billsreceivable', function(e){
             if (acc.some(function(a){ return a.target != null; })) {
                 acc.forEach(function(a){
                     var k = a.sub || 'Others';
-                    if (!grp[k]) { grp[k] = { name: k, amount: 0, target: 0, members: [], wipGroup: true }; list.push(grp[k]); }
+                    a.noGap = true;   // planned bar + actual fill, like Project Expenditure (user 2026-12-13)
+                    if (!grp[k]) { grp[k] = { name: k, amount: 0, target: 0, members: [], wipGroup: true, noGap: true }; list.push(grp[k]); }
                     grp[k].amount += +a.amount || 0; grp[k].target += +a.target || 0; grp[k].members.push(a);
                 });
                 list.sort(function(a, b){ return Math.max(b.amount, b.target) - Math.max(a.amount, a.target); });
