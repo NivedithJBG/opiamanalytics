@@ -1559,14 +1559,17 @@ function _cfFitChartWins(){
 function _cfNetInvAvgLinesHtml(cycles, info){
     info = info || {};
     var today = new Date().toISOString().slice(0, 10), pts = [];
-    (info.history || []).forEach(function(h){ pts.push({ end_date: h.end_date, act: +h.avg || 0, actual: true }); });
+    // Each cycle's own value, not a running average (user 2026-12-12): projected Total Investment just
+    // before the client's payment (c.target), and the actual Total Investment the day before each past
+    // payment (history_ti) and today.
+    (info.history_ti || []).forEach(function(h){ pts.push({ end_date: h.end_date, act: +h.ti || 0, actual: true }); });
     var cur = (cycles || []).filter(function(c){ return c.current; })[0];
-    var nowAct = info.avg_ti !== null && info.avg_ti !== undefined ? +info.avg_ti : null;
-    pts.push({ end_date: today, act: nowAct, tgt: cur && cur.tavg !== undefined ? +cur.tavg : undefined, actual: true, current: true });
-    (cycles || []).forEach(function(c){ if (!c.current && (c.end_date || '') > today && c.tavg !== undefined) pts.push({ end_date: c.end_date, tgt: +c.tavg }); });
-    var over = cur && nowAct !== null && nowAct >= (+cur.tavg || 0);
-    return _cfBankTiLinesSvg(pts, [ { key: 'tgt', col: '#3a4a5f', name: 'Target Average Investment' },
-                                     { key: 'act', col: over ? '#d84a30' : '#2ba899', name: 'Actual Average Investment' } ], { slot: 64, fitW: window.innerWidth - 80 - 300 });   // 300: the side panel
+    var nowAct = cur && cur.actual !== null && cur.actual !== undefined ? +cur.actual : null;
+    pts.push({ end_date: today, act: nowAct, tgt: cur ? +cur.target || 0 : undefined, actual: true, current: true });
+    (cycles || []).forEach(function(c){ if (!c.current && (c.end_date || '') > today) pts.push({ end_date: c.end_date, tgt: +c.target || 0 }); });
+    var over = cur && nowAct !== null && nowAct > (+cur.target || 0);
+    return _cfBankTiLinesSvg(pts, [ { key: 'tgt', col: '#3a4a5f', name: 'Projected Investment' },
+                                     { key: 'act', col: over ? '#d84a30' : '#2ba899', name: 'Actual Investment' } ], { slot: 64, fitW: window.innerWidth - 80 - 300 });   // 300: the side panel
 }
 function _cfNetInvCycleBarsHtml(cyc){
     if (!cyc.length) return '<div style="padding:8px 10px;font-size:12px;color:#5a6e8c;">Set Project Duration and Billing Cycle to see the cycle targets.</div>';
@@ -1676,9 +1679,9 @@ function _cfShowNetInvCycles(cycles, info){
         + '<button id="cf-netinv-breakdown-close" style="background:none;border:none;font-size:20px;cursor:pointer;color:#fff;line-height:1;">&times;</button>'
         + '</div>'
         + '<div style="flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:8px 16px 0;font-family:Barlow Condensed,Arial;font-size:12px;color:#111;">'
-        + '<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#3a4a5f;margin-right:5px;vertical-align:middle;"></span>Target Average Investment</span>'
+        + '<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#3a4a5f;margin-right:5px;vertical-align:middle;"></span>Projected Investment</span>'
         // One dot for the actual, in its present colour: green below the target average, red otherwise.
-        + '<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + (function(){ var c = cycles.filter(function(x){ return x.avg_actual !== null && x.avg_actual !== undefined; })[0]; return c && +c.avg_actual < +c.tavg ? '#2ba899' : '#d84a30'; })() + ';margin-right:5px;vertical-align:middle;"></span>Actual Average Investment</span>'
+        + '<span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + (function(){ var c = cycles.filter(function(x){ return x.current; })[0]; return c && c.actual !== null && +c.actual > +c.target ? '#d84a30' : '#2ba899'; })() + ';margin-right:5px;vertical-align:middle;"></span>Actual Investment</span>'
         + '</div>'
         + '<div style="flex:1;min-width:0;min-height:0;display:flex;gap:12px;overflow:hidden;padding:10px 16px 16px;box-sizing:border-box;">'
         + '<div id="cf-ni-chart" style="flex:1;min-width:0;overflow-y:auto;">' + _cfNetInvAvgLinesHtml(cycles, info) + '</div>'

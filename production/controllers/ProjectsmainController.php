@@ -3812,6 +3812,13 @@ class ProjectsmainController extends Controller
             $a = $this->_cfAverageInvestment($pid, $e);
             if ($a['avg'] !== null) $history[] = ['end_date' => $e, 'avg' => round((float)$a['avg'], 2)];
         }
+        // Actual Total Investment the day before each client payment (per-cycle line, user 2026-12-12).
+        $historyTi = [];
+        foreach (Yii::$app->db->createCommand(
+            "SELECT DISTINCT date(v.date) FROM voucher v JOIN accounts_item ai ON ai.id = v.creditacnt
+             WHERE v.contra = 0 AND v.project_id = :p AND ai.name = 'Bills Receivable' AND date(v.date) < CURDATE() ORDER BY 1", [':p' => $pid])->queryColumn() as $e) {
+            $historyTi[] = ['end_date' => $e, 'ti' => round($this->_cfFlowGroups($pid, date('Y-m-d', strtotime($e . ' -1 day')))['ti'], 2)];
+        }
         // How today's Total Investment is funded: the bank overdraft, cash received
         // beyond the cost cleared at bills (GST collected + margin, net of amounts the
         // client withheld) that is temporarily in use.
@@ -3847,7 +3854,7 @@ class ProjectsmainController extends Controller
         $funding['withheld'] = round(-$withheld, 2);
         $funding['margin'] = round($funding['received'] - $funding['gst'] - $funding['parties'] - $funding['withheld'], 2);
         return json_encode(['error' => 'No', 'cycles' => $cycles, 'adv_target' => $advTarget, 'current_cycle' => $cur,
-                            'avg_ti' => $avg['avg'], 'avg_from' => $avg['from'], 'funding' => $funding, 'history' => $history]);
+                            'avg_ti' => $avg['avg'], 'avg_from' => $avg['from'], 'funding' => $funding, 'history' => $history, 'history_ti' => $historyTi]);
 
         $allRows = $this->_cfNetInvestmentPerCycleRows($pid);
         $rows = array_values(array_filter($allRows, function($r) { return $r['name'] !== 'Current'; }));
