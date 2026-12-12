@@ -1574,7 +1574,7 @@ function _cfNetInvAvgLinesHtml(cycles, info){
     (cycles || []).forEach(function(c){ if (!c.current && (c.end_date || '') > today) pts.push({ end_date: c.end_date, tgt: +c.target || 0 }); });
     var over = cur && nowAct !== null && nowAct > (+cur.target || 0);
     return _cfBankTiLinesSvg(pts, [ { key: 'tgt', col: '#2f6fd0', name: 'Projected Investment' },   // blue, not black (user 2026-12-12)
-                                     { key: 'act', col: over ? '#d84a30' : '#2ba899', name: 'Actual Investment' } ], { slot: 64, fitW: window.innerWidth - 80 - 300, smooth: true, yScale: 1.8 });   // smoother, flatter line (user 2026-12-12)   // 300: the side panel
+                                     { key: 'act', col: over ? '#d84a30' : '#2ba899', name: 'Actual Investment' } ], { slot: 64, fitW: window.innerWidth - 80 - 300, smooth: true, yScale: 1.8, cr: true });   // smoother, flatter line (user 2026-12-12)   // 300: the side panel
 }
 function _cfNetInvCycleBarsHtml(cyc){
     if (!cyc.length) return '<div style="padding:8px 10px;font-size:12px;color:#5a6e8c;">Set Project Duration and Billing Cycle to see the cycle targets.</div>';
@@ -4504,7 +4504,8 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
     var showLbl = function(i){ return i === cyc.length - 1 || (i % lblEvery === 0 && cyc.length - 1 - i >= lblEvery); };
     var xOf = function(i){ return padL + (i + 0.5) * slot; };
     var yOf = function(v){ return base - ((v - minV) / (maxV - minV)) * (base - top); };
-    var L = function(v){ return (v / 100000).toFixed(2); };
+    var U = opts.cr ? 10000000 : 100000;   // opts.cr: values in Crores (Total Investment, user 2026-12-12)
+    var L = function(v){ return (v / U).toFixed(2); };
     var mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     // Actual points: day and month (two past cycles can end in the same month); today: "Today".
     // The opening point is labelled with the project's start month (e.g. Jan 27).
@@ -4514,14 +4515,14 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
         var ty = yOf(tv).toFixed(1);
         out += '<line x1="' + padL + '" y1="' + ty + '" x2="' + (W - padR) + '" y2="' + ty + '" stroke="#7d8590"/>'
             + '<line x1="' + (padL - 5) + '" y1="' + ty + '" x2="' + padL + '" y2="' + ty + '" stroke="#555"/>'
-            + '<text x="' + (padL - 8) + '" y="' + (+ty + 4) + '" text-anchor="end" font-size="11" fill="#333">' + (tv / 100000).toFixed(0) + '</text>';
+            + '<text x="' + (padL - 8) + '" y="' + (+ty + 4) + '" text-anchor="end" font-size="11" fill="#333">' + (tv / U).toFixed(opts.cr ? 1 : 0) + '</text>';
     }
     out += '<line x1="' + padL + '" y1="' + top + '" x2="' + padL + '" y2="' + base + '" stroke="#555"/>'
         + '<line x1="' + padL + '" y1="' + base + '" x2="' + (W - padR) + '" y2="' + base + '" stroke="#555"/>'
         // Vertical gridline at each period; the 0 line darker than the gridlines.
         + cyc.map(function(c, i){ return '<line x1="' + xOf(i).toFixed(1) + '" y1="' + top + '" x2="' + xOf(i).toFixed(1) + '" y2="' + base + '" stroke="#7d8590"/>'; }).join('')
         + '<line x1="' + padL + '" y1="' + yOf(0).toFixed(1) + '" x2="' + (W - padR) + '" y2="' + yOf(0).toFixed(1) + '" stroke="#222" stroke-width="1.6"/>'
-        + '<text x="16" y="' + ((top + base) / 2) + '" text-anchor="middle" font-size="12" fill="#081142" font-weight="700" transform="rotate(-90 16 ' + ((top + base) / 2) + ')">Lakhs</text>'
+        + '<text x="16" y="' + ((top + base) / 2) + '" text-anchor="middle" font-size="12" fill="#081142" font-weight="700" transform="rotate(-90 16 ' + ((top + base) / 2) + ')">' + (opts.cr ? 'Crores' : 'Lakhs') + '</text>'
         + '<text x="' + ((padL + W - padR) / 2) + '" y="' + (H - 4) + '" text-anchor="middle" font-size="12" fill="#081142" font-weight="700">Billing cycle (period)</text>';
     // Optional dashed horizontal reference line (e.g. the average), labelled at the right end.
     if (opts.avgLine) { var ay = yOf(+opts.avgLine.v || 0).toFixed(1);
@@ -4572,7 +4573,7 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
         } else if (pts.length > 1) out += '<polyline points="' + pts.map(function(p){ return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + s.col + '" stroke-width="3"/>';
         pts.forEach(function(p, pi){
             var pc = (bank && s.key === 'bal') ? (p[3].final ? '#2f5fd0' : gapOf(p[3]) > 0 ? RED : GRN) : s.col;   // final point (retention released): always blue
-            out += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (opts.smooth ? 3 : 5) + '" fill="' + (p[3].actual ? '#fff' : pc) + '" stroke="' + pc + '" stroke-width="' + (p[3].actual ? 2.5 : 0) + '"><title>' + s.name + ' ' + L(p[2]) + ' L' + (p[3].actual ? ' (actual)' : ' (projected)') + '</title></circle>'
+            out += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (opts.smooth ? 3 : 5) + '" fill="' + (p[3].actual ? '#fff' : pc) + '" stroke="' + pc + '" stroke-width="' + (p[3].actual ? 2.5 : 0) + '"><title>' + s.name + ' ' + L(p[2]) + (opts.cr ? ' Cr' : ' L') + (p[3].actual ? ' (actual)' : ' (projected)') + '</title></circle>'
                 // At each cycle the higher value is labelled above its point, the other below.
                 + ('<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + (function(){ var ci = cyc.indexOf(p[3]); if (lblEvery > 1 && (cyc.length - 1 - ci) % 2) return 20; var o = SER.length > 1 ? +p[3][SER[1 - si].key] || 0 : -Infinity; return (p[2] > o || (p[2] === o && si === 0)) ? -10 : 19; })()).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="' + pc + '">' + L(p[2]) + '</text>');
         });
