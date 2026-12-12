@@ -5230,6 +5230,38 @@ class ProjectsmainController extends Controller
                 'dr' => round(array_sum(array_column($out, 'dr')), 2), 'cr' => round(array_sum(array_column($out, 'cr')), 2), 'bal' => round($bal, 2)];
     }
 
+    // Project Expenditure targets (user 2026-12-12): cumulative planned cost from the start to the
+    // current cycle's end (cfwipcycles cum_items), split over each activity's resources by their
+    // share of its cost and grouped by the resource's account head. Also the estimate's total cost.
+    public function actionCfprojexptargets()
+    {
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $pid = $this->_cfPid();
+        if (!$pid) return ['error' => 'No project selected'];
+        $w = $this->actionCfwipcycles();
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $db = Yii::$app->db; $tgt = [];
+        foreach (($w['cum_items'] ?? []) as $wan => $cost) {
+            if ($cost <= 0) continue;
+            $rs = $db->createCommand(
+                "SELECT r.Resource_Acc_Id AS acc, SUM(pern.rate * pern.quantity) AS v FROM pricing_estimate_resources_new pern
+                 JOIN resources r ON r.Resource_Id = pern.resource_Id
+                 WHERE pern.activity_id = :w AND pern.project_id = :p AND pern.pricing_status = 0 GROUP BY r.Resource_Acc_Id",
+                [':w' => (int)$wan, ':p' => $pid])->queryAll();
+            $tot = array_sum(array_map(function($x){ return (float)$x['v']; }, $rs));
+            if ($tot <= 0) continue;
+            foreach ($rs as $x) { $a = (int)$x['acc']; $tgt[$a] = ($tgt[$a] ?? 0) + $cost * (float)$x['v'] / $tot; }
+        }
+        $names = $db->createCommand("SELECT id, name FROM accounts_item")->queryAll(\PDO::FETCH_KEY_PAIR);
+        $sm = [];
+        if ($tgt) foreach ($db->createCommand("SELECT sa.account_id, TRIM(s.name) AS name FROM subgroup_accounts sa JOIN accounts_sub s ON s.id = sa.subgrp_id
+                 WHERE s.master_id = '1' AND s.Status = 0 AND sa.accountschedule_id = 0 AND sa.account_id IN (" . implode(',', array_map('intval', array_keys($tgt))) . ") ORDER BY s.id")->queryAll() as $x)
+            if (!isset($sm[(int)$x['account_id']])) $sm[(int)$x['account_id']] = $x['name'];
+        $rows = [];
+        foreach ($tgt as $a => $v) $rows[] = ['id' => $a, 'name' => $a > 0 ? ($names[$a] ?? ('Account ' . $a)) : 'No account head', 'target' => round($v, 2), 'sub' => $sm[$a] ?? 'Others'];
+        return ['error' => 'No', 'heads' => $rows, 'cum_target' => round(array_sum($tgt), 2), 'total_cost' => (float)($w['total_cost'] ?? 0)];
+    }
+
     public function actionCfwipaccounts()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
@@ -6077,6 +6109,14 @@ class ProjectsmainController extends Controller
             "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key LIKE 'qtd\\_rate\\_%'", [':p' => $pid]
         )->queryAll(\PDO::FETCH_KEY_PAIR);
         $currentItems = [];
+        // Cumulative planned cost per activity from its start to the current cycle's end (Project
+        // Expenditure target, user 2026-12-12): value x planned days done by then / duration.
+        $cumItems = []; $ohFrom = 0;
+        foreach ($acts as $a) {
+            $cd0 = max(1, (int)$a['duration']); $as0 = $dayOf($a['start_date']); $ohFrom = min($ohFrom, $as0);
+            $dn = max(0, min($cd0, min($as0 + $cd0 - 1, $gE[$current]) - $as0 + 1));
+            if ($dn > 0) $cumItems[(int)$a['wan_id']] = ($cumItems[(int)$a['wan_id']] ?? 0) + (float)$a['quantity'] * (float)$a['rate'] * $dn / $cd0;
+        }
         foreach ($acts as $a) {
             $curDuration = max(1, (int)$a['duration']);
             $value = (float)$a['quantity'] * (float)$a['rate'];
@@ -6238,6 +6278,8 @@ class ProjectsmainController extends Controller
                 'cost' => round($cq * $rate, 2), 'overhead' => true,
             ];
             $ohTotal = ($ohTotal ?? 0) + $qty * $rate;
+            $ohDn = max(0, min($gE[$current], $grid['total'] - 1) - $ohFrom + 1);
+            $cumItems[(int)$o['wan_id']] = ($cumItems[(int)$o['wan_id']] ?? 0) + ($perDay ? $rate * $ohDn : ($duration > 0 ? $qty * $rate * min($ohDn, $duration) / $duration : 0));
         }
 
         // Quoted rate per project activity, entered in the Project Cost popup (kept in
@@ -6277,6 +6319,7 @@ class ProjectsmainController extends Controller
             'received_cycles' => $cyOff,
             'current_target' => $cycles[$current - 1]['target'],
             'current_items'  => $currentItems,
+            'cum_items'      => array_map(function($v){ return round($v, 2); }, $cumItems),
             'total_cost'     => round($totalCost, 2),
         ];
     }

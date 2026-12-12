@@ -10429,7 +10429,7 @@ public function beforeAction($action)
                 $closingbal = $openingbal + $this->closingbalance($acct['id'], $projectid, $startdate, $enddate);
                 $amount = abs($closingbal);
                 if ($amount > 0) {
-                    $members[] = ['name' => $acct['name'], 'amount' => round($amount, 2)];
+                    $members[] = ['id' => (int)$acct['id'], 'name' => $acct['name'], 'amount' => round($amount, 2)];
                     $groupTotal += $amount;
                 }
             }

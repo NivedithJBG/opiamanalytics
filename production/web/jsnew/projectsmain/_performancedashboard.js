@@ -1977,7 +1977,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
                      var lo = Math.min(aPx, tPx), hi = Math.max(aPx, tPx), over = aPx > tPx;
                      return '<div class="cf-bd-bar" title="' + (acct.wipGroup ? '' : 'Actual ' + fmt.value.toFixed(2) + ' / Target ' + fmtVal(+acct.target).value.toFixed(2)) + '" style="position:relative;width:70%;max-width:34px;height:' + hi.toFixed(1) + 'px;display:flex;flex-direction:column-reverse;">'
                          + '<div style="height:' + lo.toFixed(1) + 'px;background:' + col + ';"></div>'
-                         + '<div style="height:' + (hi - lo).toFixed(1) + 'px;background:' + (over ? '#d84a30' : '#2ba899') + ';border-radius:2px 2px 0 0;"></div>'
+                         + '<div style="height:' + (hi - lo).toFixed(1) + 'px;background:' + (over ? (acct.deep ? '#c2410c' : '#d84a30') : (acct.deep ? '#13705f' : '#2ba899')) + ';border-radius:2px 2px 0 0;"></div>'
                          + '</div>';   // no yellow line (user 2026-12-11)
                  })())
             + '</div>';
@@ -2867,6 +2867,16 @@ function _cfDrawProjExpDial(){
     var divisor = 100;
     var maxV = targetCr > 0 ? targetCr * 2 : 1;
     var needleCol = (s.actual / maxV) <= 0.5 ? '#251840' : '#b5540a';
+    // Cumulative dial (user 2026-12-12), like Contract Income: 0 to the estimate's total cost, yellow strip =
+    // planned cost from the start to the current cycle's end, needle = actual expenditure; gap deep
+    // orange-red above the target (overspent), deep blue-green below.
+    if (s.fullCr > 0) {
+        el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
+            + _cfBillsRecvDialSvg(null, s.actual, +s.cumTCr || 0, s.fullCr, { deep: true, tips: true, overBad: true })
+            + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:15px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Cycle Target: <b>' + (+s.cumTCr || 0).toFixed(2) + '</b></div>'
+            + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
+        return;
+    }
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + _cfProjExpDialSvg(targetCr, s.actual)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
@@ -2886,6 +2896,16 @@ function renderCfProjExpDial(){
             if (gen === _cfLoadGen && d && d.error === 'No') {
                 _cfProjExpState.target = +d.target || 0;
                 _cfProjExpState.actual = (+d.total || 0) / 10000000;
+                _cfDrawProjExpDial();
+            }
+        }
+    });
+    _cfQueueAjax({
+        type: 'POST', url: '../projectsmain/cfprojexptargets', dataType: 'json',
+        success: function(d){
+            if (gen === _cfLoadGen && d && d.error === 'No') {
+                _cfProjExpState.cumTCr = (+d.cum_target || 0) / 10000000;
+                _cfProjExpState.fullCr = (+d.total_cost || 0) / 10000000;
                 _cfDrawProjExpDial();
             }
         }
@@ -3001,13 +3021,37 @@ function _cfShowProjExpBreakdown(accounts){
         bindDragTouch(document, 'mouseup', onUp);
     }
 }
+// Popup (user 2026-12-12), like Work In Progress: sub group bars of actual vs cumulative target (planned
+// cost from the start to the current cycle's end); hovering a bar shows its account heads. Over the
+// target deep orange-red, under it deep blue-green.
 $(document).on('click', '#cf-projectexpenditure', function(e){
-    $.ajax({
-        type: 'POST', url: '../financerequests/cfprojectexpenditurebreakdown', dataType: 'json',
-        success: function(d){
-            if (d && d.error === 'No') { _cfShowProjExpBreakdown(d.accounts || []); }
-        }
-    });
+    var act = null, tg = null;
+    function show(){
+        if (act === null || tg === null) return;
+        var list = [], byName = {};
+        (act.accounts || []).forEach(function(g){
+            var G = { name: g.name, amount: +g.amount || 0, target: 0, members: [], wipGroup: true, deep: true };
+            (g.members || []).forEach(function(m){ G.members.push({ id: m.id, name: m.name, amount: +m.amount || 0, target: 0, deep: true }); });
+            byName[g.name] = G; list.push(G);
+        });
+        (tg.heads || []).forEach(function(h){
+            var hit = null;
+            list.forEach(function(G){ G.members.forEach(function(m){ if (!hit && m.id && +m.id === +h.id) hit = { G: G, m: m }; }); });
+            if (!hit) {
+                var G = byName[h.sub];
+                if (!G) { G = byName[h.sub] = { name: h.sub, amount: 0, target: 0, members: [], wipGroup: true, deep: true }; list.push(G); }
+                var m = { id: h.id, name: h.name, amount: 0, target: 0, deep: true }; G.members.push(m); hit = { G: G, m: m };
+            }
+            hit.m.target += +h.target || 0; hit.G.target += +h.target || 0;
+        });
+        list.forEach(function(G){ G.members.sort(function(a, b){ return Math.max(b.amount, b.target) - Math.max(a.amount, a.target); }); });
+        list.sort(function(a, b){ return Math.max(b.amount, b.target) - Math.max(a.amount, a.target); });
+        _cfShowCurrLiabBreakdown(list, 'Project Expenditure — actual vs target to the end of this cycle');
+    }
+    $.ajax({ type: 'POST', url: '../financerequests/cfprojectexpenditurebreakdown', dataType: 'json',
+        success: function(d){ act = (d && d.error === 'No') ? d : { accounts: [] }; show(); }, error: function(){ act = { accounts: [] }; show(); } });
+    $.ajax({ type: 'POST', url: '../projectsmain/cfprojexptargets', dataType: 'json',
+        success: function(d){ tg = (d && d.error === 'No') ? d : { heads: [] }; show(); }, error: function(){ tg = { heads: [] }; show(); } });
 });
 $(document).on('click', '#cf-projexp-breakdown-close', function(){ $('#cf-projexp-breakdown-win').remove(); });
 
@@ -3798,7 +3842,7 @@ function _cfBillsRecvDialSvg(target, actual, targetCrIn, projValCr, opts){
     var targetLine = '<line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#000" stroke-width="8" stroke-linecap="butt"/>'
         + '<line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#ffff00" stroke-width="6" stroke-linecap="butt"/>';
     // Gap arc: colored based on performance (only render if target > 0, inverted for bills receivable: less than target is underperformance)
-    var gapCol = actual < targetCr ? (opts.deep ? '#c2410c' : '#d84a30') : (opts.deep ? '#13705f' : '#2ba899');
+    var gapCol = (opts.overBad ? actual > targetCr : actual < targetCr) ? (opts.deep ? '#c2410c' : '#d84a30') : (opts.deep ? '#13705f' : '#2ba899');
     var gapPath = (targetCr > 0) ? (f < targetF ? arc(f, targetF, gapCol) : arc(targetF, f, gapCol)) : '';
     var nr = r - 14, na = Math.PI * (1 - f);
     var nx = (cx + nr * Math.cos(na)).toFixed(1), ny = (cy - nr * Math.sin(na)).toFixed(1);
