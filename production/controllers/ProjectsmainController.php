@@ -2640,7 +2640,9 @@ class ProjectsmainController extends Controller
         // the project end date, else the last.
         $gross = function($c) use ($cur, $billedOpen) { return ((int)$c['cycle'] === (int)$cur['cycle'] && $billedOpen > 0) ? $billedOpen : (float)($c['revenue'] ?? 0); };
         $retTotal = 0.0; foreach ($cyc as $c) $retTotal += $gross($c) * $retPct;
-        $projEnd = substr((string)$db->createCommand("SELECT end_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar(), 0, 10);
+        // Schedule end, not the contract end (user 2026-12-13).
+        $spanR = self::cfScheduleSpan($pid);
+        $projEnd = $spanR ? $spanR[1] : substr((string)$db->createCommand("SELECT end_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar(), 0, 10);
         $relCycle = (int)$cyc[count($cyc) - 1]['cycle'];
         foreach ($cyc as $c) if ($projEnd && ($c['end_date'] ?? '') >= $projEnd) { $relCycle = (int)$c['cycle']; break; }
         // Advances (project form, user 2026-12-06): Mobilisation Advance and Other Advances are
@@ -4919,6 +4921,19 @@ class ProjectsmainController extends Controller
     // The contract duration is used only when the project has no scheduled activities yet.
     // Schedule duration in days (user 2026-12-13): first activity start to last activity end on the Gantt.
     // Project Overhead (unit Days) takes this as its quantity. Null when nothing is scheduled.
+    public static function cfScheduleSpan($pid)
+    {
+        $r = Yii::$app->db->createCommand(
+            "SELECT MIN(s.start_date) a, MAX(DATE_ADD(s.start_date, INTERVAL GREATEST(COALESCE(s.duration, 1), 1) - 1 DAY)) b
+             FROM scheduleactivities s
+             WHERE s.projectId = :p AND s.status = 0 AND s.quantity > 0
+               AND s.start_date IS NOT NULL AND s.start_date <> '0000-00-00'
+               AND s.iow_group_id IN (SELECT iow_group_id FROM iow_group_order WHERE project_id = :p2)",
+            [':p' => (int)$pid, ':p2' => (int)$pid])->queryOne();
+        if (!$r || !$r['a'] || !$r['b']) return null;
+        return [substr($r['a'], 0, 10), substr($r['b'], 0, 10)];
+    }
+
     public static function cfScheduleDays($pid)
     {
         $r = Yii::$app->db->createCommand(
@@ -7347,14 +7362,15 @@ class ProjectsmainController extends Controller
         // chart" is the correct answer for how long the project takes.
         // Plan duration and dates are the project's own (Project creation panel):
         // the end date stays fixed unless it is changed manually.
-        $proj_budgeted    = ($project && (int)($project['duration'] ?? 0) > 0)
-            ? (int)$project['duration']
-            : max(1, (int)($dur_row['budgeted']  ?? 0));
+        // Plan duration and dates = the project schedule (user 2026-12-13); project card only as fallback.
+        $schSpan = self::cfScheduleSpan($pid);
+        $proj_budgeted    = $schSpan ? (int)self::cfScheduleDays($pid)
+            : (($project && (int)($project['duration'] ?? 0) > 0) ? (int)$project['duration'] : max(1, (int)($dur_row['budgeted']  ?? 0)));
         $proj_actual      = max(0, (int)($dur_row['actual']    ?? 0));
         $proj_b_start_raw = $dur_row['b_start_date'] ?? '';
-        $proj_b_end_date  = ($project && !empty($project['end_date']) && $project['end_date'] !== '0000-00-00 00:00:00')
+        $proj_b_end_date  = $schSpan ? $schSpan[1] : (($project && !empty($project['end_date']) && $project['end_date'] !== '0000-00-00 00:00:00')
             ? substr($project['end_date'], 0, 10)
-            : ($dur_row['b_end_date'] ?? '');
+            : ($dur_row['b_end_date'] ?? ''));
         $proj_a_end_date  = $dur_row['a_end_date'] ?? '';
 
         // Project delay = DATEDIFF(actual_end, planned_end) of critical activities
@@ -7377,9 +7393,9 @@ class ProjectsmainController extends Controller
             ? max(0, (int)((strtotime($proj_actual_end) - strtotime($proj_planned_end)) / 86400))
             : 0;
         // Plan start = the project's start date (Project creation panel)
-        $proj_b_start_date = ($project && !empty($project['start_date']) && $project['start_date'] !== '0000-00-00 00:00:00')
+        $proj_b_start_date = $schSpan ? $schSpan[0] : (($project && !empty($project['start_date']) && $project['start_date'] !== '0000-00-00 00:00:00')
             ? substr($project['start_date'], 0, 10)
-            : $proj_b_start_raw;
+            : $proj_b_start_raw);
         // Actual start = earliest reported start date across all activities
         $actual_start_row = $connection->createCommand(
             "SELECT MIN(spr.start_date) AS actual_start
