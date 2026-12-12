@@ -3330,9 +3330,9 @@ function _cfCmPlainDialSvg(actualCr, targetCr, loCr, hiCr){
         + (function(){   // strip value (user 2026-12-13); at the left tip it sits just outside the dial
             var lr = r + sw / 2 + 5, lx = cx + lr * Math.cos(ta), ly = cy - lr * Math.sin(ta), anc = lx < cx - 12 ? 'end' : (lx > cx + 12 ? 'start' : 'middle');
             if (tf < 0.02) { lx = cx - r - sw / 2 - 4; ly = cy - 4; anc = 'end'; }
-            return '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + anc + '" font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">' + targetCr.toFixed(2) + '</text>';
+            return '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + anc + '" font-size="18" font-weight="700" fill="' + (targetCr < 0 ? '#c62828' : '#333') + '" font-family="Barlow Condensed,Arial">' + targetCr.toFixed(2) + '</text>';
         })()
-        + T(cx, cy - 30, actualCr.toFixed(2), 24, '#000') + T(cx, cy - 14, 'Crores', 14, '#5a5a5a')
+        + T(cx, cy - 30, actualCr.toFixed(2), 24, actualCr < 0 ? '#c62828' : '#000') + T(cx, cy - 14, 'Crores', 14, '#5a5a5a')   /* minus values in red (user 2026-12-13) */
         + T(cx - r, cy + 17, loCr.toFixed(2), 18, '#333') + T(cx + r, cy + 17, hiCr.toFixed(2), 18, '#333')
         + '</svg></div>';
 }
@@ -3347,7 +3347,7 @@ function _cfDrawContribMarginDial(){
         var dt = p.target_date ? new Date(p.target_date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }) : '';
         el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
             + _cfCmPlainDialSvg((+s.value || 0) / 1e7, (+p.target || 0) / 1e7, lo / 1e7, Math.max(+p.full || 0, 1) / 1e7)
-            + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:15px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target' + (dt ? ' to ' + dt : '') + ': <b>' + ((+p.target || 0) / 1e7).toFixed(2) + '</b></div>'
+            + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:15px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target' + (dt ? ' to ' + dt : '') + ': <b style="color:' + ((+p.target || 0) < 0 ? '#c62828' : '#111') + ';">' + ((+p.target || 0) / 1e7).toFixed(2) + '</b></div>'
             + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
         return;
     }
