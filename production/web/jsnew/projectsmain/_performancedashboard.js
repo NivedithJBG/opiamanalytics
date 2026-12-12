@@ -2873,7 +2873,7 @@ function _cfDrawProjExpDial(){
     if (s.fullCr > 0) {
         el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
             + _cfBillsRecvDialSvg(null, s.actual, +s.cumTCr || 0, s.fullCr, { deep: true, tips: true, overBad: true })
-            + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:15px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Cycle Target: <b>' + (+s.cumTCr || 0).toFixed(2) + '</b></div>'
+            + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:15px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target' + (s.cutOff ? ' to ' + new Date(s.cutOff + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }) : '') + ': <b>' + (+s.cumTCr || 0).toFixed(2) + '</b></div>'
             + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
         return;
     }
@@ -2906,6 +2906,7 @@ function renderCfProjExpDial(){
             if (gen === _cfLoadGen && d && d.error === 'No') {
                 _cfProjExpState.cumTCr = (+d.cum_target || 0) / 10000000;
                 _cfProjExpState.fullCr = (+d.total_cost || 0) / 10000000;
+                _cfProjExpState.cutOff = d.cut_off || null;
                 _cfDrawProjExpDial();
             }
         }
@@ -3046,7 +3047,7 @@ $(document).on('click', '#cf-projectexpenditure', function(e){
         });
         list.forEach(function(G){ G.members.sort(function(a, b){ return Math.max(b.amount, b.target) - Math.max(a.amount, a.target); }); });
         list.sort(function(a, b){ return Math.max(b.amount, b.target) - Math.max(a.amount, a.target); });
-        _cfShowCurrLiabBreakdown(list, 'Project Expenditure — actual vs target to the end of this cycle');
+        _cfShowCurrLiabBreakdown(list, 'Project Expenditure — actual vs target, to the latest bill (today before the first bill)');
     }
     $.ajax({ type: 'POST', url: '../financerequests/cfprojectexpenditurebreakdown', dataType: 'json',
         success: function(d){ act = (d && d.error === 'No') ? d : { accounts: [] }; show(); }, error: function(){ act = { accounts: [] }; show(); } });

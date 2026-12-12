@@ -5259,7 +5259,7 @@ class ProjectsmainController extends Controller
             if (!isset($sm[(int)$x['account_id']])) $sm[(int)$x['account_id']] = $x['name'];
         $rows = [];
         foreach ($tgt as $a => $v) $rows[] = ['id' => $a, 'name' => $a > 0 ? ($names[$a] ?? ('Account ' . $a)) : 'No account head', 'target' => round($v, 2), 'sub' => $sm[$a] ?? 'Others'];
-        return ['error' => 'No', 'heads' => $rows, 'cum_target' => round(array_sum($tgt), 2), 'total_cost' => (float)($w['total_cost'] ?? 0)];
+        return ['error' => 'No', 'heads' => $rows, 'cum_target' => round(array_sum($tgt), 2), 'total_cost' => (float)($w['total_cost'] ?? 0), 'cut_off' => $w['cum_cut_off'] ?? null];
     }
 
     public function actionCfwipaccounts()
@@ -6112,9 +6112,14 @@ class ProjectsmainController extends Controller
         // Cumulative planned cost per activity from its start to the current cycle's end (Project
         // Expenditure target, user 2026-12-12): value x planned days done by then / duration.
         $cumItems = []; $ohFrom = 0;
+        // Cut-off (user 2026-12-12, matching): the latest bill raised (Contract Income credit), else today;
+        // same date the actual Project Expenditure is taken to.
+        $ciId = $db->createCommand("SELECT id FROM accounts_item WHERE name='Contract Income' AND Status=0 LIMIT 1")->queryScalar();
+        $lastBill = $ciId ? $db->createCommand("SELECT MAX(date(date)) FROM journalvoucher WHERE creditacnt = :c AND project_id = :p", [':c' => (int)$ciId, ':p' => $pid])->queryScalar() : null;
+        $cutDay = $dayOf($lastBill ?: date('Y-m-d'));
         foreach ($acts as $a) {
             $cd0 = max(1, (int)$a['duration']); $as0 = $dayOf($a['start_date']); $ohFrom = min($ohFrom, $as0);
-            $dn = max(0, min($cd0, min($as0 + $cd0 - 1, $gE[$current]) - $as0 + 1));
+            $dn = max(0, min($cd0, min($as0 + $cd0 - 1, $cutDay) - $as0 + 1));
             if ($dn > 0) $cumItems[(int)$a['wan_id']] = ($cumItems[(int)$a['wan_id']] ?? 0) + (float)$a['quantity'] * (float)$a['rate'] * $dn / $cd0;
         }
         foreach ($acts as $a) {
@@ -6278,7 +6283,7 @@ class ProjectsmainController extends Controller
                 'cost' => round($cq * $rate, 2), 'overhead' => true,
             ];
             $ohTotal = ($ohTotal ?? 0) + $qty * $rate;
-            $ohDn = max(0, min($gE[$current], $grid['total'] - 1) - $ohFrom + 1);
+            $ohDn = max(0, min($cutDay, $grid['total'] - 1) - $ohFrom + 1);
             $cumItems[(int)$o['wan_id']] = ($cumItems[(int)$o['wan_id']] ?? 0) + ($perDay ? $rate * $ohDn : ($duration > 0 ? $qty * $rate * min($ohDn, $duration) / $duration : 0));
         }
 
@@ -6320,6 +6325,7 @@ class ProjectsmainController extends Controller
             'current_target' => $cycles[$current - 1]['target'],
             'current_items'  => $currentItems,
             'cum_items'      => array_map(function($v){ return round($v, 2); }, $cumItems),
+            'cum_cut_off'    => $lastBill ?: date('Y-m-d'),
             'total_cost'     => round($totalCost, 2),
         ];
     }
