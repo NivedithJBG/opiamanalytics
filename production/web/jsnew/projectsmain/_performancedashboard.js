@@ -3452,8 +3452,7 @@ function _cfCapEffDialSvg(target, actual){
         + '<line x1="' + tx1 + '" y1="' + ty1 + '" x2="' + tx2 + '" y2="' + ty2 + '" stroke="#ffff00" stroke-width="6" stroke-linecap="butt"/>'
         + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
-        + '<text x="' + cx + '" y="' + (cy - 36) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + actual.toFixed(2) + '</text>'
-        + '<text x="' + cx + '" y="' + (cy - 14) + '" text-anchor="middle" font-family="Barlow Condensed,Arial" font-weight="700"><tspan font-size="13" fill="#5a5a5a">Target </tspan><tspan font-size="20" fill="#000">' + target.toFixed(2) + '</tspan></text>'
+        + '<text x="' + cx + '" y="' + (cy - 22) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + actual.toFixed(2) + '</text>'
         + '</svg></div>';
 }
 function _cfDrawCapEffDial(){
@@ -3468,10 +3467,7 @@ function _cfDrawCapEffDial(){
         : '<span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + (+s.target || 0).toFixed(2) + '</span>';
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + _cfCapEffDialSvg(+s.target || 0, v)
-        + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:#111;">Actual: <span style="font-weight:700;color:' + (v < (+s.target || 0) ? '#d84a30' : '#2ba899') + ';">' + (s.value === null ? '-' : v.toFixed(2)) + '</span></span>'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + tCell + '</span>'   // projected, not editable (user 2026-12-12)
-        + '</div>'
+        + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:16px;font-weight:700;color:#000;line-height:1.1;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + (+s.target || 0).toFixed(2) + '</div>'   // actual is in the dial; target below it (user 2026-12-12)
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
 function renderCfCapEffDial(){
