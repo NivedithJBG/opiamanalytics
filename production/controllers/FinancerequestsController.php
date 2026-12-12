@@ -10347,7 +10347,7 @@ public function beforeAction($action)
         $enddate = $capDate ? $capDate : '';
 
         $subgroups = $connection->createCommand(
-            "SELECT id FROM accounts_sub WHERE master_id='1' AND Status=0 AND name != 'Investments'"
+            "SELECT id FROM accounts_sub WHERE master_id='1' AND Status=0"
         )->queryColumn();
 
         $projexptot = 0;
@@ -10406,7 +10406,7 @@ public function beforeAction($action)
         $enddate = $capDate ? $capDate : '';
 
         $subgroups = $connection->createCommand(
-            "SELECT id, name FROM accounts_sub WHERE master_id='1' AND Status=0 AND name != 'Investments'"
+            "SELECT id, name FROM accounts_sub WHERE master_id='1' AND Status=0"
         )->queryAll();
 
         $rows = [];
