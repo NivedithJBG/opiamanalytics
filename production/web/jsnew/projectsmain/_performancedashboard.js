@@ -648,7 +648,7 @@ function _cfDurationDialSvg(target, actual, centerLabel, tipLabel){
 // Project Duration as a horizontal bar: the full bar length is the project
 // duration (target, yellow marker at its end). The actual fills it green-blue;
 // beyond the target the scale grows to the actual and the excess is red-orange.
-function _cfDurationBarHtml(target, actual, targetLabel, actualLabel, tipLabel, fmt){
+function _cfDurationBarHtml(target, actual, targetLabel, actualLabel, tipLabel, fmt, noGap){
     // fmt formats a value with its unit (days by default; the Project Cost bar passes Lakhs).
     fmt = fmt || function(v){ return v + ' d'; };
     var scale = Math.max(target, actual, 1);
@@ -657,7 +657,7 @@ function _cfDurationBarHtml(target, actual, targetLabel, actualLabel, tipLabel, 
     var tipCol = over ? '#d9480f' : '#2ba899';
     // Purple-black bar; only the difference between actual and target is
     // coloured: red-orange beyond the target, green-blue when short of it.
-    var gapL = Math.min(aPct, tPct), gapW = Math.abs(aPct - tPct);
+    var gapL = Math.min(aPct, tPct), gapW = noGap ? 0 : Math.abs(aPct - tPct);
     var bar = '<div style="position:relative;width:100%;height:10px;background:#1a0a2e;border-radius:2px;">'
         + (gapW > 0 ? '<div style="position:absolute;left:' + gapL.toFixed(2) + '%;top:0;bottom:0;width:' + gapW.toFixed(2) + '%;background:' + tipCol + ';"></div>' : '')
         + '<div style="position:absolute;left:calc(' + tPct.toFixed(2) + '% - 2px);top:-4px;bottom:-4px;width:4px;background:#ffff00;border:1px solid #000;box-sizing:border-box;"></div>'
@@ -767,7 +767,9 @@ function renderCfValueDrivers(){
             // window); actual = Cost Dashboard actual. Over the estimate red-orange,
             // under it green-blue.
             var lk = function(v){ return (+v).toFixed(2) + ' Cr'; };
-            costEl.innerHTML = _cfDurationBarHtml(est, act, 'Target: ' + lk(est), 'Actual: ' + lk(act) + (d.has_actual ? '' : ' (estimate)'), (act - est >= 0 ? '+' : '') + lk(act - est), lk);
+            // Nothing reported yet: actual 0, no gap shown (user 2026-12-13).
+            if (!d.has_actual) act = 0;
+            costEl.innerHTML = _cfDurationBarHtml(est, act, 'Target: ' + lk(est), 'Actual: ' + lk(act), d.has_actual ? (act - est >= 0 ? '+' : '') + lk(act - est) : '', lk, !d.has_actual);
         }
     });
 }
