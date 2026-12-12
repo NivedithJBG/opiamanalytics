@@ -4082,7 +4082,7 @@ class ProjectsmainController extends Controller
     //   billing (projected bills), cost, Contribution Margin = billing - cost,
     //   Average Investment = day-weighted Total Investment just before each payment
     //   (Advances and Deposits target + Bills Receivable at cost + WIP since the bill);
-    //   a part year is scaled up to a full year (billing and margin x 365 / its days).
+    //   billing and margin are scaled to exactly a year (x 365 / the year's days).
     //   Capital Efficiency = billing / Average Investment; ROI % = margin / Average Investment x 100.
     // Targets = the average of the years.
     private function _cfProjectedEffTargets($pid)
@@ -4106,7 +4106,7 @@ class ProjectsmainController extends Controller
         }
         $ce = []; $ro = []; $out = [];
         foreach ($years as $y) {
-            $avg = $y['days'] ? $y['ti_w'] / $y['days'] : 0; $k = 365 / max(1, min(365, $y['days']));
+            $avg = $y['days'] ? $y['ti_w'] / $y['days'] : 0; $k = 365 / max(1, $y['days']);   // scaled to exactly a year
             $rev = $y['rev'] * $k; $cm = ($y['rev'] - $y['cost']) * $k;
             $row = ['year' => $y['year'], 'days' => $y['days'], 'billing' => round($y['rev'], 2), 'cost' => round($y['cost'], 2),
                     'avg_investment' => round($avg, 2), 'cap_eff' => $avg > 0 ? round($rev / $avg, 2) : null, 'roi' => $avg > 0 ? round($cm / $avg * 100, 2) : null];
