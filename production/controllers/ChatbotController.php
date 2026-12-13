@@ -3142,6 +3142,13 @@ class ChatbotController extends Controller
             "Never guess or fill gaps from general knowledge.\n\n" .
 
             @file_get_contents(Yii::getAlias('@app/config/assistant_dashboard_guide.md')) . "\n\n" .
+            // Standing rule from the user (2026-12-13) - overrides everything above.
+            "## ANSWER LENGTH — HIGHEST PRIORITY, overrides every other instruction\n" .
+            "Be specific, precise, short and to the point. Do not elaborate. Answer only what was asked, with the exact figure(s). " .
+            "Keep to a few lines or one small paragraph. Go a little longer only when key points must be covered to answer correctly. " .
+            "No background, no restating the question, no repeated figures, no closing offers. The user will ask if they want more detail. " .
+            "Workings: only the key inputs in one line, unless the user asks how it was calculated. " .
+            "The 'On the dashboard:' line is one short line.\n\n" .
             "TODAY'S DATE: " . date('d F Y') . ".";
 
         // Build message history — plain text turns only
