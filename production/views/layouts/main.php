@@ -1942,7 +1942,7 @@ if($action=='login')
 #cb-screen-lbl{display:flex;align-items:center;gap:5px;font-size:12px;color:#555;padding:4px 12px 0;font-family:Arial,sans-serif;cursor:pointer;user-select:none}
 
 /* Desktop floating panel */
-#cb-win{position:fixed;bottom:80px;right:24px;z-index:100000;width:460px;height:640px;max-width:calc(100vw - 48px);max-height:calc(100vh - 104px);background:#fff;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.28);display:none;flex-direction:column;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif;overflow:hidden}
+#cb-win{position:fixed;bottom:80px;right:24px;z-index:100000;width:550px;height:495px;max-width:calc(100vw - 48px);max-height:calc(100vh - 104px);background:#fff;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.28);display:none;flex-direction:column;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif;overflow:hidden}
 
 /* Mobile: full-screen overlay */
 @media(max-width:600px){
