@@ -3414,8 +3414,8 @@ tr.gcm-row-highlight td { background: #fff8e1 !important; outline: 2px solid #e8
     function _forceShowCostPopup(pop) {
       pop.classList.add('gcm-visible');
       pop.style.display = 'flex';
-      if (!pop.style.width)  pop.style.width  = '740px';
-      if (!pop.style.height) pop.style.height = '58vh';
+      if (!pop.style.width)  pop.style.width  = '600px';   // same as Manage Schedule (user 2026-12-13)
+      if (!pop.style.height) pop.style.height = '48vh';
       if (!pop.style.position) pop.style.position = 'fixed';
       // #gcm-popup is a true floater (like cd-modal/cf-modal), not a
       // sub-popup — it must get its own live ++_z on every open, not a
