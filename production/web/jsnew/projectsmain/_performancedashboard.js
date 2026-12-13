@@ -2929,7 +2929,6 @@ function _cfDrawProjExpDial(){
     if (s.fullCr > 0) {
         el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
             + _cfBillsRecvDialSvg(null, s.actual, +s.cumTCr || 0, s.fullCr, { deep: true, tips: true, overBad: true, noGap: true })   /* no orange-red / blue-green gap (user 2026-12-13) */
-            + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:15px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target' + (s.cutOff ? ' to ' + new Date(s.cutOff + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }) : '') + ': <b>' + (+s.cumTCr || 0).toFixed(2) + '</b></div>'
             + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
         return;
     }
@@ -3395,7 +3394,6 @@ function _cfDrawContribMarginDial(){
         var dt = p.target_date ? new Date(p.target_date + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }) : '';
         el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
             + _cfCmPlainDialSvg((+s.value || 0) / 1e7, (+p.target || 0) / 1e7, lo / 1e7, Math.max(+p.full || 0, 1) / 1e7)
-            + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:15px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target' + (dt ? ' to ' + dt : '') + ': <b style="color:' + ((+p.target || 0) < 0 ? '#c62828' : '#111') + ';">' + ((+p.target || 0) / 1e7).toFixed(2) + '</b></div>'
             + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
         return;
     }
@@ -5106,7 +5104,6 @@ function _cfDrawDial(elId, metricKey, unit, unitFontSize, reverseColors){
     if (elId === 'cf-contractincome') {
         el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
             + _cfBillsRecvDialSvg(null, actual, +state.cumTCr || 0, +state.fullCr || 0, { deep: true, tips: true })
-            + '<div style="text-align:center;font-family:Barlow Condensed,Arial;font-size:15px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target' + (state.cutOff ? ' to ' + new Date(state.cutOff + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' }) : '') + ': <b>' + (+state.cumTCr || 0).toFixed(2) + '</b></div>'
             + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
         return;
     }
