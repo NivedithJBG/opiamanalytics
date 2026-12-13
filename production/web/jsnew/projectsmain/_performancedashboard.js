@@ -291,10 +291,10 @@ function _cfFitPortraitRows(){
     var hdrGap = 44;
     var topMin = Math.max(64, Math.round(vh * 0.05));
     var sW = (vw - 2 * side) / ROW_W;
-    var sH = (vh - topMin - 16) / (2 * H0 + GAP_Y + hdrGap);
-    var s = Math.min(sW, sH) * Math.min(1, window._cfUserScale || 1);
+    var s = sW * Math.min(1, window._cfUserScale || 1);   // width always fills the screen
     var top = topMin + hdrGap * s;
-    var rowH = H0 * s;   // same shape as before scaling: not elongated
+    // Window height: the normal shape (not elongated), lowered only if two rows would not fit the screen.
+    var rowH = Math.min(H0 * s, (vh - top - 16 - GAP_Y * s) / 2);
     var left0 = (vw - ROW_W * s) / 2;
     var hdr = document.getElementById('cf-shared-hdr');
     if (hdr) {
