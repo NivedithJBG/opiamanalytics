@@ -2001,11 +2001,11 @@ if($action=='login')
         </div>
     </div>
     <div id="cb-msgs" role="log" aria-live="polite">
-        <div class="cb-msg bot">Hi! I can answer questions about your projects, costs, activities, schedules and documents, and about whatever you have open on the screen (e.g. "Why is Fund Required highest in May 27?"). What would you like to know?</div>
+
     </div>
     <label id="cb-screen-lbl" title="Send the open window's figures and a picture of your screen with each question"><input type="checkbox" id="cb-screen" checked> Read my screen</label>
     <div id="cb-foot">
-        <textarea id="cb-input" placeholder="Ask a question…" autocomplete="off" rows="1" aria-label="Message"></textarea>
+        <textarea id="cb-input" placeholder="Ask me anything" autocomplete="off" rows="1" aria-label="Message"></textarea>
         <button id="cb-mic" title="Speak" aria-label="Voice input">&#127908;</button>
         <button id="cb-send" title="Send" aria-label="Send">&#10148;</button>
     </div>
@@ -2088,7 +2088,7 @@ if($action=='login')
 
     document.getElementById('cb-clear').addEventListener('click', function(){
         cbHistory = [];
-        msgs.innerHTML = '<div class="cb-msg bot">Chat cleared. How can I help you?</div>';
+        msgs.innerHTML = '';
     });
 
     /* Voice input */
