@@ -2640,9 +2640,8 @@ class ProjectsmainController extends Controller
         // the project end date, else the last.
         $gross = function($c) use ($cur, $billedOpen) { return ((int)$c['cycle'] === (int)$cur['cycle'] && $billedOpen > 0) ? $billedOpen : (float)($c['revenue'] ?? 0); };
         $retTotal = 0.0; foreach ($cyc as $c) $retTotal += $gross($c) * $retPct;
-        // Schedule end, not the contract end (user 2026-12-13).
-        $spanR = self::cfScheduleSpan($pid);
-        $projEnd = $spanR ? $spanR[1] : substr((string)$db->createCommand("SELECT end_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar(), 0, 10);
+        // Project card end date (user 2026-12-13).
+        $projEnd = substr((string)$db->createCommand("SELECT end_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar(), 0, 10);
         $relCycle = (int)$cyc[count($cyc) - 1]['cycle'];
         foreach ($cyc as $c) if ($projEnd && ($c['end_date'] ?? '') >= $projEnd) { $relCycle = (int)$c['cycle']; break; }
         // Advances (project form, user 2026-12-06): Mobilisation Advance and Other Advances are
@@ -4949,6 +4948,13 @@ class ProjectsmainController extends Controller
 
     public static function cfEffectiveDuration($pid, $base, $duration)
     {
+        // Project card duration everywhere (user 2026-12-13): cycles run to the project
+        // card end (start date + duration - 1), not the schedule end.
+        $ps = (string)Yii::$app->db->createCommand("SELECT start_date FROM projects WHERE Project_Id = :p", [':p' => (int)$pid])->queryScalar();
+        if ($ps !== '' && substr($ps, 0, 10) !== '0000-00-00' && (int)$duration > 0) {
+            $days = (int)round((strtotime(substr($ps, 0, 10)) + ((int)$duration - 1) * 86400 - $base) / 86400) + 1;
+            return $days > 0 ? $days : (int)$duration;
+        }
         $end = Yii::$app->db->createCommand(
             "SELECT MAX(DATE_ADD(s.start_date, INTERVAL GREATEST(COALESCE(s.duration, 1), 1) - 1 DAY))
              FROM scheduleactivities s
@@ -7371,7 +7377,7 @@ class ProjectsmainController extends Controller
         // Plan duration and dates are the project's own (Project creation panel):
         // the end date stays fixed unless it is changed manually.
         // Plan duration and dates = the project schedule (user 2026-12-13); project card only as fallback.
-        $schSpan = self::cfScheduleSpan($pid);
+        $schSpan = null;   // project card duration and dates (user 2026-12-13, 2nd decision)
         $proj_budgeted    = $schSpan ? (int)self::cfScheduleDays($pid)
             : (($project && (int)($project['duration'] ?? 0) > 0) ? (int)$project['duration'] : max(1, (int)($dur_row['budgeted']  ?? 0)));
         $proj_actual      = max(0, (int)($dur_row['actual']    ?? 0));
@@ -8565,9 +8571,8 @@ class ProjectsmainController extends Controller
                         "SELECT MAX(end_date) FROM scheduleactivities WHERE projectId = :p AND status = 0", [':p' => $pid]
                     )->queryScalar();
                     $fcEndTs = ($fcEnd !== '' && substr($fcEnd, 0, 10) !== '0000-00-00') ? strtotime(substr($fcEnd, 0, 10)) : 0;
-                    $supportResActualDuration = $fcEndTs
-                        ? max(0, (int)round(($fcEndTs - $plannedStartTs) / 86400) + 1)
-                        : $plannedDuration;
+                    // Project card duration (user 2026-12-13).
+                    $supportResActualDuration = $plannedDuration;
                 }
             }
 
