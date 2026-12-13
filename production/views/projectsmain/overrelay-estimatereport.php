@@ -956,19 +956,20 @@
     }
     var total = 0;
     var html = '<table><thead><tr>'
-      + '<th>Resource</th><th>Unit</th><th class="er-num">Rate</th><th class="er-num">Amount</th>'
+      + '<th>Resource</th><th>Unit</th><th class="er-num">Quantity</th><th class="er-num">Rate</th><th class="er-num">Amount</th>'
       + '</tr></thead><tbody>';
     resources.forEach(function(r){
       total += (+r.amount || 0);
       html += '<tr>'
         + '<td>' + esc(r.name) + '</td>'
         + '<td>' + esc(r.unit) + '</td>'
+        + '<td class="er-num">' + fmtNum(r.qty) + '</td>'   // per unit of the activity (user 2026-12-13)
         + '<td class="er-num">' + fmtNum(r.rate) + '</td>'
         + '<td class="er-num">' + fmtNum(r.amount) + '</td>'
         + '</tr>';
     });
     html += '<tr class="er-tip-total">'
-      + '<td colspan="3" style="text-align:right;">Total (Unit Rate)</td>'
+      + '<td colspan="4" style="text-align:right;">Total (Unit Rate)</td>'
       + '<td class="er-num">' + fmtNum(total) + '</td>'
       + '</tr>';
     html += '</tbody></table>';
