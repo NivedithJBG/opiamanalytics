@@ -915,10 +915,10 @@ $(document).on('change', '.cf-qtd-in', function(){
     var esc = function(v){ return $('<div>').text(v == null ? '' : v).html(); };
     function show(cell, res){
         var th = 'padding:7px 12px;background:#8a5a1c;color:#fff;font-weight:700;text-align:left;', td = 'padding:7px 12px;border-top:1px solid #ecdcc0;color:#333;';
-        var tot = 0, rows = res.map(function(r){ tot += +r.amount || 0; return '<tr><td style="' + td + '">' + esc(r.name) + '</td><td style="' + td + '">' + esc(r.unit) + '</td><td style="' + td + 'text-align:right;">' + n2(r.rate) + '</td><td style="' + td + 'text-align:right;">' + n2(r.amount) + '</td></tr>'; }).join('');
+        var tot = 0, rows = res.map(function(r){ tot += +r.amount || 0; return '<tr><td style="' + td + '">' + esc(r.name) + '</td><td style="' + td + '">' + esc(r.unit) + '</td><td style="' + td + 'text-align:right;">' + n2(r.quantity) + '</td><td style="' + td + 'text-align:right;">' + n2(r.rate) + '</td><td style="' + td + 'text-align:right;">' + n2(r.amount) + '</td></tr>'; }).join('');
         var t = tip();
-        t.innerHTML = res.length ? '<table style="border-collapse:collapse;min-width:420px;"><thead><tr><th style="' + th + '">Resource</th><th style="' + th + '">Unit</th><th style="' + th + 'text-align:right;">Rate</th><th style="' + th + 'text-align:right;">Amount</th></tr></thead><tbody>' + rows
-            + '<tr><td colspan="3" style="' + td + 'text-align:right;font-weight:700;background:#f7ecd8;">Total (Unit Rate)</td><td style="' + td + 'text-align:right;font-weight:700;color:#8a5a1c;background:#f7ecd8;">' + n2(tot) + '</td></tr></tbody></table>'
+        t.innerHTML = res.length ? '<table style="border-collapse:collapse;min-width:420px;"><thead><tr><th style="' + th + '">Resource</th><th style="' + th + '">Unit</th><th style="' + th + 'text-align:right;">Quantity</th><th style="' + th + 'text-align:right;">Rate</th><th style="' + th + 'text-align:right;">Amount</th></tr></thead><tbody>' + rows
+            + '<tr><td colspan="4" style="' + td + 'text-align:right;font-weight:700;background:#f7ecd8;">Total (Unit Rate)</td><td style="' + td + 'text-align:right;font-weight:700;color:#8a5a1c;background:#f7ecd8;">' + n2(tot) + '</td></tr></tbody></table>'
             : '<div style="padding:8px 12px;color:#666;">No resources allocated</div>';
         t.style.display = 'block';
         var r = cell.getBoundingClientRect(), tw = t.offsetWidth, h = t.offsetHeight;
