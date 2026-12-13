@@ -2011,8 +2011,8 @@ if($action=='login')
         msgs.innerHTML = '';
     });
 
-    /* Drag by the title bar, resize from the bottom-right corner; position and size are
-       remembered (localStorage). Phones keep the full-screen view. */
+    /* Drag by the title bar, resize from the bottom-right corner; position and size last
+       for this browser session only (sessionStorage). Phones keep the full-screen view. */
     (function(){
         var hdr = document.getElementById('cb-hdr');
         var grip = document.createElement('div'); grip.id = 'cb-grip'; grip.title = 'Drag to resize'; win.appendChild(grip);
@@ -2030,10 +2030,10 @@ if($action=='login')
             b.x = Math.max(0, Math.min(b.x, vw - b.w)); b.y = Math.max(0, Math.min(b.y, vh - b.h));
             return b;
         }
-        function save(){ try { localStorage.setItem(KEY, JSON.stringify(cur())); } catch(e){} }
+        function save(){ try { sessionStorage.setItem(KEY, JSON.stringify(cur())); } catch(e){} }
         document.addEventListener('chat:open', function(){
             if (small()) { ['left','top','right','bottom','width','height','maxWidth','maxHeight'].forEach(function(p){ win.style[p] = ''; }); return; }
-            var b = null; try { b = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e){}
+            var b = null; try { b = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch(e){}
             if (b && b.w) apply(fit(b));
         });
         function start(e, mode){
