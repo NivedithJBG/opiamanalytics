@@ -282,17 +282,19 @@ function cfMoveSegmentWindows(dx, dy){
     });
 }
 function _cfFitPortraitRows(){
-    var ROW_W = 704, GAP_Y = 18, H0 = 420;   // row width (198 + 26 + 480); target window height before scaling
-    var vw = window.innerWidth, vh = window.innerHeight;
-    var touch = (navigator.maxTouchPoints || 0) > 1;
-    var side = touch ? Math.max(24, Math.round(vw * 0.03)) : 6;
+    var ROW_W = 704, GAP_Y = 18, H0 = 440;   // row width (198 + 26 + 480); window height before scaling (fixed, not stretched)
+    // Layout viewport (not the pinch-zoomed visual one), so the fit is the same at any zoom.
+    var vw = document.documentElement.clientWidth || window.innerWidth;
+    var vh = document.documentElement.clientHeight || window.innerHeight;
+    // Whole dashboard inside the screen width with about 2 mm each side (214 mm wide iPad, user 2026-12-13).
+    var side = Math.max(4, Math.round(vw * 2 / 214));
     var hdrGap = 44;
     var topMin = Math.max(64, Math.round(vh * 0.05));
     var sW = (vw - 2 * side) / ROW_W;
     var sH = (vh - topMin - 16) / (2 * H0 + GAP_Y + hdrGap);
-    var s = Math.min(1.6, sW, sH) * (window._cfUserScale || 1);
+    var s = Math.min(sW, sH) * Math.min(1, window._cfUserScale || 1);
     var top = topMin + hdrGap * s;
-    var rowH = Math.max(160, (vh - top - 16 - GAP_Y * s) / 2);
+    var rowH = H0 * s;   // same shape as before scaling: not elongated
     var left0 = (vw - ROW_W * s) / 2;
     var hdr = document.getElementById('cf-shared-hdr');
     if (hdr) {
