@@ -134,11 +134,15 @@ class EstimatereportController extends Controller
             if ($r['activity_row_id'] === null) continue;
 
             $qty    = (float)$r['quantity'];
-            // Project Overhead in Days: quantity = the schedule duration (user 2026-12-13).
+            // Project Overhead in Days (user 2026-12-13): planned quantity = the project card
+            // duration; its actual cost runs for the schedule duration (see $ohActDays below).
+            $ohActDays = null;
             if (!$r['sched_id'] && in_array(strtolower(trim((string)$r['unit'])), ['day', 'days', 'dys', 'dy'], true)) {
                 if (!isset($schedDays)) $schedDays = \app\controllers\ProjectsmainController::cfScheduleDays($projectId);
-                if ($schedDays && abs($schedDays - $qty) > 0.001) {
-                    $qty = (float)$schedDays;
+                if (!isset($cardDays)) $cardDays = (int)$db->createCommand("SELECT duration FROM projects WHERE Project_Id = :p", [':p' => $projectId])->queryScalar();
+                $ohActDays = $schedDays ?: null;
+                if ($cardDays > 0 && abs($cardDays - $qty) > 0.001) {
+                    $qty = (float)$cardDays;
                     // keep the stored quantity in step, so every other screen uses the same days
                     $db->createCommand("UPDATE pricing_estimate_new SET activity_qty = :q WHERE activity_Id = :w AND project_Id = :p AND pricing_status = 0",
                         [':q' => $qty, ':w' => (int)$r['activity_row_id'], ':p' => $projectId])->execute();
@@ -204,7 +208,7 @@ class EstimatereportController extends Controller
                         'has_actual'  => $hasAct,
                     ];
                 }
-                $mult = $r['sched_id'] ? $workDoneQty : $qty;
+                $mult = $r['sched_id'] ? $workDoneQty : ($ohActDays ?: $qty);
                 foreach (($cd['items'] ?? []) as $it) {
                     $k = $rvKey($it['resource_id'] ?? 0, $it['name'] ?? '');
                     if (!isset($rv[$k])) $rv[$k] = ['name' => $it['name'] ?? '', 'unit' => $it['unit'] ?? '', 'type' => ($it['type_name'] ?? '') ?: 'Other', 'tsort' => 999,
@@ -228,7 +232,8 @@ class EstimatereportController extends Controller
                     // sum itself IS the per-unit (e.g. per-Day) rate, exactly
                     // like the "Cost Per Day" dial's Est/Act figures.
                     $eAmount = $estUCTotal * $qty;
-                    $aAmount = $hasActual ? ($actUCTotal * $qty) : $eAmount;
+                    $aDays   = $ohActDays ?: $qty;   // overhead actual: schedule days
+                    $aAmount = ($hasActual ? $actUCTotal : $estUCTotal) * $aDays;
                     $actualRate = $hasActual ? $actUCTotal : $rate;
                 }
             }

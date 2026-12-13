@@ -6386,11 +6386,12 @@ class ProjectsmainController extends Controller
             $to = $k === $n ? $grid['total'] - 1 : $gB[$k];
             return max(0, $to - $from + 1);
         };
-        $schedDays = self::cfScheduleDays($pid);
+        $cardDays = (int)$db->createCommand("SELECT duration FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar();
         foreach ($ohRows as $o) {
             $rate = (float)$o['rate']; $qty = (float)$o['quantity'];
             $perDay = in_array(strtolower(trim((string)$o['unit'])), ['day', 'days', 'dys', 'dy'], true);
-            if ($perDay && $schedDays) $qty = (float)$schedDays;   // overhead days = schedule duration (user 2026-12-13)
+            // Planned overhead days = project card duration (user 2026-12-13), spread evenly over the schedule.
+            if ($perDay && $cardDays > 0) { $qty = (float)$cardDays; $perDay = false; }
             for ($k = 1; $k <= $n; $k++) {
                 $bars[$k] += $perDay ? $rate * $cycDays($k) : ($duration > 0 ? $qty * $rate * $cycDays($k) / $duration : 0);
                 $oq = (float)($qtd['qtd_rate_' . $o['wan_id']] ?? 0);
