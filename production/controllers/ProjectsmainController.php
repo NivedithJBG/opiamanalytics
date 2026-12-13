@@ -4106,8 +4106,10 @@ class ProjectsmainController extends Controller
         $ca = (float)(json_decode($this->actionCfcurrentassetstotal(), true)['total'] ?? 0);
         $cl = (float)(json_decode($this->actionCfcurrentliabilities(), true)['total'] ?? 0);
         $cb = $fg['bank'] + $fg['cash'];
-        // Corrected (user 2026-12-13): Cashflow from Project = (Cash + Bank) - Current Assets.
-        $freeCashValue = $cb - $ca;
+        // Corrected (user 2026-12-13): Cashflow from Project = (Cash + Bank) - (Net Working Capital - (Cash + Bank)),
+        // Net Working Capital = Current Assets - Current Liabilities (same as its panel).
+        $nwc = $ca - $cl;
+        $freeCashValue = $cb - ($nwc - $cb);
         $averageInvestment = (float)($this->_cfAverageInvestment($pid)['avg'] ?? 0);
         $freeCashPct = $averageInvestment > 0 ? ($freeCashValue / $averageInvestment) * 100 : 0;
 
