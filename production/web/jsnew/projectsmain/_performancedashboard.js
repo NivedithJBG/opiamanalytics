@@ -862,7 +862,7 @@ function _cfShowCostCyclePopup(d){
     if (!items.length) rows = '<tr><td colspan="11" style="text-align:center;color:#666;padding:12px;">' + ((d.cycles || []).length ? 'No activities in the current billing cycle.' : 'Set Project Duration and Billing Cycle to see the cycle.') + '</td></tr>';
     var th = 'style="background:#4a4f57;color:#fff;padding:6px 8px;font-weight:700;white-space:nowrap;"';
     var html = '<div id="cf-costcycle-win" style="position:fixed;z-index:100300;left:50%;top:14vh;transform:translateX(-50%);width:990px;max-width:96vw;max-height:72vh;display:flex;flex-direction:column;background:#fff;border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,.45);font-family:Nunito,Arial,sans-serif;font-size:12px;color:#111;">'
-        + '<div id="cf-costcycle-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#37475a,#26313f);color:#fff;padding:8px 12px;border-radius:6px 6px 0 0;cursor:move;user-select:none;touch-action:none;">'
+        + '<div id="cf-costcycle-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;background:#1a0a2e;color:#fff;padding:8px 12px;border-radius:6px 6px 0 0;cursor:move;user-select:none;touch-action:none;">'
         // Same label and value as this cycle's bar in the WIP popup (month, lakhs).
         + '<span style="font-weight:700;">PROJECT COST &middot; Cycle ' + (d.current_cycle || '') + (cyc.end_label ? ' (' + esc(cyc.end_label) + ')' : '')
         + ' &middot; ' + ((+cyc.target || 0) / 100000).toFixed(2) + ' Lakhs' + (cyc.start_date ? ' &middot; ' + esc(_cfDMonY(cyc.start_date)) + ' to ' + esc(_cfDMonY(cyc.end_date)) : cyc.end_date ? ' &middot; ends ' + esc(_cfDMonY(cyc.end_date)) : '') + '</span>'
@@ -1024,7 +1024,7 @@ function _cfShowResourcesPopup(d){
     var th = 'style="background:#4a4f57;color:#fff;padding:6px 8px;font-weight:700;white-space:nowrap;"';
     function h(t, tip){ return '<th ' + th + (tip ? ' title="' + tip + '"' : '') + '>' + t + '</th>'; }
     var html = '<div id="cf-rescycle-win" style="position:fixed;z-index:100300;left:50%;top:12vh;transform:translateX(-50%);width:1180px;max-width:96vw;max-height:76vh;display:flex;flex-direction:column;background:#fff;border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,.45);font-family:Nunito,Arial,sans-serif;font-size:12px;color:#111;">'
-        + '<div id="cf-rescycle-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#37475a,#26313f);color:#fff;padding:8px 12px;border-radius:6px 6px 0 0;cursor:move;user-select:none;touch-action:none;">'
+        + '<div id="cf-rescycle-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;background:#1a0a2e;color:#fff;padding:8px 12px;border-radius:6px 6px 0 0;cursor:move;user-select:none;touch-action:none;">'
         + '<span style="font-weight:700;">PROJECT RESOURCES &middot; Cycle ' + (d.current_cycle || '') + (cyc.end_label ? ' (' + esc(cyc.end_label) + ')' : '')
         + ' &middot; ' + (total / 100000).toFixed(2) + ' Lakhs' + (cyc.start_date ? ' &middot; ' + esc(_cfDMonY(cyc.start_date)) + ' to ' + esc(_cfDMonY(cyc.end_date)) : cyc.end_date ? ' &middot; ends ' + esc(_cfDMonY(cyc.end_date)) : '') + '</span>'
         + '<button type="button" id="cf-rescycle-close" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;line-height:1;">&times;</button></div>'
