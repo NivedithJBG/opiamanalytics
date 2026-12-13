@@ -281,11 +281,45 @@ function cfMoveSegmentWindows(dx, dy){
         el.style.top  = (el.offsetTop + dy) + 'px';
     });
 }
+function _cfFitPortraitRows(){
+    var ROW_W = 704, GAP_Y = 18, H0 = 420;   // row width (198 + 26 + 480); target window height before scaling
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var touch = (navigator.maxTouchPoints || 0) > 1;
+    var side = touch ? Math.max(24, Math.round(vw * 0.03)) : 6;
+    var hdrGap = 44;
+    var topMin = Math.max(64, Math.round(vh * 0.05));
+    var sW = (vw - 2 * side) / ROW_W;
+    var sH = (vh - topMin - 16) / (2 * H0 + GAP_Y + hdrGap);
+    var s = Math.min(1.6, sW, sH) * (window._cfUserScale || 1);
+    var top = topMin + hdrGap * s;
+    var rowH = Math.max(160, (vh - top - 16 - GAP_Y * s) / 2);
+    var left0 = (vw - ROW_W * s) / 2;
+    var hdr = document.getElementById('cf-shared-hdr');
+    if (hdr) {
+        hdr.style.transformOrigin = '0 0'; hdr.style.transform = 'scale(' + s + ')';
+        hdr.style.width = ROW_W + 'px'; hdr.style.left = left0 + 'px'; hdr.style.top = (top - hdrGap * s) + 'px';
+    }
+    var pos = { 'cf-win-value': [0, 0, null], 'cf-win-c2c': [224, 0, null], 'cf-win-roi': [0, 1, ROW_W] };
+    _cfSegWins.forEach(function(w){
+        var el = document.getElementById(w.id), p = pos[w.id];
+        if (!el || !p) return;
+        el.style.transformOrigin = '0 0';
+        el.style.transform = 'scale(' + s + ')';
+        el.style.left = (left0 + p[0] * s) + 'px';
+        el.style.top = (top + p[1] * (rowH + GAP_Y * s)) + 'px';
+        el.style.height = (rowH / s) + 'px';
+        el.style.width = (p[2] || parseInt(w.width, 10)) + 'px';
+    });
+}
 // Fits the three Cashflow windows to the iPad (or any) screen, in both orientations.
 // The group is 962px wide; it is scaled down only when the screen is narrower than that
 // (13" iPad portrait 1024px, landscape 1366px). Scaling uses transform, so the window
 // positions stay in screen pixels and the jQuery UI drag and touch drag keep working.
 function cfFitLayout(){
+    // Portrait (13" iPad, user 2026-12-13): two rows - Value Drivers + Cash-to-Cash on top,
+    // Earnings - ROI - Free Cash below at the same full width. Same colours and panels.
+    if (window.innerHeight > window.innerWidth) { _cfFitPortraitRows(); return; }
+    var roiEl = document.getElementById('cf-win-roi'); if (roiEl) roiEl.style.width = '546px';
     var GROUP_W = 1276;   // Value Drivers 198 + 26 + C2C 480 + 26 + Earnings 546
     var vw = window.innerWidth, vh = window.innerHeight;
     var portrait = vh > vw;
