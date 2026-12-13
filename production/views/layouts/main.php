@@ -1942,7 +1942,7 @@ if($action=='login')
 #cb-screen-lbl{display:flex;align-items:center;gap:5px;font-size:12px;color:#555;padding:4px 12px 0;font-family:Arial,sans-serif;cursor:pointer;user-select:none}
 
 /* Desktop floating panel */
-#cb-win{position:fixed;bottom:80px;right:24px;z-index:100000;width:460px;height:640px;max-width:calc(100vw - 48px);max-height:calc(100vh - 104px);background:#fff;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.28);display:none;flex-direction:column;font-family:'Times New Roman',Times,serif;overflow:hidden}
+#cb-win{position:fixed;bottom:80px;right:24px;z-index:100000;width:460px;height:640px;max-width:calc(100vw - 48px);max-height:calc(100vh - 104px);background:#fff;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.28);display:none;flex-direction:column;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif;overflow:hidden}
 
 /* Mobile: full-screen overlay */
 @media(max-width:600px){
@@ -1951,25 +1951,25 @@ if($action=='login')
 }
 
 /* Header */
-#cb-hdr{background:#1f2b3a;color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;font-family:'Times New Roman',Times,serif;flex-shrink:0}
+#cb-hdr{background:#1f2b3a;color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif;flex-shrink:0}
 #cb-hdr-title{font-size:17px;font-weight:700;line-height:1.2}
 #cb-hdr-sub{font-size:13px;opacity:.65;font-weight:400;margin-top:2px}
 #cb-hdr-actions{display:flex;align-items:center;gap:10px}
-#cb-clear{background:none;border:1px solid rgba(255,255,255,.3);color:rgba(255,255,255,.7);font-size:12px;cursor:pointer;padding:3px 8px;border-radius:4px;white-space:nowrap;font-family:'Times New Roman',Times,serif}
+#cb-clear{background:none;border:1px solid rgba(255,255,255,.3);color:rgba(255,255,255,.7);font-size:12px;cursor:pointer;padding:3px 8px;border-radius:4px;white-space:nowrap;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif}
 #cb-clear:hover{color:#fff;border-color:#fff}
 #cb-close{background:none;border:none;color:#fff;font-size:26px;cursor:pointer;line-height:1;padding:0 2px;opacity:.8}
 #cb-close:hover{opacity:1}
 
 /* Message area */
 #cb-msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px}
-.cb-msg{max-width:86%;padding:10px 14px;border-radius:12px;font-size:17px;line-height:1.65;word-wrap:break-word;font-family:'Times New Roman',Times,serif;white-space:pre-wrap}
+.cb-msg{max-width:86%;padding:10px 14px;border-radius:12px;font-size:18px;line-height:1.58;letter-spacing:-.003em;word-wrap:break-word;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif;white-space:pre-wrap}
 .cb-msg.user{background:#1a2540;color:#fff;align-self:flex-end;border-bottom-right-radius:3px}
-.cb-msg.bot{background:#f0f3fa;color:#111;align-self:flex-start;border-bottom-left-radius:3px}
+.cb-msg.bot{background:#f0f3fa;color:#242424;align-self:flex-start;border-bottom-left-radius:3px}
 .cb-msg.typing{color:#888;font-style:italic;background:#f0f3fa;align-self:flex-start}
 
 /* Input footer */
 #cb-foot{display:flex;gap:6px;padding:8px 10px;border-top:1px solid #e8ecf4;flex-shrink:0;background:#fff;align-items:flex-end}
-#cb-input{flex:1;border:1px solid #cbd5e1;border-radius:20px;padding:7px 13px;font-size:15px;outline:none;font-family:'Times New Roman',Times,serif;resize:none;max-height:100px;overflow-y:auto;line-height:1.5}
+#cb-input{flex:1;border:1px solid #cbd5e1;border-radius:20px;padding:7px 13px;font-size:16px;outline:none;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif;resize:none;max-height:100px;overflow-y:auto;line-height:1.5}
 #cb-input:focus{border-color:#1a2540}
 #cb-send{background:#1a2540;color:#fff;border:none;border-radius:50%;width:30px;height:30px;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .2s}
 #cb-send:hover{background:#2d3f6e}
@@ -1980,7 +1980,7 @@ if($action=='login')
 @keyframes cb-pulse{0%,100%{box-shadow:0 0 0 0 rgba(229,57,53,.4)}50%{box-shadow:0 0 0 7px rgba(229,57,53,0)}}
 
 @media(max-width:600px){
-  .cb-msg{font-size:17px;max-width:90%}
+  .cb-msg{font-size:18px;max-width:90%}
   #cb-input{font-size:17px}
   #cb-foot{padding:10px 10px 18px}
   #cb-send,#cb-mic{width:40px;height:40px;font-size:17px}
@@ -1989,6 +1989,7 @@ if($action=='login')
 
 <button id="cb-btn" title="Ask Project Assistant">Ask Project Assistant</button>
 
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,700&display=swap">
 <div id="cb-win" role="dialog" aria-label="Project Assistant">
     <div id="cb-hdr">
         <div>
