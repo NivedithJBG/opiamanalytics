@@ -135,12 +135,13 @@ class EstimatereportController extends Controller
 
             $qty    = (float)$r['quantity'];
             // Project Overhead in Days (user 2026-12-13): planned quantity = the project card
-            // duration; its actual cost also uses the project card days until real expenses exist.
+            // duration; its actual cost uses the schedule's days until real expenses exist.
             $ohActDays = null;
             if (!$r['sched_id'] && in_array(strtolower(trim((string)$r['unit'])), ['day', 'days', 'dys', 'dy'], true)) {
                 if (!isset($schedDays)) $schedDays = \app\controllers\ProjectsmainController::cfScheduleDays($projectId);
                 if (!isset($cardDays)) $cardDays = (int)$db->createCommand("SELECT duration FROM projects WHERE Project_Id = :p", [':p' => $projectId])->queryScalar();
-                $ohActDays = $cardDays > 0 ? $cardDays : ($schedDays ?: null);   // project card days (user 2026-12-13)
+                // Actual: the schedule's forecast days, so finishing early shows a saving (user 2026-12-13).
+                $ohActDays = $schedDays ?: ($cardDays > 0 ? $cardDays : null);
                 if ($cardDays > 0 && abs($cardDays - $qty) > 0.001) {
                     $qty = (float)$cardDays;
                     // keep the stored quantity in step, so every other screen uses the same days
@@ -232,7 +233,7 @@ class EstimatereportController extends Controller
                     // sum itself IS the per-unit (e.g. per-Day) rate, exactly
                     // like the "Cost Per Day" dial's Est/Act figures.
                     $eAmount = $estUCTotal * $qty;
-                    $aDays   = $ohActDays ?: $qty;   // overhead actual: project card days
+                    $aDays   = $ohActDays ?: $qty;   // overhead actual: schedule days
                     $aAmount = ($hasActual ? $actUCTotal : $estUCTotal) * $aDays;
                     $actualRate = $hasActual ? $actUCTotal : $rate;
                 }

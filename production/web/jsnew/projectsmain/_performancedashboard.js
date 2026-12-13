@@ -654,7 +654,7 @@ function _cfDurationBarHtml(target, actual, targetLabel, actualLabel, tipLabel, 
     var scale = Math.max(target, actual, 1);
     var tPct = target / scale * 100, aPct = actual / scale * 100;
     var over = actual > target;
-    var tipCol = over ? '#d9480f' : '#2ba899';
+    var tipCol = actual === target ? '#1a2540' : (over ? '#d9480f' : '#2ba899');   // equal: plain, no colour
     // Purple-black bar; only the difference between actual and target is
     // coloured: red-orange beyond the target, green-blue when short of it.
     var gapL = Math.min(aPct, tPct), gapW = Math.abs(aPct - tPct);
@@ -767,7 +767,10 @@ function renderCfValueDrivers(){
             // window); actual = Cost Dashboard actual. Over the estimate red-orange,
             // under it green-blue.
             var lk = function(v){ return (+v).toFixed(2) + ' Cr'; };
-            costEl.innerHTML = _cfDurationBarHtml(est, act, 'Target: ' + lk(est), 'Actual: ' + lk(act) + (d.has_actual ? '' : ' (estimate)'), (act - est >= 0 ? '+' : '') + lk(act - est), lk);
+            // A gap under Rs 1,000 is rounding: shown as 0.00 Cr, no sign, no colour (user 2026-12-13).
+            if (Math.abs((+d.actual || 0) - (+d.estimated || 0)) < 1000) act = est;
+            var gapCr = act - est;
+            costEl.innerHTML = _cfDurationBarHtml(est, act, 'Target: ' + lk(est), 'Actual: ' + lk(act) + (d.has_actual ? '' : ' (estimate)'), (gapCr > 0 ? '+' : '') + lk(gapCr === 0 ? 0 : gapCr), lk);
         }
     });
 }
