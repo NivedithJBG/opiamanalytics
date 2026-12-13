@@ -1952,6 +1952,9 @@ if($action=='login')
 
 /* Header */
 #cb-hdr{background:#1f2b3a;color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif;flex-shrink:0}
+#cb-hdr{cursor:move;touch-action:none;user-select:none}
+#cb-grip{position:absolute;right:0;bottom:0;width:16px;height:16px;cursor:nwse-resize;touch-action:none;z-index:2;background:linear-gradient(135deg,transparent 0 55%,#94a3b8 55% 62%,transparent 62% 74%,#94a3b8 74% 81%,transparent 81%)}
+@media(max-width:600px){#cb-grip{display:none}#cb-hdr{cursor:default}}
 #cb-hdr-title{font-size:17px;font-weight:700;line-height:1.2}
 #cb-hdr-sub{font-size:13px;opacity:.65;font-weight:400;margin-top:2px}
 #cb-hdr-actions{display:flex;align-items:center;gap:10px}
@@ -2091,6 +2094,53 @@ if($action=='login')
         cbHistory = [];
         msgs.innerHTML = '';
     });
+
+    /* Drag by the title bar, resize from the bottom-right corner; position and size are
+       remembered (localStorage). Phones keep the full-screen view. */
+    (function(){
+        var hdr = document.getElementById('cb-hdr');
+        var grip = document.createElement('div'); grip.id = 'cb-grip'; grip.title = 'Drag to resize'; win.appendChild(grip);
+        var KEY = 'cbWinBox', MINW = 320, MINH = 320;
+        function small(){ return window.innerWidth <= 600; }
+        function cur(){ var r = win.getBoundingClientRect(); return {x:r.left, y:r.top, w:r.width, h:r.height}; }
+        function apply(b){
+            var s = win.style;
+            s.left = b.x + 'px'; s.top = b.y + 'px'; s.right = 'auto'; s.bottom = 'auto';
+            s.width = b.w + 'px'; s.height = b.h + 'px'; s.maxWidth = 'none'; s.maxHeight = 'none';
+        }
+        function fit(b){   // keep the whole window on screen
+            var vw = window.innerWidth, vh = window.innerHeight;
+            b.w = Math.max(MINW, Math.min(b.w, vw)); b.h = Math.max(MINH, Math.min(b.h, vh));
+            b.x = Math.max(0, Math.min(b.x, vw - b.w)); b.y = Math.max(0, Math.min(b.y, vh - b.h));
+            return b;
+        }
+        function save(){ try { localStorage.setItem(KEY, JSON.stringify(cur())); } catch(e){} }
+        document.addEventListener('chat:open', function(){
+            if (small()) { ['left','top','right','bottom','width','height','maxWidth','maxHeight'].forEach(function(p){ win.style[p] = ''; }); return; }
+            var b = null; try { b = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e){}
+            if (b && b.w) apply(fit(b));
+        });
+        function start(e, mode){
+            if (small() || e.button > 0) return;
+            if (mode === 'move' && e.target.closest('button')) return;
+            e.preventDefault();
+            var p0 = {x: e.clientX, y: e.clientY}, b0 = cur();
+            apply(b0);
+            document.body.style.userSelect = 'none';
+            function mv(ev){
+                var dx = ev.clientX - p0.x, dy = ev.clientY - p0.y, vw = window.innerWidth, vh = window.innerHeight;
+                if (mode === 'move') apply(fit({x: b0.x + dx, y: b0.y + dy, w: b0.w, h: b0.h}));
+                else apply({x: b0.x, y: b0.y, w: Math.max(MINW, Math.min(b0.w + dx, vw - b0.x)), h: Math.max(MINH, Math.min(b0.h + dy, vh - b0.y))});
+            }
+            function up(){
+                document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up);
+                document.body.style.userSelect = ''; save();
+            }
+            document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up);
+        }
+        hdr.addEventListener('pointerdown', function(e){ start(e, 'move'); });
+        grip.addEventListener('pointerdown', function(e){ start(e, 'size'); });
+    })();
 
     /* Voice input */
     var micBtn = document.getElementById('cb-mic');
