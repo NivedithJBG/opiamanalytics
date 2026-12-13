@@ -5658,7 +5658,7 @@ class ProjectsmainController extends Controller
     // best three by ROI gain are sent as a message (pushed to the phone by cfPushNewItems).
     public function cfDailySuggestionText()
     {
-        $L = function($v) { return number_format($v / 100000, 1) . ' L'; };
+        $L = function($v) { return abs($v) >= 10000000 ? number_format($v / 10000000, 2) . ' Cr' : number_format($v / 100000, 1) . ' L'; };
         $tries = [
             ['credit_days' => 15, 'Ask material suppliers for 15 more days of credit.', 'Total Investment panel, Bank dial'],
             ['subcon_credit_days' => 15, 'Pay sub-contractor bills 15 days later (agree it in their work orders).', 'Total Investment panel, Bank dial'],
