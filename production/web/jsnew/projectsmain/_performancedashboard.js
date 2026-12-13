@@ -3521,8 +3521,8 @@ function _cfDrawFreeCashDial(){
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + _cfInvestDialSvg(s.target, s.value / 10000000, true)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:#111;">Actual: <span style="color:' + needleCol + ';font-weight:700;">' + lk(s.value) + '</span></span>'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + targetCell + ' <button class="cf-freecash-pencil" title="Edit Target" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;">&#9998;</button></span>'
+        // Target and its pencil removed (user 2026-12-13): actual only.
+        + '<span style="font-size:13px;color:#111;margin:0 auto;">Actual: <span style="color:' + needleCol + ';font-weight:700;">' + lk(s.value) + ' Lakhs</span></span>'
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
@@ -3530,9 +3530,6 @@ function renderCfFreeCashDial(){
     var gen = _cfLoadGen;
     _cfFreeCashState = { target: 0, value: 0, percent: 0, avgInvestment: 0, editing: false };
     _cfDrawFreeCashDial();
-    _cfFetchTarget('free_cash_target_amt', function(d){
-        if (gen === _cfLoadGen) { _cfFreeCashState.target = +d.target || 0; _cfDrawFreeCashDial(); }
-    });
     _cfQueueAjax({
         type: 'POST', url: '../projectsmain/cfreecash', dataType: 'json',
         success: function(d){
