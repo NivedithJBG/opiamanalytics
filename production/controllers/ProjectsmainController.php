@@ -5573,6 +5573,155 @@ class ProjectsmainController extends Controller
         ]);
     }
 
+    // ── Project Assistant, Phase 2 (2026-12-13): what-if calculator + daily suggestions ──
+    // Spend of the whole Estimate split for the levers: materials (Materials, Purchased Inputs,
+    // Consumables), sub-contractors, total; and the time-based overhead per day (unit Days rows of
+    // Project Overhead / General Expenses).
+    private function _cfSpendSplit($pid)
+    {
+        $db = Yii::$app->db;
+        $rows = $db->createCommand(
+            "SELECT COALESCE(rt.Name, '') AS t, SUM(pern.rate * pern.quantity * COALESCE(pe.activity_qty, 0)) AS amt
+             FROM pricing_estimate_resources_new pern
+             LEFT JOIN resourcetype rt ON rt.ResourceType_Id = pern.resourcetype_Id
+             LEFT JOIN pricing_estimate_new pe ON pe.activity_Id = pern.activity_id AND pe.project_Id = pern.project_id AND pe.pricing_status = 0
+             WHERE pern.project_id = :p AND pern.pricing_status = 0 GROUP BY rt.Name", [':p' => $pid])->queryAll();
+        $m = 0.0; $sc = 0.0; $tot = 0.0;
+        foreach ($rows as $r) {
+            $a = (float)$r['amt']; $tot += $a; $n = strtolower(trim($r['t']));
+            if (in_array($n, ['materials', 'purchased inputs', 'consumables'], true)) $m += $a;
+            elseif (strpos($n, 'contractor') !== false) $sc += $a;
+        }
+        $ohDay = (float)$db->createCommand(
+            "SELECT COALESCE(SUM(pern.rate * pern.quantity), 0) FROM workgroup_activities_new wa
+             JOIN pricing_estimate_resources_new pern ON pern.activity_id = wa.id AND pern.project_id = wa.project_Id AND pern.pricing_status = 0
+             WHERE wa.project_Id = :p AND wa.iow_group_id IN (17, 18) AND wa.pr_status = 0
+               AND LOWER(TRIM(wa.activity_Unit)) IN ('day', 'days', 'dys', 'dy')", [':p' => $pid])->queryScalar();
+        // Procurement terms entered for this project's resources (for the data check).
+        $terms = $db->createCommand(
+            "SELECT COUNT(DISTINCT pern.resource_Id) AS n,
+                    COUNT(DISTINCT CASE WHEN r.credit_period > 0 THEN pern.resource_Id END) AS credit,
+                    COUNT(DISTINCT CASE WHEN COALESCE(rp.lead_time, r.lead_time) > 0 THEN pern.resource_Id END) AS lead,
+                    COUNT(DISTINCT CASE WHEN rp.lot_size > 0 THEN pern.resource_Id END) AS lot
+             FROM pricing_estimate_resources_new pern
+             JOIN resourcetype rt ON rt.ResourceType_Id = pern.resourcetype_Id AND LOWER(rt.Name) IN ('materials', 'purchased inputs', 'consumables')
+             LEFT JOIN resources r ON r.Resource_Id = pern.resource_Id
+             LEFT JOIN resource_parameters rp ON rp.project_id = pern.project_id AND rp.resource_id = pern.resource_Id
+             WHERE pern.project_id = :p AND pern.pricing_status = 0", [':p' => $pid])->queryOne();
+        return ['materials' => $m, 'subcon' => $sc, 'total' => $tot, 'oh_per_day' => $ohDay, 'terms' => $terms];
+    }
+
+    // What-if (straight-line effects on the projected whole-project figures behind the
+    // Capital Efficiency and ROI targets; see _cfProjectedEffTargets). Levers, in days:
+    //   credit_days        materials paid N days later  -> Average Investment - materials/day x N
+    //   subcon_credit_days sub-contractor bills paid N days later -> - sub-contract/day x N
+    //   collection_days    client pays N days later (negative = sooner) -> + cost/day x N
+    //   billing_days       billing cycle N days longer (negative = shorter) -> + cost/day x N / 2
+    //   duration_days      project N days longer (negative = earlier) -> overhead/day x N, length + N
+    // Lowest bank balance moves by the per-day amount x N (credit/collection), x N/2 (billing).
+    private $cfWhatIfCache = [];
+    public function cfWhatIf(array $lv)
+    {
+        $pid = $this->_cfPid();
+        if (!$pid) return ['error' => 'No project selected'];
+        if (!isset($this->cfWhatIfCache[$pid])) {
+            $fmt = Yii::$app->response->format;
+            $this->cfWhatIfCache[$pid] = [$this->_cfProjectedEffTargets($pid), $this->actionCfbankprojection(), $this->_cfSpendSplit($pid)];
+            Yii::$app->response->format = $fmt;
+        }
+        list($t, $b, $sp) = $this->cfWhatIfCache[$pid];
+        $R = (float)$t['total']['billing']; $C = (float)$t['total']['cost'];
+        $A = (float)$t['total']['avg_investment']; $D = (int)$t['total']['days'];
+        if ($A <= 0 || $D <= 0) return ['error' => 'No projection for this project yet.'];
+        $low = null;
+        foreach (($b['cycles'] ?? []) as $c) { $l = (float)$c['open'] - (float)$c['cost'] - (float)$c['adv']; $low = $low === null ? $l : min($low, $l); }
+        $share = $sp['total'] > 0 ? min(1.0, $C / $sp['total']) : 1.0;   // part of the Estimate still to be spent
+        $perDay = ['materials' => $sp['materials'] * $share / $D, 'subcon' => $sp['subcon'] * $share / $D, 'cost' => $C / $D];
+        $n = function($k) use ($lv) { return (float)($lv[$k] ?? 0); };
+        $dA = -$perDay['materials'] * $n('credit_days') - $perDay['subcon'] * $n('subcon_credit_days')
+              + $perDay['cost'] * $n('collection_days') + $perDay['cost'] * $n('billing_days') / 2;
+        $dLow = -$dA;
+        $dC = $sp['oh_per_day'] * $n('duration_days');
+        $A2 = max(1.0, $A + $dA); $C2 = $C + $dC; $D2 = max(30, $D + (int)$n('duration_days'));
+        $calc = function($R, $C, $A, $D) { $y = $D / 365; return ['cap_eff' => round($R / $A / $y, 2), 'roi' => round(($R - $C) / $A / $y * 100, 2)]; };
+        $base = $calc($R, $C, $A, $D); $new = $calc($R, $C2, $A2, $D2);
+        return ['error' => 'No', 'levers' => $lv,
+            'base' => $base + ['avg_investment' => round($A, 2), 'cost' => round($C, 2), 'margin' => round($R - $C, 2), 'days' => $D, 'lowest_bank' => $low !== null ? round($low, 2) : null],
+            'what_if' => $new + ['avg_investment' => round($A2, 2), 'cost' => round($C2, 2), 'margin' => round($R - $C2, 2), 'days' => $D2, 'lowest_bank' => $low !== null ? round($low + $dLow, 2) : null],
+            'per_day' => ['materials_spend' => round($perDay['materials'], 2), 'subcontract_spend' => round($perDay['subcon'], 2),
+                          'all_cost' => round($perDay['cost'], 2), 'time_overhead' => round($sp['oh_per_day'], 2)],
+            'procurement_terms_entered' => $sp['terms'],
+            'note' => 'Straight-line estimate on the projected whole-project figures (same basis as the Capital Efficiency and ROI targets). Revenue unchanged.'];
+    }
+
+    // Daily suggestions (fixed format, no AI). Standard changes are tried one at a time and the
+    // best three by ROI gain are sent as a message (pushed to the phone by cfPushNewItems).
+    public function cfDailySuggestionText()
+    {
+        $L = function($v) { return number_format($v / 100000, 1) . ' L'; };
+        $tries = [
+            ['credit_days' => 15, 'Ask material suppliers for 15 more days of credit.', 'Total Investment panel, Bank dial'],
+            ['subcon_credit_days' => 15, 'Pay sub-contractor bills 15 days later (agree it in their work orders).', 'Total Investment panel, Bank dial'],
+            ['collection_days' => -15, 'Get the client to pay each bill 15 days sooner.', 'Bills Receivable dial (average collection days)'],
+            ['billing_days' => -15, 'Bill the client 15 days more often (shorter billing cycle).', 'Work In Progress dial (average days)'],
+            ['duration_days' => -30, 'Finish 30 days earlier (time-based overhead saved; only if no extra cost to speed up).', 'Project Duration and Project Cost panels'],
+        ];
+        $rows = []; $base = null; $terms = null;
+        foreach ($tries as $tr) {
+            $txt = $tr[0]; $see = $tr[1]; unset($tr[0], $tr[1]);
+            $w = $this->cfWhatIf($tr);
+            if (($w['error'] ?? '') !== 'No') return null;
+            $base = $w['base']; $terms = $w['procurement_terms_entered'];
+            $g = $w['what_if']['roi'] - $base['roi'];
+            if ($g <= 0.05) continue;
+            $line = $txt . "\n   ROI " . $base['roi'] . '% -> ' . $w['what_if']['roi'] . '%, Capital Efficiency ' . $base['cap_eff'] . ' -> ' . $w['what_if']['cap_eff'];
+            $dA = $w['what_if']['avg_investment'] - $base['avg_investment'];
+            if (abs($dA) >= 1000) $line .= ', Average Investment ' . ($dA < 0 ? '-' : '+') . $L(abs($dA));
+            $dM = $w['what_if']['margin'] - $base['margin'];
+            if (abs($dM) >= 1000) $line .= ', Margin +' . $L($dM);
+            if ($base['lowest_bank'] !== null && abs($w['what_if']['lowest_bank'] - $base['lowest_bank']) >= 1000)
+                $line .= ', lowest bank balance ' . $L($base['lowest_bank']) . ' -> ' . $L($w['what_if']['lowest_bank']);
+            $rows[] = ['g' => $g, 'text' => $line . "\n   See: " . $see . '.'];
+        }
+        if ($base === null) return null;
+        usort($rows, function($a, $b) { return $b['g'] <=> $a['g']; });
+        $out = 'Targets now: ROI ' . $base['roi'] . '% a year, Capital Efficiency ' . $base['cap_eff'] . ' a year.' . "\n";
+        foreach (array_slice($rows, 0, 3) as $i => $r) $out .= "\n" . ($i + 1) . '. ' . $r['text'];
+        if ($terms && (int)$terms['n'] > 0 && ((int)$terms['credit'] === 0 || (int)$terms['lead'] === 0 || (int)$terms['lot'] === 0)) {
+            $miss = [];
+            if ((int)$terms['credit'] === 0) $miss[] = 'credit period';
+            if ((int)$terms['lead'] === 0) $miss[] = 'lead time';
+            if ((int)$terms['lot'] === 0) $miss[] = 'lot size';
+            $out .= "\n\nData missing: no " . implode(', ', $miss) . ' entered for this project\'s ' . (int)$terms['n'] . ' materials. Enter them so stock and credit checks can be made.';
+        }
+        return $out;
+    }
+
+    // Once a day: one message per recipient (params assistantSuggestUsers, default user 1 only),
+    // for the project each has selected.
+    public static function cfSendDailySuggestions()
+    {
+        $db = Yii::$app->db;
+        $today = (new \DateTime('now', new \DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
+        $flag = Yii::getAlias('@runtime') . '/assistant_suggest_date.txt';
+        if (@file_get_contents($flag) === $today) return 0;
+        @file_put_contents($flag, $today);
+        $n = 0;
+        foreach ((array)(Yii::$app->params['assistantSuggestUsers'] ?? [1]) as $uid) {
+            $pid = (int)$db->createCommand("SELECT projectid FROM projuser_selection WHERE userid = :u", [':u' => (int)$uid])->queryScalar();
+            if (!$pid) continue;
+            $c = new self('projectsmain', Yii::$app);
+            $c->cfPidOverride = $pid;
+            try { $txt = $c->cfDailySuggestionText(); } catch (\Throwable $e) { Yii::warning('Suggestions failed: ' . $e->getMessage()); continue; }
+            if (!$txt) continue;
+            $name = (string)$db->createCommand("SELECT Name FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar();
+            $db->createCommand()->insert('messages', ['from_user_id' => (int)$uid, 'to_user_id' => (int)$uid,
+                'title' => 'Project Assistant: suggestions' . ($name ? ' - ' . $name : ''), 'message' => $txt, 'message_read' => 0, 'draft' => 0])->execute();
+            $n++;
+        }
+        return $n;
+    }
+
     public function actionCfnotifications()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
@@ -5587,6 +5736,7 @@ class ProjectsmainController extends Controller
             @file_put_contents($flag, $ist->format('Y-m-d'));
             try { self::cfPushDuePlans(); } catch (\Throwable $e) { Yii::warning('Due push failed: ' . $e->getMessage()); }
         }
+        if ((int)$ist->format('G') >= 8) { try { self::cfSendDailySuggestions(); } catch (\Throwable $e) { Yii::warning('Suggestions failed: ' . $e->getMessage()); } }
         // New messages and alerts are pushed to phones (first refresh that sees them).
         try { self::cfPushNewItems(); } catch (\Throwable $e) { Yii::warning('Message/alert push failed: ' . $e->getMessage()); }
         try { self::cfPushSnoozedNotes(); } catch (\Throwable $e) { Yii::warning('Snoozed note push failed: ' . $e->getMessage()); }

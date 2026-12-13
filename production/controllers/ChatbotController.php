@@ -2784,6 +2784,20 @@ class ChatbotController extends Controller
                 'input_schema' => ['type' => 'object', 'properties' => new \stdClass()],
             ],
             [
+                'name'        => 'what_if',
+                'description' => 'What-if calculator for the selected project: changes one or more levers (in days) and returns the projected ROI % a year, Capital Efficiency a year, Average Investment, cost, margin, project days and lowest bank balance before and after. Straight-line estimate on the same basis as the Capital Efficiency and ROI targets. Use for any "what if" / "how much would ROI improve" / optimisation question about supplier credit, collection, billing cycle or duration. Also returns spend per day and how many materials have credit period / lead time / lot size entered.',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'credit_days'        => ['type' => 'number', 'description' => 'Extra days of supplier credit on materials (Materials, Purchased Inputs, Consumables). Negative = pay sooner.'],
+                        'subcon_credit_days' => ['type' => 'number', 'description' => 'Extra days before sub-contractor bills are paid.'],
+                        'collection_days'    => ['type' => 'number', 'description' => 'Change in days the client takes to pay. Negative = pays sooner.'],
+                        'billing_days'       => ['type' => 'number', 'description' => 'Change in billing cycle length in days. Negative = bill more often.'],
+                        'duration_days'      => ['type' => 'number', 'description' => 'Change in project duration in days. Negative = finish earlier (time-based overhead saved).'],
+                    ],
+                ],
+            ],
+            [
                 'name'        => 'query_database',
                 'description' => 'Executes a raw SELECT query. Use ONLY when no other tool covers the question.',
                 'input_schema' => [
@@ -2878,6 +2892,7 @@ class ChatbotController extends Controller
             case 'get_project_schedule_summary': return $this->toolGetProjectScheduleSummary($db, $input);
             case 'query_database':               return $this->toolQueryDatabase($db, $input);
             case 'get_cashflow_dashboard':       return (new \app\controllers\ProjectsmainController('projectsmain', Yii::$app))->cfDashboardSnapshot();
+            case 'what_if':                      return (new \app\controllers\ProjectsmainController('projectsmain', Yii::$app))->cfWhatIf(array_intersect_key((array)$input, array_flip(['credit_days', 'subcon_credit_days', 'collection_days', 'billing_days', 'duration_days'])));
             case 'get_cashflow_cycles':          return (new \app\controllers\ProjectsmainController('projectsmain', Yii::$app))->cfCycleProjectionForAi();
             case 'get_cost_variance_drivers':    return $this->toolGetCostVarianceDrivers($db, $input);
             case 'check_roi_health':             return $this->toolCheckRoiHealth($db, $input);
