@@ -5486,6 +5486,93 @@ class ProjectsmainController extends Controller
     // Cashflow dashboard Notifications panel (right of the three windows):
     // messages to the user, alerts raised for the selected project (e.g. the
     // chatbot's ROI Health alert in the notifications table), and action plans.
+    // ── Project Assistant: whole Cashflow / Project Management dashboard in one call ──
+    // (user 2026-12-13). Runs the same endpoints the dashboard panels use, for the
+    // user's selected project, and returns their results (long lists trimmed).
+    private static function _cfTrimForAi($v, $depth = 0)
+    {
+        if (!is_array($v)) return is_float($v) ? round($v, 2) : $v;
+        if ($depth > 4) return '…';
+        $isList = array_keys($v) === range(0, count($v) - 1);
+        if ($isList && count($v) > 40) $v = array_merge(array_slice($v, 0, 40), ['… ' . (count($v) - 40) . ' more rows']);
+        foreach ($v as $k => $x) $v[$k] = self::_cfTrimForAi($x, $depth + 1);
+        return $v;
+    }
+
+    public function cfDashboardSnapshot()
+    {
+        $panels = [
+            'project_duration'        => 'actionCfprojectduration',
+            'project_cost'            => 'actionCfprojectcost',
+            'project_resources'       => 'actionCfresourcesvalue',
+            'bank'                    => 'actionCfbankbalance',
+            'bills_receivable'        => 'actionCfbillsreceivable',
+            'bills_receivable_avg_collection_days' => 'actionCfbillsreceivableavgtime',
+            'advances_and_deposits'   => 'actionCfcurrentassets',
+            'cash_to_cash_cycle'      => 'actionCfactualc2c',
+            'work_in_progress'        => 'actionCfwip',
+            'work_in_progress_avg_days' => 'actionCfwipavgtime',
+            'total_investment'        => 'actionCfnetinvestment',
+            'contract_income'         => 'actionCfcontractincome',
+            'contract_income_target'  => 'actionCfcontractincometarget',
+            'project_expenditure_targets' => 'actionCfprojexptargets',
+            'contribution_margin'     => 'actionCfcontributionmargin',
+            'contribution_margin_plan'=> 'actionCfcontribmarginplan',
+            'current_assets'          => 'actionCfcurrentassetstotal',
+            'current_liabilities'     => 'actionCfcurrentliabilities',
+            'cashflow_from_project'   => 'actionCfreecash',
+            'capital_efficiency'      => 'actionCfcapitalefficiency',
+            'roi'                     => 'actionCfroi',
+        ];
+        $out = [];
+        foreach ($panels as $key => $m) {
+            if (!method_exists($this, $m)) { $out[$key] = ['error' => 'not available']; continue; }
+            try {
+                $r = $this->$m();
+                if (is_string($r)) $r = json_decode($r, true);
+                $out[$key] = self::_cfTrimForAi($r);
+            } catch (\Throwable $e) { $out[$key] = ['error' => $e->getMessage()]; }
+            Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        }
+        // Project Expenditure actual (Finance module figure, up to the last bill raised).
+        try {
+            $fr = new \app\controllers\FinancerequestsController('financerequests', Yii::$app);
+            $out['project_expenditure'] = self::_cfTrimForAi(json_decode($fr->actionCfprojectexpenditure(), true));
+        } catch (\Throwable $e) { $out['project_expenditure'] = ['error' => $e->getMessage()]; }
+        // Net Working Capital panel = Current Assets - Current Liabilities.
+        $out['net_working_capital'] = round((float)($out['current_assets']['total'] ?? 0) - (float)($out['current_liabilities']['total'] ?? 0), 2);
+        // Targets the user set with the pencils (cf_dashboard_targets).
+        $pid = $this->_cfPid();
+        $out['saved_targets_and_settings'] = $pid ? Yii::$app->db->createCommand(
+            "SELECT metric_key, target_value FROM cf_dashboard_targets WHERE project_id = :p
+               AND metric_key NOT LIKE 'ci_bill_%' AND metric_key NOT LIKE 'cm_%' AND metric_key NOT LIKE 'qtd_rate_%'", [':p' => $pid])
+            ->queryAll(\PDO::FETCH_KEY_PAIR) : [];
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        return ['project_id' => $pid, 'as_of' => date('Y-m-d'), 'units' => 'rupees unless a key says otherwise', 'panels' => $out];
+    }
+
+    // Project Assistant: the cycle-by-cycle projection behind the dashboard (cost, billing,
+    // Total Investment, bank balance per billing cycle) and the current Project Cost popup items.
+    public function cfCycleProjectionForAi()
+    {
+        $w = $this->actionCfwipcycles();
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $b = $this->actionCfbankprojection();
+        if (is_string($b)) $b = json_decode($b, true);
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $keepC = ['cycle', 'start_date', 'bill_date', 'end_date', 'target', 'revenue', 'br_cost', 'wip_tail'];
+        $cyc = array_map(function($c) use ($keepC) { return array_intersect_key($c, array_flip($keepC)); }, $w['cycles'] ?? []);
+        $items = array_map(function($c) { return array_intersect_key($c, array_flip(['group', 'name', 'unit', 'quantity', 'cycle_qty', 'rate', 'cost', 'overhead'])); }, $w['current_items'] ?? []);
+        return self::_cfTrimForAi([
+            'note' => 'cycles: target = planned cost of the cycle, revenue = planned billing, br_cost = bills receivable at cost, wip_tail = work after the bill date. bank = bank projection rows per cycle.',
+            'total_cost' => $w['total_cost'] ?? null,
+            'current_cycle' => $w['current_cycle'] ?? null,
+            'cycles' => $cyc,
+            'current_cycle_activities' => $items,
+            'bank_projection' => $b,
+        ]);
+    }
+
     public function actionCfnotifications()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
