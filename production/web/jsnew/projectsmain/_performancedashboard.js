@@ -317,7 +317,16 @@ function _cfFitPortraitRows(){
 // The group is 962px wide; it is scaled down only when the screen is narrower than that
 // (13" iPad portrait 1024px, landscape 1366px). Scaling uses transform, so the window
 // positions stay in screen pixels and the jQuery UI drag and touch drag keep working.
+// TEMP (user 2026-12-13): on-screen size readout to diagnose the iPad layout; remove when done.
+function _cfFitDebug(txt){
+    var b = document.getElementById('cf-fit-dbg');
+    if (!b) { b = document.createElement('div'); b.id = 'cf-fit-dbg';
+        b.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:2147483000;background:#ffeb3b;color:#000;font:600 13px Arial;padding:4px 8px;border-radius:4px;pointer-events:none;';
+        document.body.appendChild(b); }
+    b.textContent = txt;
+}
 function cfFitLayout(){
+    _cfFitDebug('fit: inner ' + window.innerWidth + 'x' + window.innerHeight + ' | client ' + document.documentElement.clientWidth + 'x' + document.documentElement.clientHeight + ' | dpr ' + (window.devicePixelRatio || 1) + ' | touch ' + (navigator.maxTouchPoints || 0) + ' | ' + (window.innerHeight > window.innerWidth ? 'PORTRAIT' : 'LANDSCAPE'));
     // Portrait (13" iPad, user 2026-12-13): two rows - Value Drivers + Cash-to-Cash on top,
     // Earnings - ROI - Free Cash below at the same full width. Same colours and panels.
     if (window.innerHeight > window.innerWidth) { _cfFitPortraitRows(); return; }
