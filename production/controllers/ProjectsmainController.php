@@ -4158,7 +4158,7 @@ class ProjectsmainController extends Controller
     //   (Advances and Deposits target + Bills Receivable at cost + WIP since the bill);
     //   billing and margin are scaled to exactly a year (x 365 / the year's days).
     //   Capital Efficiency = billing / Average Investment; ROI % = margin / Average Investment x 100.
-    // Targets = the average of the years.
+    // Targets: whole project as one period, per year (see the return below).
     private function _cfProjectedEffTargets($pid)
     {
         $w = $this->actionCfwipcycles(); Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
@@ -4188,8 +4188,16 @@ class ProjectsmainController extends Controller
             if ($row['cap_eff'] !== null) { $ce[] = $row['cap_eff']; $ro[] = $row['roi']; }
             $out[] = $row;
         }
+        // Targets (user 2026-12-13): the whole project as one period, no year splitting or
+        // scaling: total billing / day-weighted average investment over the whole project,
+        // then divided by the project's length in years (days / 365) to give a per-year figure.
+        $tRev = 0.0; $tCost = 0.0; $tTiW = 0.0; $tDays = 0;
+        foreach ($years as $y) { $tRev += $y['rev']; $tCost += $y['cost']; $tTiW += $y['ti_w']; $tDays += $y['days']; }
+        $tAvg = $tDays ? $tTiW / $tDays : 0; $nYears = $tDays / 365;
         return ['years' => $out, 'avg' => (float)$this->_cfProjectedAvgInvestment($pid, $w, true),
-                'cap_eff' => $ce ? array_sum($ce) / count($ce) : null, 'roi' => $ro ? array_sum($ro) / count($ro) : null];
+                'total' => ['days' => $tDays, 'billing' => round($tRev, 2), 'cost' => round($tCost, 2), 'avg_investment' => round($tAvg, 2)],
+                'cap_eff' => ($tAvg > 0 && $nYears > 0) ? $tRev / $tAvg / $nYears : null,
+                'roi' => ($tAvg > 0 && $nYears > 0) ? ($tRev - $tCost) / $tAvg / $nYears * 100 : null];
     }
 
     // Days from the first transaction to today: actuals are scaled to a year with it (365 / days).
