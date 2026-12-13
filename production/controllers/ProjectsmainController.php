@@ -6538,6 +6538,13 @@ class ProjectsmainController extends Controller
             $actual += $acoa > 0 ? $acoa : (float)($c['est'] ?? 0);
             if ($acoa > 0) $hasReal = true;
         }
+        // Estimate-only items not on the Gantt (Project Overhead, General Expenses): the
+        // Project Estimate's Actual Cost (overhead runs for the schedule days). User 2026-12-13.
+        foreach (($est['sections'] ?? []) as $sec) foreach (($sec['items'] ?? []) as $it) {
+            if (!empty($it['sched_id'])) continue;
+            $actual += (float)($it['a_amount'] ?? 0);
+            foreach (($it['resources'] ?? []) as $rr) if (!empty($rr['has_actual'])) $hasReal = true;
+        }
         return ['error' => 'No', 'estimated' => round($estimated, 2), 'actual' => round($actual, 2), 'has_actual' => $hasReal];
     }
 
