@@ -1951,7 +1951,7 @@ if($action=='login')
 }
 
 /* Header */
-#cb-hdr{background:linear-gradient(135deg,#37475a,#26313f);color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;font-family:'Times New Roman',Times,serif;flex-shrink:0}
+#cb-hdr{background:#1f2b3a;color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;font-family:'Times New Roman',Times,serif;flex-shrink:0}
 #cb-hdr-title{font-size:17px;font-weight:700;line-height:1.2}
 #cb-hdr-sub{font-size:13px;opacity:.65;font-weight:400;margin-top:2px}
 #cb-hdr-actions{display:flex;align-items:center;gap:10px}
