@@ -2798,6 +2798,11 @@ class ChatbotController extends Controller
                 ],
             ],
             [
+                'name'        => 'get_suggestions',
+                'description' => 'Top 3 suggestions to raise ROI and Capital Efficiency and cut investment / overdraft for the selected project (supplier credit, sub-contractor credit, client payment days, billing cycle, duration), each with its effect, plus missing procurement data. Use when the user asks for suggestions, advice, or how to improve the project.',
+                'input_schema' => ['type' => 'object', 'properties' => new \stdClass()],
+            ],
+            [
                 'name'        => 'query_database',
                 'description' => 'Executes a raw SELECT query. Use ONLY when no other tool covers the question.',
                 'input_schema' => [
@@ -2893,6 +2898,7 @@ class ChatbotController extends Controller
             case 'query_database':               return $this->toolQueryDatabase($db, $input);
             case 'get_cashflow_dashboard':       return (new \app\controllers\ProjectsmainController('projectsmain', Yii::$app))->cfDashboardSnapshot();
             case 'what_if':                      return (new \app\controllers\ProjectsmainController('projectsmain', Yii::$app))->cfWhatIf(array_intersect_key((array)$input, array_flip(['credit_days', 'subcon_credit_days', 'collection_days', 'billing_days', 'duration_days'])));
+            case 'get_suggestions':              return ['suggestions' => (new \app\controllers\ProjectsmainController('projectsmain', Yii::$app))->cfDailySuggestionText() ?: 'No projection available.'];
             case 'get_cashflow_cycles':          return (new \app\controllers\ProjectsmainController('projectsmain', Yii::$app))->cfCycleProjectionForAi();
             case 'get_cost_variance_drivers':    return $this->toolGetCostVarianceDrivers($db, $input);
             case 'check_roi_health':             return $this->toolCheckRoiHealth($db, $input);

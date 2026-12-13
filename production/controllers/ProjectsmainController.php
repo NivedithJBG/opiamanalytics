@@ -5654,8 +5654,9 @@ class ProjectsmainController extends Controller
             'note' => 'Straight-line estimate on the projected whole-project figures (same basis as the Capital Efficiency and ROI targets). Revenue unchanged.'];
     }
 
-    // Daily suggestions (fixed format, no AI). Standard changes are tried one at a time and the
-    // best three by ROI gain are sent as a message (pushed to the phone by cfPushNewItems).
+    // Suggestions (fixed format, read-only). Standard changes are tried one at a time and the best
+    // three by ROI gain are returned to the chat window (Project Assistant tool get_suggestions).
+    // Nothing is saved: the assistant only answers and suggests in the chat (user 2026-12-13).
     public function cfDailySuggestionText()
     {
         $L = function($v) { return abs($v) >= 10000000 ? number_format($v / 10000000, 2) . ' Cr' : number_format($v / 100000, 1) . ' L'; };
@@ -5697,31 +5698,6 @@ class ProjectsmainController extends Controller
         return $out;
     }
 
-    // Once a day: one message per recipient (params assistantSuggestUsers, default user 1 only),
-    // for the project each has selected.
-    public static function cfSendDailySuggestions()
-    {
-        $db = Yii::$app->db;
-        $today = (new \DateTime('now', new \DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
-        $flag = Yii::getAlias('@runtime') . '/assistant_suggest_date.txt';
-        if (@file_get_contents($flag) === $today) return 0;
-        @file_put_contents($flag, $today);
-        $n = 0;
-        foreach ((array)(Yii::$app->params['assistantSuggestUsers'] ?? [1]) as $uid) {
-            $pid = (int)$db->createCommand("SELECT projectid FROM projuser_selection WHERE userid = :u", [':u' => (int)$uid])->queryScalar();
-            if (!$pid) continue;
-            $c = new self('projectsmain', Yii::$app);
-            $c->cfPidOverride = $pid;
-            try { $txt = $c->cfDailySuggestionText(); } catch (\Throwable $e) { Yii::warning('Suggestions failed: ' . $e->getMessage()); continue; }
-            if (!$txt) continue;
-            $name = (string)$db->createCommand("SELECT Name FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar();
-            $db->createCommand()->insert('messages', ['from_user_id' => (int)$uid, 'to_user_id' => (int)$uid,
-                'title' => 'Project Assistant: suggestions' . ($name ? ' - ' . $name : ''), 'message' => $txt, 'message_read' => 0, 'draft' => 0])->execute();
-            $n++;
-        }
-        return $n;
-    }
-
     public function actionCfnotifications()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
@@ -5736,7 +5712,6 @@ class ProjectsmainController extends Controller
             @file_put_contents($flag, $ist->format('Y-m-d'));
             try { self::cfPushDuePlans(); } catch (\Throwable $e) { Yii::warning('Due push failed: ' . $e->getMessage()); }
         }
-        if ((int)$ist->format('G') >= 8) { try { self::cfSendDailySuggestions(); } catch (\Throwable $e) { Yii::warning('Suggestions failed: ' . $e->getMessage()); } }
         // New messages and alerts are pushed to phones (first refresh that sees them).
         try { self::cfPushNewItems(); } catch (\Throwable $e) { Yii::warning('Message/alert push failed: ' . $e->getMessage()); }
         try { self::cfPushSnoozedNotes(); } catch (\Throwable $e) { Yii::warning('Snoozed note push failed: ' . $e->getMessage()); }
