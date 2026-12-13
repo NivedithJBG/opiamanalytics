@@ -2774,6 +2774,16 @@ class ChatbotController extends Controller
                 ],
             ],
             [
+                'name'        => 'get_cashflow_dashboard',
+                'description' => 'Current figures of EVERY panel on the Project Management / Cashflow dashboard for the user\'s selected project (Value Drivers: project duration, project cost, project resources; Cash-to-Cash: bank, bills receivable, advances and deposits, cash-to-cash cycle, work in progress, total investment; Earnings: contract income, net working capital, cashflow from project, project expenditure, current liabilities, capital efficiency, contribution margin, current assets, ROI) with their targets and settings. Use for any dashboard, cash flow, investment, ROI, capital efficiency, margin or overdraft question.',
+                'input_schema' => ['type' => 'object', 'properties' => new \stdClass()],
+            ],
+            [
+                'name'        => 'get_cashflow_cycles',
+                'description' => 'Cycle-by-cycle projection behind the dashboard for the selected project: per billing cycle the planned cost, planned billing, bills receivable at cost, work after the bill date, and the projected bank balance / Total Investment; plus the activities of the current cycle (the Project Cost popup). Use for questions about a particular cycle or month, the peak overdraft or investment, or how cash flow develops over time.',
+                'input_schema' => ['type' => 'object', 'properties' => new \stdClass()],
+            ],
+            [
                 'name'        => 'query_database',
                 'description' => 'Executes a raw SELECT query. Use ONLY when no other tool covers the question.',
                 'input_schema' => [
@@ -2867,6 +2877,8 @@ class ChatbotController extends Controller
             case 'get_work_orders_and_mb':    return $this->toolGetWorkOrdersAndMb($db, $input);
             case 'get_project_schedule_summary': return $this->toolGetProjectScheduleSummary($db, $input);
             case 'query_database':               return $this->toolQueryDatabase($db, $input);
+            case 'get_cashflow_dashboard':       return (new \app\controllers\ProjectsmainController('projectsmain', Yii::$app))->cfDashboardSnapshot();
+            case 'get_cashflow_cycles':          return (new \app\controllers\ProjectsmainController('projectsmain', Yii::$app))->cfCycleProjectionForAi();
             case 'get_cost_variance_drivers':    return $this->toolGetCostVarianceDrivers($db, $input);
             case 'check_roi_health':             return $this->toolCheckRoiHealth($db, $input);
             case 'diagnose_productivity_gap':    return $this->toolDiagnoseProductivityGap($db, $input);
@@ -3108,6 +3120,7 @@ class ChatbotController extends Controller
             "Only state facts from tool results or from the screen data/screenshot. If a tool returns no_data, say that information is not available. " .
             "Never guess or fill gaps from general knowledge.\n\n" .
 
+            @file_get_contents(Yii::getAlias('@app/config/assistant_dashboard_guide.md')) . "\n\n" .
             "TODAY'S DATE: " . date('d F Y') . ".";
 
         // Build message history — plain text turns only
