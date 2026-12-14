@@ -3302,7 +3302,7 @@ document.addEventListener('click', function(e){
       </div>
       <div id="cwbs-footer">
         <button type="button" id="cwbs-cancel-btn" class="cwbs-btn cwbs-btn-cancel">Cancel</button>
-        <button type="button" id="cwbs-add-btn" class="cwbs-btn cwbs-btn-add">Add</button>
+        <button type="button" id="cwbs-add-btn" class="cwbs-btn cwbs-btn-add">Add to Gantt</button>
       </div>
     </div>
   </div>
