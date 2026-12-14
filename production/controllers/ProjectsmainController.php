@@ -5727,8 +5727,9 @@ class ProjectsmainController extends Controller
             $byMsg = [];
             foreach ($db->createCommand(
                 "SELECT sm.message_id, si.id, si.resource_name, si.task_name, si.unit, si.stock_at_site, si.reorder_quantity,
-                        si.approved_at, si.ordered_at, au.username AS approved_by
+                        si.approved_at, si.ordered_at, au.username AS approved_by, si.approver_id, pu.username AS approver
                  FROM store_indent_msgs sm JOIN store_indents si ON si.id = sm.indent_id LEFT JOIN user au ON au.id = si.approved_by
+                 LEFT JOIN user pu ON pu.id = si.approver_id
                  WHERE sm.message_id IN ($mids) ORDER BY si.id")->queryAll() as $r) { $byMsg[(int)$r['message_id']][] = $r; }
             foreach ($messages as &$m) if (isset($byMsg[(int)$m['id']])) $m['indent'] = $byMsg[(int)$m['id']];
             unset($m);
@@ -5749,7 +5750,7 @@ class ProjectsmainController extends Controller
              ORDER BY ap.status ASC, (ap.target_date IS NULL) ASC, ap.target_date ASC, ap.id DESC", [':p' => $pid]
         )->queryAll() : [];
         $users = $db->createCommand("SELECT id, username FROM user WHERE status = 1 ORDER BY username")->queryAll();
-        return ['error' => 'No', 'messages' => $messages, 'alerts' => $alerts, 'action_plans' => $plans, 'users' => $users, 'today' => $ist->format('Y-m-d')];
+        return ['error' => 'No', 'messages' => $messages, 'alerts' => $alerts, 'action_plans' => $plans, 'users' => $users, 'today' => $ist->format('Y-m-d'), 'me' => $uid];
     }
 
     // ── Phone / browser push notifications (see components/WebPush.php) ──────

@@ -232,19 +232,21 @@ class StorekeeperController extends Controller
         $db = Yii::$app->db;
         if (!$db->createCommand("SHOW COLUMNS FROM store_indents LIKE 'approved_by'")->queryOne())
             $db->createCommand("ALTER TABLE store_indents ADD COLUMN approved_by INT NULL, ADD COLUMN approved_at DATETIME NULL, ADD COLUMN ordered_at DATETIME NULL, ADD COLUMN order_id INT NULL")->execute();
+        if (!$db->createCommand("SHOW COLUMNS FROM store_indents LIKE 'approver_id'")->queryOne())
+            $db->createCommand("ALTER TABLE store_indents ADD COLUMN approver_id INT NULL")->execute();
         $db->createCommand("CREATE TABLE IF NOT EXISTS store_indent_msgs (message_id INT NOT NULL, indent_id INT NOT NULL, PRIMARY KEY (message_id, indent_id), KEY (indent_id))")->execute();
     }
 
-    // Approve one indent row from the Notifications window (only a recipient of a message carrying it).
+    // Approve the indent of a notification (all its rows) - only by the user it was sent to for approval.
     public function actionApproveindent()
     {
         self::ensureIndentApproval();
-        $uid = (int)Yii::$app->user->id; $id = (int)($_POST['id'] ?? 0);
-        $db = Yii::$app->db;
-        $ok = (int)$db->createCommand("SELECT COUNT(*) FROM store_indent_msgs sm JOIN messages m ON m.id = sm.message_id WHERE sm.indent_id = :i AND m.to_user_id = :u", [':i' => $id, ':u' => $uid])->queryScalar();
-        if (!$ok) return json_encode(['error' => 'Yes', 'errortext' => 'You cannot approve this indent.']);
-        $db->createCommand("UPDATE store_indents SET approved_by = :u, approved_at = NOW() WHERE id = :i AND approved_by IS NULL", [':u' => $uid, ':i' => $id])->execute();
-        return json_encode(['error' => 'No']);
+        $uid = (int)Yii::$app->user->id; $mid = (int)($_POST['message_id'] ?? 0);
+        $n = Yii::$app->db->createCommand(
+            "UPDATE store_indents si JOIN store_indent_msgs sm ON sm.indent_id = si.id
+             SET si.approved_by = :u, si.approved_at = NOW()
+             WHERE sm.message_id = :m AND si.approver_id = :u2 AND si.approved_by IS NULL", [':u' => $uid, ':u2' => $uid, ':m' => $mid])->execute();
+        return json_encode($n ? ['error' => 'No'] : ['error' => 'Yes', 'errortext' => 'Only the person it was sent to can approve this indent.']);
     }
 
     // Approved indents of a resource not yet ordered (Project Resources > Order).
@@ -286,7 +288,7 @@ class StorekeeperController extends Controller
         if (empty($items)) return json_encode(['error' => 'Yes', 'errortext' => 'No items selected.']);
         self::ensureIndentApproval();
 
-        $saved = 0; $ids = [];
+        $saved = 0; $ids = []; $approver = (int)($_POST['notify_to'] ?? 0);
         foreach ($items as $item) {
             $rid        = (int)($item['id'] ?? 0);
             $taskId     = !empty($item['task_id'])    ? (int)$item['task_id']    : null;
@@ -362,7 +364,7 @@ class StorekeeperController extends Controller
             if ($exists) {
                 $db->createCommand()->update('store_indents',
                     ['task_id' => $taskId, 'task_name' => $taskName, 'stock_at_site' => $stock, 'avg_consumption' => $avgConsumption, 'reorder_quantity' => $reorder, 'pricing_resourceid' => $pricingResourceId, 'raised_by' => $uid, 'raised_at' => date('Y-m-d H:i:s'),
-                     'approved_by' => null, 'approved_at' => null, 'ordered_at' => null, 'order_id' => null],
+                     'approved_by' => null, 'approved_at' => null, 'ordered_at' => null, 'order_id' => null, 'approver_id' => $approver ?: null],
                     ['id' => $exists['id']]
                 )->execute();
                 $saved++; $ids[] = (int)$exists['id'];
@@ -392,6 +394,7 @@ class StorekeeperController extends Controller
                 'reorder_quantity'   => $reorder,
                 'raised_by'          => $uid,
                 'raised_at'          => date('Y-m-d H:i:s'),
+                'approver_id'        => $approver ?: null,
             ])->execute();
             $saved++; $ids[] = (int)$db->getLastInsertID();
         }
@@ -399,17 +402,18 @@ class StorekeeperController extends Controller
         // Notification (user 2026-12-14): the indent, in the Raise Indent format, to the person who
         // raised it and the user picked in the popup; either can approve it from the Notifications window.
         if ($ids) {
-            $to = array_unique(array_filter([(int)$uid, (int)($_POST['notify_to'] ?? 0)]));
+            $to = array_unique(array_filter([(int)$uid, $approver]));
             $pname = (string)$db->createCommand("SELECT Name FROM projects WHERE Project_Id = :p", [':p' => $projectid])->queryScalar();
             $lines = [];
             foreach ($db->createCommand('SELECT * FROM store_indents WHERE id IN (' . implode(',', $ids) . ')')->queryAll() as $r)
                 $lines[] = $r['resource_name'] . ': re-order ' . (0 + $r['reorder_quantity']) . ' ' . $r['unit'] . ', stock ' . (0 + $r['stock_at_site']) . ' (' . $r['task_name'] . ')';
             $who = (string)$db->createCommand("SELECT username FROM user WHERE id = :u", [':u' => $uid])->queryScalar();
             foreach ($to as $t) {
-                $db->createCommand()->insert('messages', ['from_user_id' => (int)$uid, 'to_user_id' => $t, 'draft' => 0, 'message_read' => 0,
-                    'title' => 'Indent for approval' . ($pname ? ' - ' . $pname : ''),
-                    'message' => implode("\n", $lines) . "\nRaised by " . $who . ', ' . date('d M Y')])->execute();
-                $mid = (int)$db->getLastInsertID();
+                // messages.id is not auto-numbered on the live database: next number by hand.
+                $mid = (int)$db->createCommand("SELECT COALESCE(MAX(id), 0) + 1 FROM messages")->queryScalar();
+                $db->createCommand()->insert('messages', ['id' => $mid, 'from_user_id' => (int)$uid, 'to_user_id' => $t, 'draft' => 0, 'message_read' => 0,
+                    'title' => 'Indent for approval',
+                    'message' => implode("\n", $lines) . "\n" . ($pname ? $pname . ' - ' : '') . 'Raised by ' . $who . ', ' . date('d M Y')])->execute();
                 foreach ($ids as $iid) $db->createCommand()->insert('store_indent_msgs', ['message_id' => $mid, 'indent_id' => $iid])->execute();
             }
         }

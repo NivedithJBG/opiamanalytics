@@ -2368,18 +2368,22 @@ document.addEventListener('click', function(e){
           + '<button type="button" class="nt-del" title="Delete" style="' + b2 + 'color:#c0392b;font-size:15px;">&times;</button></span>') + '</div>';
     }).join('') : '<div style="text-align:center;color:#8a97ad;font-size:12px;padding:24px 8px;">' + EMPTY[tab] + '</div>');
   }
-  // Indent for approval (2026-12-14): same columns as the Raise Indent popup, Approve on the left.
+  // Indent for approval (2026-12-14): same columns as the Raise Indent popup; one Approve on the
+  // left for the whole indent, shown only to the user it was sent to.
   function indentTable(it){
     var n = function(v){ return (+v || 0).toLocaleString('en-IN', { maximumFractionDigits: 3 }); };
-    var lines = String(it.text || '').split('\n'), by = lines[lines.length - 1];
-    return '<table class="nt-ind"><thead><tr><th></th><th>Resource</th><th>Task</th><th class="c">Unit</th><th class="r">Stock at Site</th><th class="r">Re-order Qty</th></tr></thead><tbody>'
-      + it.indent.map(function(r){
-          var act = r.ordered_at ? '<div style="color:#5a6e8c;font-weight:700;">Ordered</div>'
-            : r.approved_at ? '<div style="color:#2ba899;font-weight:700;">&#10003; Approved</div><div style="color:#6b7a90;">' + esc(r.approved_by || '') + '</div>'
-            : '<button type="button" class="nt-appr" data-ind="' + esc(r.id) + '">Approve</button>';
-          return '<tr><td class="c">' + act + '</td><td style="font-weight:700;">' + esc(r.resource_name) + '</td><td>' + esc(r.task_name) + '</td><td class="c">' + esc(r.unit) + '</td>'
+    var rows = it.indent, r0 = rows[0] || {}, lines = String(it.text || '').split('\n'), by = lines[lines.length - 1];
+    var approved = rows.every(function(r){ return r.approved_at; }), ordered = rows.every(function(r){ return r.ordered_at; });
+    var left = ordered ? '<div style="color:#5a6e8c;font-weight:700;font-size:11px;">Ordered</div>'
+      : approved ? '<div style="color:#2ba899;font-weight:700;font-size:11px;">&#10003; Approved</div><div style="color:#6b7a90;font-size:11px;">' + esc(r0.approved_by || '') + '</div>'
+      : String(r0.approver_id) === String(me) ? '<button type="button" class="nt-appr" data-msg="' + esc(it.id) + '">Approve</button>'
+      : '<div style="color:#b7791f;font-weight:700;font-size:11px;">Waiting for</div><div style="color:#6b7a90;font-size:11px;">' + esc(r0.approver || '') + '</div>';
+    return '<div style="display:flex;align-items:center;gap:8px;margin-top:5px;"><div style="flex:none;min-width:64px;text-align:center;">' + left + '</div>'
+      + '<table class="nt-ind" style="margin-top:0;"><thead><tr><th>Resource</th><th>Task</th><th class="c">Unit</th><th class="r">Stock at Site</th><th class="r">Re-order Qty</th></tr></thead><tbody>'
+      + rows.map(function(r){
+          return '<tr><td style="font-weight:700;">' + esc(r.resource_name) + '</td><td>' + esc(r.task_name) + '</td><td class="c">' + esc(r.unit) + '</td>'
             + '<td class="r">' + n(r.stock_at_site) + '</td><td class="r">' + n(r.reorder_quantity) + '</td></tr>';
-        }).join('') + '</tbody></table>'
+        }).join('') + '</tbody></table></div>'
       + '<div style="font-size:11px;color:#6b7a90;margin-top:4px;">' + esc(by) + '</div>';
   }
   // ── Action plans: written by users, one strip each ──────────────────────
@@ -2388,7 +2392,7 @@ document.addEventListener('click', function(e){
   var archUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/projectsmain/notifarchive"]); ?>';
   var delUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/projectsmain/notifdelete"]); ?>';
   var apprUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/storekeeper/approveindent"]); ?>';
-  var users = [], today = '', editing = null;   // editing: null (closed), 0 (new) or a plan id
+  var users = [], today = '', editing = null, me = 0;   // editing: null (closed), 0 (new) or a plan id
   function post(u, params, done){
     var x = new XMLHttpRequest(), body = Object.keys(params).map(function(k){ return encodeURIComponent(k) + '=' + encodeURIComponent(params[k] == null ? '' : params[k]); }).join('&');
     x.open('POST', u); x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded'); x.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
@@ -2443,7 +2447,7 @@ document.addEventListener('click', function(e){
     }
     if (t.classList.contains('nt-appr')) {
       t.disabled = true; t.textContent = 'Approving...';
-      post(apprUrl, { id: t.getAttribute('data-ind') }, function(r){ if (!r || r.error !== 'No') { alert((r && r.errortext) || 'Could not approve.'); t.disabled = false; t.textContent = 'Approve'; } load(); });
+      post(apprUrl, { message_id: t.getAttribute('data-msg') }, function(r){ if (!r || r.error !== 'No') { alert((r && r.errortext) || 'Could not approve.'); t.disabled = false; t.textContent = 'Approve'; } load(); });
       return;
     }
     if (t.classList.contains('nt-arch')) {
@@ -2479,7 +2483,7 @@ document.addEventListener('click', function(e){
     x.onload = function(){
       try { var r = JSON.parse(x.responseText); } catch (e) { return; }
       if (!r || r.error !== 'No') return;
-      users = r.users || []; today = r.today || '';
+      users = r.users || []; today = r.today || ''; me = r.me || 0;
       KINDS.forEach(function(k){
         var mine = (data[k] || []).filter(function(it){ return it._local; });   // keep items added on this page
         data[k] = mine.concat(r[k] || []);

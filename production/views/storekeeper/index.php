@@ -1909,6 +1909,7 @@
                 html += '<div style="margin-top:14px;display:flex;align-items:center;gap:10px;"><label style="margin:0;font-size:13px;font-weight:700;color:#465365;white-space:nowrap;">Send for approval to</label>'
                     + '<select id="sk-raise-notify" class="form-control" style="width:240px;height:30px;font-size:13px;padding:2px 8px;">' + uo + '</select></div>';
                 $('#sk-raise-popup-body').html(html);
+                try { var dU = localStorage.getItem('skIndentApprover'); if (dU && $('#sk-raise-notify option[value="' + dU + '"]').length) $('#sk-raise-notify').val(dU); } catch (e) {}
                 $('#sk-raise-popup').css('z-index', _skPopupZ()).show();
             },
             error: function() { $raiseBtn.prop('disabled', false); alert('Failed to check progress. Please try again.'); }
@@ -1921,6 +1922,7 @@
 
     $(document).on('click', '#sk-raise-popup-submit', function(){
         if (!$('#sk-raise-notify').val()) { alert('Please select the user to send the indent to for approval.'); return; }
+        try { localStorage.setItem('skIndentApprover', $('#sk-raise-notify').val()); } catch (e) {}   // default next time
         var selected = [];
         $('#sk-raise-popup-body tr[data-resource-id]').each(function(){
             var id  = $(this).data('resource-id').toString();
