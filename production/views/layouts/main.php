@@ -2384,7 +2384,7 @@ document.addEventListener('click', function(e){
           return '<tr><td style="font-weight:800;color:#000;">' + esc(r.resource_name) + '</td><td>' + esc(r.task_name) + '</td><td class="c">' + esc(r.unit) + '</td>'
             + '<td class="r">' + n(r.stock_at_site) + '</td><td class="r">' + n(r.reorder_quantity) + '</td></tr>';
         }).join('') + '</tbody></table></div>'
-      + '<div style="font-size:11px;color:#6b7a90;margin-top:4px;">' + esc(r0.raised_by_name ? 'Raised by ' + r0.raised_by_name + ', ' + fmtDate(r0.raised_at) : by) + '</div>';
+      + '<div style="font-size:11px;color:#6b7a90;margin-top:4px;">' + esc((it.project ? it.project + ' - ' : '') + (r0.raised_by_name ? 'Raised by ' + r0.raised_by_name + ', ' + fmtDate(r0.raised_at) : by)) + '</div>';
   }
   // ── Action plans: written by users, one strip each ──────────────────────
   var apUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/projectsmain/actionplansave"]); ?>';

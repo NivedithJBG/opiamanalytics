@@ -5734,11 +5734,13 @@ class ProjectsmainController extends Controller
             foreach ($messages as &$m) if (isset($byMsg[(int)$m['id']])) $m['indent'] = $byMsg[(int)$m['id']];
             unset($m);
         }
-        $alerts = $pid ? $db->createCommand(
-            "SELECT notf_id AS id, type AS title, remarks AS text, status AS archived FROM notifications
-             WHERE itemid = :p AND (type LIKE '%Health%' OR (type = 'Indent for approval' AND assigned_user = :u AND status = 0))
-             ORDER BY status ASC, notf_id DESC LIMIT 50", [':p' => $pid, ':u' => $uid]
-        )->queryAll() : [];
+        // Indent alerts reach the approver whatever project they have selected.
+        $alerts = $db->createCommand(
+            "SELECT n.notf_id AS id, n.type AS title, n.remarks AS text, n.status AS archived,
+                    IF(n.type = 'Indent for approval', p.Name, NULL) AS project FROM notifications n LEFT JOIN projects p ON p.Project_Id = n.itemid
+             WHERE (n.itemid = :p AND n.type LIKE '%Health%') OR (n.type = 'Indent for approval' AND n.assigned_user = :u AND n.status = 0)
+             ORDER BY n.status ASC, n.notf_id DESC LIMIT 50", [':p' => (int)$pid, ':u' => $uid]
+        )->queryAll();
         // Indent alerts carry their indent rows (table with the approver's Approve button).
         if ($alerts) {
             \app\controllers\StorekeeperController::ensureIndentApproval();
@@ -6323,6 +6325,7 @@ class ProjectsmainController extends Controller
             $db->createCommand()->delete('messages', ['id' => $id, 'to_user_id' => (int)Yii::$app->user->Id])->execute();
         } elseif (($_POST['kind'] ?? '') === 'alerts') {
             $db->createCommand()->delete('notifications', ['notf_id' => $id, 'itemid' => $this->_cfPid()])->execute();
+            $db->createCommand()->delete('notifications', ['notf_id' => $id, 'type' => 'Indent for approval', 'assigned_user' => (int)Yii::$app->user->Id])->execute();
             try { $db->createCommand()->delete('store_indent_alerts', ['notf_id' => $id])->execute(); } catch (\Throwable $e) {}
         }
         return ['error' => 'No'];
