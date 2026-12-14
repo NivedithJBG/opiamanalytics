@@ -294,6 +294,7 @@ class StorekeeperController extends Controller
         $items = json_decode(isset($_POST['items']) ? $_POST['items'] : '[]', true);
         if (empty($items)) return json_encode(['error' => 'Yes', 'errortext' => 'No items selected.']);
         self::ensureIndentApproval();
+        foreach ($items as $it) if (!((float)($it['reorder'] ?? 0) > 0)) return json_encode(['error' => 'Yes', 'errortext' => 'Enter the order quantity (more than 0) for every item.']);
 
         $saved = 0; $ids = []; $approver = (int)($_POST['notify_to'] ?? 0);
         foreach ($items as $item) {

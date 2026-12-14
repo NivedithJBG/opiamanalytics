@@ -1921,6 +1921,12 @@
     });
 
     $(document).on('click', '#sk-raise-popup-submit', function(){
+        var zero = [];
+        $('#sk-raise-popup-body tr[data-resource-id]').each(function(){
+            var id = $(this).data('resource-id').toString();
+            if (!((parseFloat($('.sk-popup-reorder[data-id="' + id + '"]').val()) || 0) > 0)) zero.push($(this).find('td:first').text());
+        });
+        if (zero.length) { alert('Enter the order quantity (more than 0) for: ' + zero.join(', ')); return; }
         if (!$('#sk-raise-notify').val()) { alert('Please select the user to send the indent to for approval.'); return; }
         try { localStorage.setItem('skIndentApprover', $('#sk-raise-notify').val()); } catch (e) {}   // default next time
         var selected = [];
