@@ -5156,11 +5156,34 @@ class ProjectsmainController extends Controller
                  WHERE po.project_id = :pid AND po.delete_status = 0 AND g.GRN_Item IN ($in)
                  GROUP BY g.GRN_Item", [':pid' => $pid])->queryAll() as $g) $grn[(int)$g['id']] = (float)$g['qty'];
         }
+        // Latest purchase order of each resource (user 2026-12-14): its lead time, credit period and
+        // quantity (lot size) replace the master values. Orders pending (approved indent, no PO yet).
+        $lastPo = []; $pend = [];
+        if ($ids) {
+            foreach ($db->createCommand(
+                "SELECT por.resource_id, por.qnty, po.creditperiod, po.Period FROM purchase_order_resources por
+                 JOIN purchase_orders po ON po.order_id = por.order_id
+                 WHERE po.project_id = :pid AND po.delete_status = 0 AND por.delete_status = 0 AND por.resource_id IN ($in)
+                 ORDER BY po.order_id DESC", [':pid' => $pid])->queryAll() as $p) if (!isset($lastPo[(int)$p['resource_id']])) $lastPo[(int)$p['resource_id']] = $p;
+            \app\controllers\StorekeeperController::ensureIndentApproval();
+            foreach ($db->createCommand(
+                "SELECT si.resource_id, si.approver_id, u.username, SUM(si.reorder_quantity) AS qty FROM store_indents si LEFT JOIN user u ON u.id = si.approver_id
+                 WHERE si.project_id = :pid AND si.approved_by IS NOT NULL AND si.ordered_at IS NULL AND si.resource_id IN ($in)
+                 GROUP BY si.resource_id, si.approver_id, u.username", [':pid' => $pid])->queryAll() as $p) $pend[(int)$p['resource_id']] = $p;
+        }
+        $me = (int)Yii::$app->user->Id;
         $rows = [];
         foreach ($res as $r) {
             $m = $meta[$r['resource_id']] ?? [];
+            if ($lp = ($lastPo[$r['resource_id']] ?? null)) {
+                $m['lot_size'] = (float)$lp['qnty'];
+                if (trim((string)$lp['Period']) !== '') $m['lead_time'] = $lp['Period'];
+                if ((int)$lp['creditperiod'] > 0) $m['credit_period'] = (int)$lp['creditperiod'] . ' days';
+            }
+            $pd = $pend[$r['resource_id']] ?? null;
             $purchased = $grn[$r['resource_id']] ?? 0.0;
             $rows[] = $r + [
+                'order_pending' => (bool)$pd, 'order_by' => $pd ? $pd['username'] : null, 'can_order' => $pd && (int)$pd['approver_id'] === $me,
                 'lot_size' => isset($m['lot_size']) && $m['lot_size'] !== null ? (float)$m['lot_size'] : null,
                 'lead_time' => isset($m['lead_time']) && $m['lead_time'] !== '' ? $m['lead_time'] : null,
                 'credit_period' => isset($m['credit_period']) && $m['credit_period'] !== '' ? $m['credit_period'] : null,

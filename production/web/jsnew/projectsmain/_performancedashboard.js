@@ -1013,7 +1013,7 @@ function _cfShowResourcesPopup(d){
         if (no === 1) window._cfResRows = [];
         window._cfResRows.push(r);
         rows += '<tr><td>' + no + '</td><td style="text-align:left;"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span>' + esc(r.name) + '</span>'
-            + '<button type="button" class="cf-res-order" data-i="' + (no - 1) + '" style="flex:none;background:#3d6a8f;color:#fff;border:none;border-radius:12px;padding:2px 12px;font-size:11px;font-weight:700;cursor:pointer;">Order</button></div></td><td>' + esc(r.unit) + '</td>'
+            + '<button type="button" class="cf-res-order" data-i="' + (no - 1) + '"' + (r.order_pending ? ' title="Order pending' + (r.order_by ? ' - to be placed by ' + esc(r.order_by) : '') + '"' : '') + ' style="flex:none;background:' + (r.order_pending ? '#1e88e5' : '#3d6a8f') + ';color:#fff;border:none;border-radius:12px;padding:2px 12px;font-size:11px;font-weight:700;cursor:pointer;">Order</button></div></td><td>' + esc(r.unit) + '</td>'
             + '<td>' + n2(r.est_qty) + '</td><td>' + n2(r.cycle_qty) + '</td><td>' + n2(r.rate) + '</td>'
             + '<td style="font-weight:700;">' + n2(r.cost) + '</td>'
             + '<td>' + esc(opt(r.lead_time)) + '</td><td>' + (r.lot_size === null ? '-' : n2(r.lot_size)) + '</td><td>' + esc(opt(r.credit_period)) + '</td>'
@@ -1144,7 +1144,10 @@ function _cfShowRaisePo(r){
                 },
                 success: function(d){
                     if (!d || d.error !== 'No') { $b.prop('disabled', false).text('Send Mail to Vendor'); alert((d && (d.errortext || d.message)) || 'Could not raise the Purchase Order.'); return; }
-                    if (r.indent_ids) $.ajax({ type: 'POST', url: '../storekeeper/indentsordered', dataType: 'json', data: { ids: r.indent_ids, order_id: d.order_id || '' } });
+                    if (r.indent_ids) $.ajax({ type: 'POST', url: '../storekeeper/indentsordered', dataType: 'json', data: { ids: r.indent_ids, order_id: d.order_id || '' },
+                        success: function(){ if (r._i >= 0 && window._cfResRows && window._cfResRows[r._i]) window._cfResRows[r._i].order_pending = false;
+                            $('.cf-res-order[data-i="' + r._i + '"]').css('background', '#3d6a8f').removeAttr('title');
+                            if ($('#cf-rescycle-win').length) $('#cf-value-procurement').trigger('click'); } });   // reload: new lead time, lot size, credit period
                     var done = function(msg){ $(win).remove(); $(document).off('.cford'); alert(msg); };
                     if (!d.vendor_email) { done('Purchase Order ' + (d.ordernumber || '') + ' raised, but the vendor has no e-mail address, so no mail was sent.'); return; }
                     $b.text('Sending mail...');
@@ -1266,13 +1269,15 @@ $(document).on('click', '.cf-res-order', function(e){
     var r = (window._cfResRows || [])[+$(this).data('i')];
     if (!r) return;
     if (CF_PO_TYPES.indexOf(r.type) !== -1) {
+        var $btn = $(this);
         // Approved indents first (user 2026-12-14): the PO is raised against them.
         $.ajax({ type: 'POST', url: '../storekeeper/approvedindents', dataType: 'json', data: { resource_id: r.resource_id },
             success: function(d){
                 var ind = (d && d.indents) || [];
+                if (!ind.length && d && d.others && d.others.length) { alert('The order for ' + r.name + ' is pending. It is to be placed by ' + d.others.join(', ') + '.'); return; }
                 if (!ind.length) { alert('No approved indent for ' + r.name + '. Raise an indent from the Site Office and get it approved first.'); return; }
                 var q = 0; ind.forEach(function(x){ q += +x.reorder_quantity || 0; });
-                _cfShowRaisePo($.extend({}, r, { cycle_qty: q, indent_ids: ind.map(function(x){ return x.id; }).join(',') }));
+                _cfShowRaisePo($.extend({}, r, { cycle_qty: q, indent_ids: ind.map(function(x){ return x.id; }).join(','), _i: +$btn.data('i') }));
             },
             error: function(){ alert('Could not check the approved indents.'); } });
         return;

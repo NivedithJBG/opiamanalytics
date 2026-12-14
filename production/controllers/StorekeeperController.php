@@ -262,11 +262,14 @@ class StorekeeperController extends Controller
         self::ensureIndentApproval();
         $projuser = ProjuserSelection::find()->where(['userid' => Yii::$app->user->id])->one();
         if (!$projuser) return json_encode(['error' => 'Yes', 'errortext' => 'No project selected.']);
-        $rows = Yii::$app->db->createCommand(
-            "SELECT id, task_name, unit, stock_at_site, reorder_quantity, approved_at FROM store_indents
-             WHERE project_id = :p AND resource_id = :r AND approved_by IS NOT NULL AND ordered_at IS NULL",
+        // Only the user the indent was sent to (its approver) places the order.
+        $all = Yii::$app->db->createCommand(
+            "SELECT si.id, si.task_name, si.unit, si.stock_at_site, si.reorder_quantity, si.approved_at, si.approver_id, u.username AS approver
+             FROM store_indents si LEFT JOIN user u ON u.id = si.approver_id
+             WHERE si.project_id = :p AND si.resource_id = :r AND si.approved_by IS NOT NULL AND si.ordered_at IS NULL",
             [':p' => (int)$projuser->projectid, ':r' => (int)($_POST['resource_id'] ?? 0)])->queryAll();
-        return json_encode(['error' => 'No', 'indents' => $rows]);
+        $mine = array_values(array_filter($all, function($x) { return (int)$x['approver_id'] === (int)Yii::$app->user->id; }));
+        return json_encode(['error' => 'No', 'indents' => $mine, 'others' => array_values(array_unique(array_column(array_filter($all, function($x) { return (int)$x['approver_id'] !== (int)Yii::$app->user->id; }), 'approver')))]);
     }
 
     // After the PO is raised from Project Resources: its approved indents are ordered.
@@ -277,8 +280,8 @@ class StorekeeperController extends Controller
         if (!$projuser) return json_encode(['error' => 'Yes', 'errortext' => 'No project selected.']);
         $ids = array_filter(array_map('intval', explode(',', (string)($_POST['ids'] ?? ''))));
         if ($ids) Yii::$app->db->createCommand(
-            'UPDATE store_indents SET ordered_at = NOW(), order_id = :o WHERE project_id = :p AND approved_by IS NOT NULL AND ordered_at IS NULL AND id IN (' . implode(',', $ids) . ')',
-            [':o' => (int)($_POST['order_id'] ?? 0) ?: null, ':p' => (int)$projuser->projectid])->execute();
+            'UPDATE store_indents SET ordered_at = NOW(), order_id = :o WHERE project_id = :p AND approver_id = :u AND approved_by IS NOT NULL AND ordered_at IS NULL AND id IN (' . implode(',', $ids) . ')',
+            [':o' => (int)($_POST['order_id'] ?? 0) ?: null, ':p' => (int)$projuser->projectid, ':u' => (int)Yii::$app->user->id])->execute();
         return json_encode(['error' => 'No']);
     }
 
