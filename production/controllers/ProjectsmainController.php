@@ -5720,6 +5720,19 @@ class ProjectsmainController extends Controller
             "SELECT id, title, message AS text, message_read AS archived FROM messages
              WHERE to_user_id = :u AND draft = 0 ORDER BY message_read ASC, id DESC LIMIT 50", [':u' => $uid]
         )->queryAll();
+        // Indent messages carry their indent rows (shown as a table with an Approve button).
+        if ($messages) {
+            \app\controllers\StorekeeperController::ensureIndentApproval();
+            $mids = implode(',', array_map(function($m) { return (int)$m['id']; }, $messages));
+            $byMsg = [];
+            foreach ($db->createCommand(
+                "SELECT sm.message_id, si.id, si.resource_name, si.task_name, si.unit, si.stock_at_site, si.reorder_quantity,
+                        si.approved_at, si.ordered_at, au.username AS approved_by
+                 FROM store_indent_msgs sm JOIN store_indents si ON si.id = sm.indent_id LEFT JOIN user au ON au.id = si.approved_by
+                 WHERE sm.message_id IN ($mids) ORDER BY si.id")->queryAll() as $r) { $byMsg[(int)$r['message_id']][] = $r; }
+            foreach ($messages as &$m) if (isset($byMsg[(int)$m['id']])) $m['indent'] = $byMsg[(int)$m['id']];
+            unset($m);
+        }
         $alerts = $pid ? $db->createCommand(
             "SELECT notf_id AS id, type AS title, remarks AS text, status AS archived FROM notifications
              WHERE itemid = :p AND type LIKE '%Health%' ORDER BY status ASC, notf_id DESC LIMIT 50", [':p' => $pid]

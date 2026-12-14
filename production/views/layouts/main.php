@@ -2268,6 +2268,11 @@ if($action=='login')
 .nt-item{background:#fff;border-left:4px solid #8a94a6;border-radius:4px;padding:8px 10px;margin-bottom:6px;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .nt-item b{display:block;font-size:12px;color:#081142;margin-bottom:2px}
 .nt-item span{font-size:12px;color:#333;line-height:1.4}
+.nt-ind{width:100%;border-collapse:collapse;margin-top:5px;font-size:11px;color:#222}
+.nt-ind th{background:#555;color:#fff;font-weight:700;padding:4px 5px;border:1px solid #444;text-align:left;vertical-align:bottom}
+.nt-ind td{padding:4px 5px;border:1px solid #e0e0e0;vertical-align:middle;background:#fff}
+.nt-ind .r{text-align:right}.nt-ind .c{text-align:center}
+.nt-appr{background:#1a0a2e;color:#fff;border:none;border-radius:10px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer}
 #nt-rs{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#8a94a6 50%,#8a94a6 60%,transparent 60%,transparent 72%,#8a94a6 72%,#8a94a6 82%,transparent 82%)}
 @media(max-width:600px){#nt-btn{width:42px;height:42px;bottom:16px;right:202px}}
 /* WhatsApp button, left of the bell: opens WhatsApp (app on phone/iPad, WhatsApp Web on a PC) to pick a contact */
@@ -2358,16 +2363,31 @@ document.addEventListener('click', function(e){
     var items = shown(tab), b2 = 'background:none;border:none;cursor:pointer;font-size:12px;line-height:1;padding:2px 4px;color:#5a6e8c;';
     document.getElementById('nt-list').innerHTML = (items.length ? items.map(function(it){
       var st = stOf(tab, it), arch = st === 'archive';
-      return '<div class="nt-item" data-id="' + esc(it.id) + '" style="display:flex;align-items:flex-start;gap:6px;border-left-color:' + SCOL[st] + ';' + (arch ? 'opacity:.6;' : '') + '"><div style="flex:1;min-width:0;"><b>' + dot(st) + esc(it.title) + '</b><span>' + esc(it.text) + '</span></div>'
+      return '<div class="nt-item" data-id="' + esc(it.id) + '" style="display:flex;align-items:flex-start;gap:6px;border-left-color:' + SCOL[st] + ';' + (arch ? 'opacity:.6;' : '') + '"><div style="flex:1;min-width:0;"><b>' + dot(st) + esc(it.title) + '</b>' + (it.indent ? indentTable(it) : '<span>' + esc(it.text) + '</span>') + '</div>'
         + (it._local ? '' : '<span style="flex:none;display:flex;flex-direction:column;gap:2px;"><button type="button" class="nt-arch" data-arch="' + (arch ? 0 : 1) + '" title="' + (arch ? 'Restore' : 'Archive') + '" style="' + b2 + '">' + (arch ? '&#8634;' : '&#128451;') + '</button>'
           + '<button type="button" class="nt-del" title="Delete" style="' + b2 + 'color:#c0392b;font-size:15px;">&times;</button></span>') + '</div>';
     }).join('') : '<div style="text-align:center;color:#8a97ad;font-size:12px;padding:24px 8px;">' + EMPTY[tab] + '</div>');
+  }
+  // Indent for approval (2026-12-14): same columns as the Raise Indent popup, Approve on the left.
+  function indentTable(it){
+    var n = function(v){ return (+v || 0).toLocaleString('en-IN', { maximumFractionDigits: 3 }); };
+    var lines = String(it.text || '').split('\n'), by = lines[lines.length - 1];
+    return '<table class="nt-ind"><thead><tr><th></th><th>Resource</th><th>Task</th><th class="c">Unit</th><th class="r">Stock at Site</th><th class="r">Re-order Qty</th></tr></thead><tbody>'
+      + it.indent.map(function(r){
+          var act = r.ordered_at ? '<div style="color:#5a6e8c;font-weight:700;">Ordered</div>'
+            : r.approved_at ? '<div style="color:#2ba899;font-weight:700;">&#10003; Approved</div><div style="color:#6b7a90;">' + esc(r.approved_by || '') + '</div>'
+            : '<button type="button" class="nt-appr" data-ind="' + esc(r.id) + '">Approve</button>';
+          return '<tr><td class="c">' + act + '</td><td style="font-weight:700;">' + esc(r.resource_name) + '</td><td>' + esc(r.task_name) + '</td><td class="c">' + esc(r.unit) + '</td>'
+            + '<td class="r">' + n(r.stock_at_site) + '</td><td class="r">' + n(r.reorder_quantity) + '</td></tr>';
+        }).join('') + '</tbody></table>'
+      + '<div style="font-size:11px;color:#6b7a90;margin-top:4px;">' + esc(by) + '</div>';
   }
   // ── Action plans: written by users, one strip each ──────────────────────
   var apUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/projectsmain/actionplansave"]); ?>';
   var apStatusUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/projectsmain/actionplanstatus"]); ?>';
   var archUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/projectsmain/notifarchive"]); ?>';
   var delUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/projectsmain/notifdelete"]); ?>';
+  var apprUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/storekeeper/approveindent"]); ?>';
   var users = [], today = '', editing = null;   // editing: null (closed), 0 (new) or a plan id
   function post(u, params, done){
     var x = new XMLHttpRequest(), body = Object.keys(params).map(function(k){ return encodeURIComponent(k) + '=' + encodeURIComponent(params[k] == null ? '' : params[k]); }).join('&');
@@ -2419,6 +2439,11 @@ document.addEventListener('click', function(e){
     if (t.classList.contains('nt-del')) {
       if (!confirm('Delete this ' + (tab === 'messages' ? 'message' : 'alert') + '? It cannot be restored.')) return;
       post(delUrl, { kind: tab, id: t.closest('.nt-item').getAttribute('data-id') }, function(){ load(); });
+      return;
+    }
+    if (t.classList.contains('nt-appr')) {
+      t.disabled = true; t.textContent = 'Approving...';
+      post(apprUrl, { id: t.getAttribute('data-ind') }, function(r){ if (!r || r.error !== 'No') { alert((r && r.errortext) || 'Could not approve.'); t.disabled = false; t.textContent = 'Approve'; } load(); });
       return;
     }
     if (t.classList.contains('nt-arch')) {

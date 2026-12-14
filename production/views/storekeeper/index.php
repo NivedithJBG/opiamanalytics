@@ -1903,6 +1903,11 @@
                         + '</tr>';
                 });
                 html += '</tbody></table>';
+                // Send to (user 2026-12-14): the notification goes to you and this user, for approval.
+                var uo = '<option value="">&mdash; Select user &mdash;</option>';
+                (data.users || []).forEach(function(u){ uo += '<option value="' + u.id + '">' + $('<div>').text(u.username).html() + '</option>'; });
+                html += '<div style="margin-top:14px;display:flex;align-items:center;gap:10px;"><label style="margin:0;font-size:13px;font-weight:700;color:#465365;white-space:nowrap;">Send for approval to</label>'
+                    + '<select id="sk-raise-notify" class="form-control" style="width:240px;height:30px;font-size:13px;padding:2px 8px;">' + uo + '</select></div>';
                 $('#sk-raise-popup-body').html(html);
                 $('#sk-raise-popup').css('z-index', _skPopupZ()).show();
             },
@@ -1915,6 +1920,7 @@
     });
 
     $(document).on('click', '#sk-raise-popup-submit', function(){
+        if (!$('#sk-raise-notify').val()) { alert('Please select the user to send the indent to for approval.'); return; }
         var selected = [];
         $('#sk-raise-popup-body tr[data-resource-id]').each(function(){
             var id  = $(this).data('resource-id').toString();
@@ -1932,7 +1938,7 @@
         $.ajax({
             type: 'POST',
             url: '../storekeeper/raiseindent',
-            data: { items: JSON.stringify(selected) },
+            data: { items: JSON.stringify(selected), notify_to: $('#sk-raise-notify').val() || '' },
             dataType: 'json',
             success: function(data) {
                 $btn.prop('disabled', false).text('Submit');

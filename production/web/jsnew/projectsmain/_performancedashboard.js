@@ -1144,6 +1144,7 @@ function _cfShowRaisePo(r){
                 },
                 success: function(d){
                     if (!d || d.error !== 'No') { $b.prop('disabled', false).text('Send Mail to Vendor'); alert((d && (d.errortext || d.message)) || 'Could not raise the Purchase Order.'); return; }
+                    if (r.indent_ids) $.ajax({ type: 'POST', url: '../storekeeper/indentsordered', dataType: 'json', data: { ids: r.indent_ids, order_id: d.order_id || '' } });
                     var done = function(msg){ $(win).remove(); $(document).off('.cford'); alert(msg); };
                     if (!d.vendor_email) { done('Purchase Order ' + (d.ordernumber || '') + ' raised, but the vendor has no e-mail address, so no mail was sent.'); return; }
                     $b.text('Sending mail...');
@@ -1264,7 +1265,18 @@ $(document).on('click', '.cf-res-order', function(e){
     e.stopPropagation();
     var r = (window._cfResRows || [])[+$(this).data('i')];
     if (!r) return;
-    if (CF_PO_TYPES.indexOf(r.type) !== -1) { _cfShowRaisePo(r); return; }
+    if (CF_PO_TYPES.indexOf(r.type) !== -1) {
+        // Approved indents first (user 2026-12-14): the PO is raised against them.
+        $.ajax({ type: 'POST', url: '../storekeeper/approvedindents', dataType: 'json', data: { resource_id: r.resource_id },
+            success: function(d){
+                var ind = (d && d.indents) || [];
+                if (!ind.length) { alert('No approved indent for ' + r.name + '. Raise an indent from the Site Office and get it approved first.'); return; }
+                var q = 0; ind.forEach(function(x){ q += +x.reorder_quantity || 0; });
+                _cfShowRaisePo($.extend({}, r, { cycle_qty: q, indent_ids: ind.map(function(x){ return x.id; }).join(',') }));
+            },
+            error: function(){ alert('Could not check the approved indents.'); } });
+        return;
+    }
     if (/sub\W*contract/i.test(r.type || '')) { _cfShowRaiseWo(r); return; }
     _cfOrderPopupShell('cf-po-popup', 'Order &mdash; ' + $('<div>').text(r.type).html(),
         '<div style="font-size:13px;color:#333;">' + $('<div>').text(r.name).html() + '</div><div style="font-size:12px;color:#8a97ad;margin-top:8px;">The order screen for ' + $('<div>').text(r.type).html() + ' is still to be defined.</div>',
