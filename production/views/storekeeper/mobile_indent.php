@@ -351,10 +351,11 @@ $('#mob-confirm-submit').on('click', function(){
       task_id: sel.task_id,
       task_name: sel.task_name,
       activity_id: sel.activity_id,
-      stock: parseFloat($(this).find('.mob-confirm-stock').val()) || 0,
+      stock: $.trim($(this).find('.mob-confirm-stock').val()),   // must be entered (0 allowed)
       reorder: parseFloat($(this).find('.mob-confirm-reorder').val()) || 0
     });
   });
+  if (items.some(function(it){ return it.stock === '' || !((parseFloat(it.reorder) || 0) > 0); })) { alert('Enter the Stock and the Order Qnty (more than 0) for every item.'); return; }
   var $btn = $(this).prop('disabled', true).text('Saving…');
   $.ajax({
     type:'POST', url:'../storekeeper/raiseindent', dataType:'json',

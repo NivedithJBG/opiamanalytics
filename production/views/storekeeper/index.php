@@ -1924,9 +1924,10 @@
         var zero = [];
         $('#sk-raise-popup-body tr[data-resource-id]').each(function(){
             var id = $(this).data('resource-id').toString();
-            if (!((parseFloat($('.sk-popup-reorder[data-id="' + id + '"]').val()) || 0) > 0)) zero.push($(this).find('td:first').text());
+            var st = $.trim($('.sk-popup-stock[data-id="' + id + '"]').val());
+            if (st === '' || !((parseFloat($('.sk-popup-reorder[data-id="' + id + '"]').val()) || 0) > 0)) zero.push($(this).find('td:first').text());
         });
-        if (zero.length) { alert('Enter the order quantity (more than 0) for: ' + zero.join(', ')); return; }
+        if (zero.length) { alert('Enter the Stock and the Order Qnty (more than 0) for: ' + zero.join(', ')); return; }
         if (!$('#sk-raise-notify').val()) { alert('Please select the user to send the indent to for approval.'); return; }
         try { localStorage.setItem('skIndentApprover', $('#sk-raise-notify').val()); } catch (e) {}   // default next time
         var selected = [];
@@ -1938,7 +1939,7 @@
                 task_id:     $tb.data('task-id')    || '',
                 task_name:   $tb.data('task-name')  || '',
                 activity_id: $tb.data('activity-id') || 0,
-                stock:       parseFloat($('.sk-popup-stock[data-id="'   + id + '"]').val()) || 0,
+                stock:       $.trim($('.sk-popup-stock[data-id="'   + id + '"]').val()),   // must be entered (0 allowed)
                 reorder:     parseFloat($('.sk-popup-reorder[data-id="' + id + '"]').val()) || 0
             });
         });
