@@ -252,6 +252,7 @@ class StorekeeperController extends Controller
             "UPDATE store_indents si JOIN store_indent_msgs sm ON sm.indent_id = si.id
              SET si.approved_by = :u, si.approved_at = NOW()
              WHERE sm.message_id = :m AND si.approver_id = :u2 AND si.approved_by IS NULL", [':u' => $uid, ':u2' => $uid, ':m' => $mid])->execute();
+        if ($n && $aid) Yii::$app->db->createCommand()->update('notifications', ['status' => 1], ['notf_id' => $aid])->execute();   // leaves the Alerts window
         return json_encode($n ? ['error' => 'No'] : ['error' => 'Yes', 'errortext' => 'Only the person it was sent to can approve this indent.']);
     }
 
@@ -406,9 +407,16 @@ class StorekeeperController extends Controller
         }
 
         // Alert (user 2026-12-14): the indent, in the Raise Indent format, in the Alerts tab of the
-        // person who raised it and the approver picked in the popup, pushed to both phones; only the
-        // approver can approve it.
+        // approver picked in the popup only, pushed to the approver's phone. The approver approves
+        // it, deletes it or leaves it pending; approved or deleted, it leaves the Alerts window.
+        // Raising the same indent again replaces its older pending alert.
         if ($ids) {
+            $old = $db->createCommand('SELECT DISTINCT notf_id FROM store_indent_alerts WHERE indent_id IN (' . implode(',', $ids) . ')')->queryColumn();
+            if ($old) {
+                $ol = implode(',', array_map('intval', $old));
+                $db->createCommand("DELETE FROM notifications WHERE type = 'Indent for approval' AND notf_id IN ($ol)")->execute();
+                $db->createCommand("DELETE FROM store_indent_alerts WHERE notf_id IN ($ol)")->execute();
+            }
             $lines = [];
             foreach ($db->createCommand('SELECT * FROM store_indents WHERE id IN (' . implode(',', $ids) . ')')->queryAll() as $r)
                 $lines[] = $r['resource_name'] . ' ' . (0 + $r['reorder_quantity']) . ' ' . $r['unit'];

@@ -5736,8 +5736,8 @@ class ProjectsmainController extends Controller
         }
         $alerts = $pid ? $db->createCommand(
             "SELECT notf_id AS id, type AS title, remarks AS text, status AS archived FROM notifications
-             WHERE itemid = :p AND (type LIKE '%Health%' OR (type = 'Indent for approval' AND (user_id = :u OR assigned_user = :u2)))
-             ORDER BY status ASC, notf_id DESC LIMIT 50", [':p' => $pid, ':u' => $uid, ':u2' => $uid]
+             WHERE itemid = :p AND (type LIKE '%Health%' OR (type = 'Indent for approval' AND assigned_user = :u AND status = 0))
+             ORDER BY status ASC, notf_id DESC LIMIT 50", [':p' => $pid, ':u' => $uid]
         )->queryAll() : [];
         // Indent alerts carry their indent rows (table with the approver's Approve button).
         if ($alerts) {
@@ -5876,7 +5876,7 @@ class ProjectsmainController extends Controller
                  LEFT JOIN projects p ON p.Project_Id = n.itemid
                  WHERE n.notf_id > :i AND (n.type LIKE '%Health%' OR n.type = 'Indent for approval') ORDER BY n.notf_id", [':i' => (int)$st['alert']])->queryAll() as $a) {
                 $to = (int)$a['assigned_user'] ?: (int)$a['user_id'];
-                if ($a['type'] === 'Indent for approval') $users = array_values(array_unique(array_filter([(int)$a['assigned_user'], (int)$a['user_id']])));   // approver and the person who raised it
+                if ($a['type'] === 'Indent for approval') $users = array_filter([(int)$a['assigned_user']]);   // the approver only
                 elseif ($to) $users = [$to];
                 else $users = $everyone ?? ($everyone = $db->createCommand("SELECT DISTINCT user_id FROM push_subscriptions")->queryColumn());
                 foreach ($users as $u) {
@@ -6323,6 +6323,7 @@ class ProjectsmainController extends Controller
             $db->createCommand()->delete('messages', ['id' => $id, 'to_user_id' => (int)Yii::$app->user->Id])->execute();
         } elseif (($_POST['kind'] ?? '') === 'alerts') {
             $db->createCommand()->delete('notifications', ['notf_id' => $id, 'itemid' => $this->_cfPid()])->execute();
+            try { $db->createCommand()->delete('store_indent_alerts', ['notf_id' => $id])->execute(); } catch (\Throwable $e) {}
         }
         return ['error' => 'No'];
     }

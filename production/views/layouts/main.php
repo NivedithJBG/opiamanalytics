@@ -2269,7 +2269,7 @@ if($action=='login')
 .nt-item b{display:block;font-size:12px;color:#081142;margin-bottom:2px}
 .nt-item span{font-size:12px;color:#333;line-height:1.4}
 .nt-ind{width:100%;border-collapse:collapse;margin-top:5px;font-size:11px;color:#222}
-.nt-ind th{background:#555;color:#fff;font-weight:600;font-size:10.5px;line-height:1.2;padding:2px 6px;border:1px solid #444;text-align:left;white-space:nowrap}
+.nt-ind th{background:#555;color:#fff;font-weight:600;font-size:10.5px;line-height:1.1;padding:1px 6px;border:1px solid #444;text-align:left;white-space:nowrap}
 .nt-ind td{padding:4px 5px;border:1px solid #e0e0e0;vertical-align:middle;background:#fff}
 .nt-ind .r{text-align:right}.nt-ind .c{text-align:center}
 .nt-appr{background:#1a0a2e;color:#fff;border:none;border-radius:10px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer}
@@ -2364,7 +2364,7 @@ document.addEventListener('click', function(e){
     document.getElementById('nt-list').innerHTML = (items.length ? items.map(function(it){
       var st = stOf(tab, it), arch = st === 'archive';
       return '<div class="nt-item" data-id="' + esc(it.id) + '" style="display:flex;align-items:flex-start;gap:6px;border-left-color:' + SCOL[st] + ';' + (arch ? 'opacity:.6;' : '') + '"><div style="flex:1;min-width:0;"><b>' + dot(st) + esc(it.title) + '</b>' + (it.indent ? indentTable(it) : '<span>' + esc(it.text) + '</span>') + '</div>'
-        + (it._local ? '' : '<span style="flex:none;display:flex;flex-direction:column;gap:2px;"><button type="button" class="nt-arch" data-arch="' + (arch ? 0 : 1) + '" title="' + (arch ? 'Restore' : 'Archive') + '" style="' + b2 + '">' + (arch ? '&#8634;' : '&#128451;') + '</button>'
+        + (it._local ? '' : '<span style="flex:none;display:flex;flex-direction:column;gap:2px;">' + (it.indent ? '' : '<button type="button" class="nt-arch" data-arch="' + (arch ? 0 : 1) + '" title="' + (arch ? 'Restore' : 'Archive') + '" style="' + b2 + '">' + (arch ? '&#8634;' : '&#128451;') + '</button>')
           + '<button type="button" class="nt-del" title="Delete" style="' + b2 + 'color:#c0392b;font-size:15px;">&times;</button></span>') + '</div>';
     }).join('') : '<div style="text-align:center;color:#8a97ad;font-size:12px;padding:24px 8px;">' + EMPTY[tab] + '</div>');
   }
@@ -2379,7 +2379,7 @@ document.addEventListener('click', function(e){
       : String(r0.approver_id) === String(me) ? '<button type="button" class="nt-appr" data-' + (tab === 'alerts' ? 'alert' : 'msg') + '="' + esc(it.id) + '">Approve</button>'
       : '<div style="color:#b7791f;font-weight:700;font-size:11px;">Waiting for</div><div style="color:#6b7a90;font-size:11px;">' + esc(r0.approver || '') + '</div>';
     return '<div style="display:flex;align-items:center;gap:8px;margin-top:5px;"><div style="flex:none;min-width:64px;text-align:center;">' + left + '</div>'
-      + '<table class="nt-ind" style="margin-top:0;"><thead><tr><th>Resource</th><th>Task</th><th class="c">Unit</th><th class="r">Stock at Site</th><th class="r">Re-order Qty</th></tr></thead><tbody>'
+      + '<table class="nt-ind" style="margin-top:0;"><thead><tr><th>Resource</th><th>Task</th><th class="c">Unit</th><th class="r">Stock</th><th class="r">Order Qnty</th></tr></thead><tbody>'
       + rows.map(function(r){
           return '<tr><td style="font-weight:800;color:#000;">' + esc(r.resource_name) + '</td><td>' + esc(r.task_name) + '</td><td class="c">' + esc(r.unit) + '</td>'
             + '<td class="r">' + n(r.stock_at_site) + '</td><td class="r">' + n(r.reorder_quantity) + '</td></tr>';
