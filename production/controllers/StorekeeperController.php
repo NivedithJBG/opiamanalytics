@@ -220,7 +220,7 @@ class StorekeeperController extends Controller
             }
         }
 
-        $users = $db->createCommand("SELECT id, username FROM user WHERE status = 1 AND id <> :u ORDER BY username", [':u' => (int)$uid])->queryAll();
+        $users = $db->createCommand("SELECT id, username FROM user WHERE status = 1 ORDER BY username")->queryAll();   // yourself included
         return json_encode(['error' => 'No', 'blocked' => $blocked, 'users' => $users]);
     }
 
