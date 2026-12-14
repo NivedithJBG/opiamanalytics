@@ -1956,6 +1956,7 @@
                     return;
                 }
                 $('#sk-raise-popup').hide();
+                if (window.ntReload) window.ntReload();   // the approval alert shows at once
                 alert('Indent raised successfully.');
                 loadIndents();
             },

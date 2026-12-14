@@ -2497,6 +2497,7 @@ document.addEventListener('click', function(e){
   btn.addEventListener('click', function(){
     if (win.style.display === 'flex') { win.style.display = 'none'; return; }
     win.style.display = 'flex';
+    load();   // fresh items every time the window opens
     if (!tab) tab = unread('alerts') ? 'alerts' : unread('messages') ? 'messages' : unread('action_plans') ? 'action_plans' : 'alerts';
     selectTab(tab);
   });
@@ -2600,6 +2601,7 @@ document.addEventListener('click', function(e){
   window.ntReload = load;
   load();
   setInterval(load, 120000);   // refresh every 2 minutes
+  window.ntReload = load;      // other screens refresh it after creating an alert (e.g. Raise Indent)
 })();
 </script>
 <!-- ── End Notifications ──────────────────────────────────────────────────── -->
