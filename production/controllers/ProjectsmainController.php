@@ -5094,6 +5094,73 @@ class ProjectsmainController extends Controller
     //   Purchased     = GRN quantity of the project for the resource
     //   Used          = average consumption (Cost Dashboard formula) x quantity executed
     //   Remaining     = Purchased - Used
+    // Project Resources > hover on a resource (user 2026-12-14): its purchase orders in this project,
+    // vendor-wise, with actuals. Lead time = first GRN date - order date. Lot size = quantity received.
+    // Credit period = date the PO's received value was fully paid - first GRN date; vendor payments
+    // (Payment vouchers to the vendor's ledger) are not tied to a PO, so they settle POs oldest first.
+    public function actionCfresourcepos()
+    {
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $pid = $this->_cfPid();
+        if (!$pid) { return ['error' => 'No project selected']; }
+        $db = Yii::$app->db;
+        $rid = (int)($_POST['resource_id'] ?? 0);
+        $lines = $db->createCommand(
+            "SELECT po.order_id, po.ordernumber, po.orderdate, po.vendor_id, COALESCE(v.Name, '') AS vendor, por.unit,
+                    SUM(por.qnty) AS qty, MAX(por.rate) AS rate, SUM(por.amount) AS amount
+             FROM purchase_order_resources por JOIN purchase_orders po ON po.order_id = por.order_id
+             LEFT JOIN vendors v ON v.Vendor_Id = po.vendor_id
+             WHERE po.project_id = :p AND po.delete_status = 0 AND por.delete_status = 0 AND por.resource_id = :r
+             GROUP BY po.order_id, po.ordernumber, po.orderdate, po.vendor_id, v.Name, por.unit
+             ORDER BY v.Name, po.orderdate, po.order_id", [':p' => $pid, ':r' => $rid])->queryAll();
+        if (!$lines) return ['error' => 'No', 'vendors' => []];
+        $vids = array_values(array_unique(array_map('intval', array_column($lines, 'vendor_id'))));
+        $vin = implode(',', $vids ?: [0]);
+        // Every PO of these vendors in the project (payments settle the vendor's whole account).
+        $grn = [];
+        foreach ($db->createCommand(
+            "SELECT po.order_id, po.vendor_id, MIN(g.GRN_Date) AS first_grn,
+                    SUM(CAST(g.GRN_Quantity AS DECIMAL(15,4)) * g.GRN_Rate) * (1 + (COALESCE(po.cgst,0) + COALESCE(po.sgst,0) + COALESCE(po.igst,0)) / 100) AS value,
+                    SUM(CASE WHEN g.GRN_Item = :r THEN CAST(g.GRN_Quantity AS DECIMAL(15,4)) ELSE 0 END) AS rqty
+             FROM purchase_orders po JOIN goods_received_note g ON g.GRN_Purchase_Order = po.order_id AND COALESCE(g.delete_status,0) = 0
+             WHERE po.project_id = :p AND po.delete_status = 0 AND po.vendor_id IN ($vin)
+             GROUP BY po.order_id, po.vendor_id, po.cgst, po.sgst, po.igst
+             ORDER BY first_grn, po.order_id", [':p' => $pid, ':r' => $rid])->queryAll() as $g) $grn[(int)$g['vendor_id']][(int)$g['order_id']] = $g;
+        // Vendor ledger: vendors.account_id, else the account carrying the vendor's name.
+        $paid = [];
+        foreach ($vids as $vid) {
+            $acc = (int)$db->createCommand("SELECT account_id FROM vendors WHERE Vendor_Id = :v", [':v' => $vid])->queryScalar();
+            if (!$acc) $acc = (int)$db->createCommand("SELECT a.id FROM accounts_item a JOIN vendors v ON TRIM(a.name) = TRIM(v.Name) WHERE v.Vendor_Id = :v LIMIT 1", [':v' => $vid])->queryScalar();
+            $pays = $acc ? $db->createCommand(
+                "SELECT date, amount FROM voucher WHERE project_id = :p AND account_id = :a AND type = 'Payment' AND contra = 0 AND COALESCE(delete_status,0) = 0 ORDER BY date, id",
+                [':p' => $pid, ':a' => $acc])->queryAll() : [];
+            // FIFO: walk the POs in order of receipt; each is paid on the date cumulative payments cover it.
+            $cum = 0.0; $need = 0.0; $i = 0;
+            foreach (($grn[$vid] ?? []) as $oid => $g) {
+                $need += (float)$g['value'];
+                while ($cum + 0.5 < $need && $i < count($pays)) { $cum += (float)$pays[$i]['amount']; $i++; }
+                $paid[$oid] = ($cum + 0.5 >= $need && $i > 0) ? $pays[$i - 1]['date'] : null;
+            }
+        }
+        $days = function($a, $b) { return (int)round((strtotime($b) - strtotime($a)) / 86400); };
+        $out = [];
+        foreach ($lines as $l) {
+            $oid = (int)$l['order_id']; $g = $grn[(int)$l['vendor_id']][$oid] ?? null;
+            $first = $g['first_grn'] ?? null; $pd = $paid[$oid] ?? null;
+            $out[$l['vendor'] ?: 'Vendor not set'][] = [
+                'order_id' => $oid, 'ordernumber' => $l['ordernumber'], 'date' => $l['orderdate'], 'unit' => $l['unit'],
+                'qty' => (float)$l['qty'], 'rate' => (float)$l['rate'], 'amount' => (float)$l['amount'],
+                'lead_time' => $first && $l['orderdate'] ? $days($l['orderdate'], $first) : null,
+                'credit_period' => $first && $pd ? $days($first, $pd) : null,
+                'paid' => (bool)$pd, 'received' => (bool)$first,
+                'lot_size' => $g ? (float)$g['rqty'] : 0.0,
+            ];
+        }
+        $vend = [];
+        foreach ($out as $name => $pos) $vend[] = ['vendor' => $name, 'pos' => $pos];
+        return ['error' => 'No', 'vendors' => $vend];
+    }
+
     public function actionCfcycleresources()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;

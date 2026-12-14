@@ -1012,7 +1012,7 @@ function _cfShowResourcesPopup(d){
         window._cfResRows = window._cfResRows || [];
         if (no === 1) window._cfResRows = [];
         window._cfResRows.push(r);
-        rows += '<tr><td>' + no + '</td><td style="text-align:left;"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span>' + esc(r.name) + '</span>'
+        rows += '<tr><td>' + no + '</td><td style="text-align:left;"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span class="cf-res-name" data-i="' + (no - 1) + '" style="cursor:default;border-bottom:1px dotted #8a97ad;">' + esc(r.name) + '</span>'
             + '<button type="button" class="cf-res-order" data-i="' + (no - 1) + '"' + (r.order_pending ? ' title="Order pending' + (r.order_by ? ' - to be placed by ' + esc(r.order_by) : '') + '"' : '') + ' style="flex:none;background:' + (r.order_pending ? '#1e88e5' : '#3d6a8f') + ';color:#fff;border:none;border-radius:12px;padding:2px 12px;font-size:11px;font-weight:700;cursor:pointer;">Order</button></div></td><td>' + esc(r.unit) + '</td>'
             + '<td>' + n2(r.est_qty) + '</td><td>' + n2(r.cycle_qty) + '</td><td>' + n2(r.rate) + '</td>'
             + '<td style="font-weight:700;">' + n2(r.cost) + '</td>'
@@ -1287,7 +1287,65 @@ $(document).on('click', '.cf-res-order', function(e){
         '<div style="font-size:13px;color:#333;">' + $('<div>').text(r.name).html() + '</div><div style="font-size:12px;color:#8a97ad;margin-top:8px;">The order screen for ' + $('<div>').text(r.type).html() + ' is still to be defined.</div>',
         '<button type="button" class="cf-ord-cancel" style="background:#f0f4f8;border:1px solid #c5ccd4;border-radius:20px;padding:6px 20px;font-size:13px;color:#465365;cursor:pointer;">Close</button>');
 });
-$(document).on('click', '#cf-rescycle-close', function(){ $('#cf-rescycle-win').remove(); $(document).off('.cfres'); });
+$(document).on('click', '#cf-rescycle-close', function(){ $('#cf-rescycle-win').remove(); $('#cf-pohist').remove(); $(document).off('.cfres'); });
+// Hover on a resource name in Project Resources: its purchase orders, vendor-wise like a ledger,
+// with actual lead time, credit period and lot size (from cfresourcepos). The box is anchored to the
+// name and can be entered with the mouse; it closes shortly after the mouse leaves both.
+(function(){
+    var cache = {}, hideT = null, cur = null;
+    function esc(s){ return $('<div>').text(s == null ? '' : String(s)).html(); }
+    function n2(v){ return (+v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function nq(v){ return (+v || 0).toLocaleString('en-IN', { maximumFractionDigits: 3 }); }
+    function dd(s){ return s ? _cfDMonY(s) : '-'; }
+    function render(r, d){
+        var th = 'background:#4a4f57;color:#fff;padding:3px 7px;font-weight:700;white-space:nowrap;text-align:right;';
+        var td = 'padding:3px 7px;border-bottom:1px solid #dde3ec;white-space:nowrap;text-align:right;';
+        var h = '<div style="background:#1a0a2e;color:#fff;padding:5px 10px;font-weight:700;border-radius:6px 6px 0 0;">Purchase Orders &mdash; ' + esc(r.name) + '</div><div style="padding:6px 8px;max-height:60vh;overflow:auto;">';
+        var vs = (d && d.vendors) || [];
+        if (!vs.length) h += '<div style="color:#666;padding:6px;">No purchase orders for this resource in this project.</div>';
+        vs.forEach(function(v){
+            var tq = 0, ta = 0, tl = 0;
+            h += '<div style="font-weight:800;color:#081142;margin:6px 0 3px;">' + esc(v.vendor) + '</div>'
+               + '<table style="border-collapse:collapse;width:100%;font-size:11.5px;"><thead><tr>'
+               + '<th style="' + th + 'text-align:left;">Date</th><th style="' + th + 'text-align:left;">PO No</th><th style="' + th + 'text-align:left;">Resource</th><th style="' + th + 'text-align:center;">Unit</th>'
+               + '<th style="' + th + '">Qnty</th><th style="' + th + '">Rate</th><th style="' + th + '">Amount</th>'
+               + '<th style="' + th + '" title="First GRN date - order date">Lead Time</th><th style="' + th + '" title="Date the PO was fully paid - date of receipt (vendor payments settle POs oldest first)">Credit Period</th><th style="' + th + '" title="Quantity received (GRN)">Lot Size</th></tr></thead><tbody>';
+            v.pos.forEach(function(p){
+                tq += p.qty; ta += p.amount; tl += p.lot_size;
+                h += '<tr><td style="' + td + 'text-align:left;">' + esc(dd(p.date)) + '</td><td style="' + td + 'text-align:left;">' + esc(p.ordernumber || p.order_id) + '</td><td style="' + td + 'text-align:left;">' + esc(r.name) + '</td><td style="' + td + 'text-align:center;">' + esc(p.unit) + '</td>'
+                   + '<td style="' + td + '">' + nq(p.qty) + '</td><td style="' + td + '">' + n2(p.rate) + '</td><td style="' + td + 'font-weight:700;">' + n2(p.amount) + '</td>'
+                   + '<td style="' + td + '">' + (p.lead_time === null ? '<span style="color:#b7791f;">Not received</span>' : p.lead_time + ' days') + '</td>'
+                   + '<td style="' + td + '">' + (p.credit_period === null ? '<span style="color:#b7791f;">' + (p.received ? 'Not paid' : '-') + '</span>' : p.credit_period + ' days') + '</td>'
+                   + '<td style="' + td + '">' + nq(p.lot_size) + '</td></tr>';
+            });
+            h += '<tr><td colspan="4" style="' + td + 'text-align:right;font-weight:700;border-top:2px solid #4a4f57;">Total</td><td style="' + td + 'font-weight:700;border-top:2px solid #4a4f57;">' + nq(tq) + '</td><td style="' + td + 'border-top:2px solid #4a4f57;"></td><td style="' + td + 'font-weight:700;border-top:2px solid #4a4f57;">' + n2(ta) + '</td><td colspan="2" style="' + td + 'border-top:2px solid #4a4f57;"></td><td style="' + td + 'font-weight:700;border-top:2px solid #4a4f57;">' + nq(tl) + '</td></tr></tbody></table>';
+        });
+        return h + '</div>';
+    }
+    function place(el){
+        var box = document.getElementById('cf-pohist'); if (!box) return;
+        var rc = el.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight;
+        var left = Math.max(4, Math.min(rc.left, window.innerWidth - bw - 4));
+        var top = rc.bottom - 2; if (top + bh > window.innerHeight - 4) top = Math.max(4, rc.top - bh + 2);
+        box.style.left = left + 'px'; box.style.top = top + 'px';
+    }
+    function show(el){
+        var r = (window._cfResRows || [])[+el.getAttribute('data-i')]; if (!r) return;
+        cur = el; clearTimeout(hideT); $('#cf-pohist').remove();
+        $('body').append('<div id="cf-pohist" style="position:fixed;z-index:100400;min-width:620px;max-width:92vw;background:#fff;border-radius:6px;box-shadow:0 6px 24px rgba(0,0,0,.4);font-family:Nunito,Arial,sans-serif;font-size:12px;color:#111;"></div>');
+        var box = $('#cf-pohist');
+        if (cache[r.resource_id]) { box.html(render(r, cache[r.resource_id])); place(el); return; }
+        box.html('<div style="padding:8px 12px;color:#666;">Loading purchase orders...</div>'); place(el);
+        $.ajax({ type: 'POST', url: '../projectsmain/cfresourcepos', data: { resource_id: r.resource_id }, dataType: 'json',
+            success: function(d){ if (!d || d.error !== 'No') return; cache[r.resource_id] = d; if (cur === el && $('#cf-pohist').length) { $('#cf-pohist').html(render(r, d)); place(el); } } });
+    }
+    function hideSoon(){ clearTimeout(hideT); hideT = setTimeout(function(){ $('#cf-pohist').remove(); cur = null; }, 250); }
+    $(document).on('mouseenter', '#cf-rescycle-win .cf-res-name', function(){ show(this); })
+        .on('mouseleave', '#cf-rescycle-win .cf-res-name', hideSoon)
+        .on('mouseenter', '#cf-pohist', function(){ clearTimeout(hideT); })
+        .on('mouseleave', '#cf-pohist', hideSoon)
+        .on('click', '#cf-value-procurement', function(){ cache = {}; });   // fresh figures each time the popup opens
+})();
 $(document).on('click', '#cf-value-procurement', function(){
     $.ajax({ type: 'POST', url: '../projectsmain/cfcycleresources', dataType: 'json',
         success: function(d){ if (d && d.error === 'No') _cfShowResourcesPopup(d); } });
