@@ -1967,8 +1967,8 @@ if($action=='login')
 #cb-msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px}
 .cb-msg{max-width:86%;padding:10px 14px;border-radius:12px;font-size:16px;line-height:1.58;letter-spacing:-.003em;word-wrap:break-word;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif;white-space:pre-wrap}
 .cb-msg.user{background:#e3edfc;color:#1a3a6b;padding:3px 12px;line-height:1.4;align-self:flex-end;border-bottom-right-radius:3px}
-.cb-msg.bot{background:#f0f3fa;color:#242424;align-self:flex-start;border-bottom-left-radius:3px}
-.cb-msg.typing{color:#888;font-style:italic;background:#f0f3fa;align-self:flex-start}
+.cb-msg.bot{background:transparent;padding-left:2px;color:#242424;align-self:flex-start;border-bottom-left-radius:3px}
+.cb-msg.typing{color:#888;font-style:italic;background:transparent;align-self:flex-start}
 
 /* Input footer */
 #cb-foot{display:flex;gap:6px;padding:8px 10px;border-top:1px solid #e8ecf4;flex-shrink:0;background:#fff;align-items:flex-end}
