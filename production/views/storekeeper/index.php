@@ -1879,7 +1879,7 @@
                     + '<thead><tr style="background:#555;color:#fff;">'
                     + '<th style="padding:9px 12px;border:1px solid #444;">Resource</th>'
                     + '<th style="padding:9px 12px;border:1px solid #444;">Task</th>'
-                    + '<th style="padding:9px 12px;border:1px solid #444;">Activity</th>'
+                    + '<th style="padding:9px 12px;border:1px solid #444;width:80px;text-align:center;">Unit</th>'
                     + '<th style="padding:9px 12px;border:1px solid #444;width:110px;text-align:right;">Stock at Site</th>'
                     + '<th style="padding:9px 12px;border:1px solid #444;width:110px;text-align:right;">Re-order Qty</th>'
                     + '</tr></thead><tbody>';
@@ -1893,7 +1893,7 @@
                     html += '<tr style="' + bg + '" data-resource-id="' + id + '">'
                         + '<td style="padding:7px 12px;border:1px solid #e0e0e0;font-weight:600;">' + ($tb.data('resource-name') || id) + '</td>'
                         + '<td style="padding:7px 12px;border:1px solid #e0e0e0;">' + ($tb.data('task-name') || '') + '</td>'
-                        + '<td style="padding:7px 12px;border:1px solid #e0e0e0;color:#465365;font-size:12px;">' + ($tb.data('activity-name') || '') + '</td>'
+                        + '<td style="padding:7px 12px;border:1px solid #e0e0e0;text-align:center;">' + (rowData.unit || '') + '</td>'
                         + '<td style="padding:5px 8px;border:1px solid #e0e0e0;text-align:right;">'
                         +   '<input type="number" class="sk-popup-stock" data-id="' + id + '" min="0" step="any" placeholder="Enter physical stock" style="' + inp + '">'
                         + '</td>'
