@@ -2269,7 +2269,7 @@ if($action=='login')
 .nt-item b{display:block;font-size:12px;color:#081142;margin-bottom:2px}
 .nt-item span{font-size:12px;color:#333;line-height:1.4}
 .nt-ind{width:100%;border-collapse:collapse;margin-top:5px;font-size:11px;color:#222}
-.nt-ind th{background:#555;color:#fff;font-weight:700;padding:4px 5px;border:1px solid #444;text-align:left;vertical-align:bottom}
+.nt-ind th{background:#555;color:#fff;font-weight:600;font-size:10.5px;line-height:1.2;padding:2px 6px;border:1px solid #444;text-align:left;white-space:nowrap}
 .nt-ind td{padding:4px 5px;border:1px solid #e0e0e0;vertical-align:middle;background:#fff}
 .nt-ind .r{text-align:right}.nt-ind .c{text-align:center}
 .nt-appr{background:#1a0a2e;color:#fff;border:none;border-radius:10px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer}
@@ -2376,15 +2376,15 @@ document.addEventListener('click', function(e){
     var approved = rows.every(function(r){ return r.approved_at; }), ordered = rows.every(function(r){ return r.ordered_at; });
     var left = ordered ? '<div style="color:#5a6e8c;font-weight:700;font-size:11px;">Ordered</div>'
       : approved ? '<div style="color:#2ba899;font-weight:700;font-size:11px;">&#10003; Approved</div><div style="color:#6b7a90;font-size:11px;">' + esc(r0.approved_by || '') + '</div>'
-      : String(r0.approver_id) === String(me) ? '<button type="button" class="nt-appr" data-msg="' + esc(it.id) + '">Approve</button>'
+      : String(r0.approver_id) === String(me) ? '<button type="button" class="nt-appr" data-' + (tab === 'alerts' ? 'alert' : 'msg') + '="' + esc(it.id) + '">Approve</button>'
       : '<div style="color:#b7791f;font-weight:700;font-size:11px;">Waiting for</div><div style="color:#6b7a90;font-size:11px;">' + esc(r0.approver || '') + '</div>';
     return '<div style="display:flex;align-items:center;gap:8px;margin-top:5px;"><div style="flex:none;min-width:64px;text-align:center;">' + left + '</div>'
       + '<table class="nt-ind" style="margin-top:0;"><thead><tr><th>Resource</th><th>Task</th><th class="c">Unit</th><th class="r">Stock at Site</th><th class="r">Re-order Qty</th></tr></thead><tbody>'
       + rows.map(function(r){
-          return '<tr><td style="font-weight:700;">' + esc(r.resource_name) + '</td><td>' + esc(r.task_name) + '</td><td class="c">' + esc(r.unit) + '</td>'
+          return '<tr><td style="font-weight:800;color:#000;">' + esc(r.resource_name) + '</td><td>' + esc(r.task_name) + '</td><td class="c">' + esc(r.unit) + '</td>'
             + '<td class="r">' + n(r.stock_at_site) + '</td><td class="r">' + n(r.reorder_quantity) + '</td></tr>';
         }).join('') + '</tbody></table></div>'
-      + '<div style="font-size:11px;color:#6b7a90;margin-top:4px;">' + esc(by) + '</div>';
+      + '<div style="font-size:11px;color:#6b7a90;margin-top:4px;">' + esc(r0.raised_by_name ? 'Raised by ' + r0.raised_by_name + ', ' + fmtDate(r0.raised_at) : by) + '</div>';
   }
   // ── Action plans: written by users, one strip each ──────────────────────
   var apUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/projectsmain/actionplansave"]); ?>';
@@ -2447,7 +2447,7 @@ document.addEventListener('click', function(e){
     }
     if (t.classList.contains('nt-appr')) {
       t.disabled = true; t.textContent = 'Approving...';
-      post(apprUrl, { message_id: t.getAttribute('data-msg') }, function(r){ if (!r || r.error !== 'No') { alert((r && r.errortext) || 'Could not approve.'); t.disabled = false; t.textContent = 'Approve'; } load(); });
+      post(apprUrl, t.getAttribute('data-alert') ? { alert_id: t.getAttribute('data-alert') } : { message_id: t.getAttribute('data-msg') }, function(r){ if (!r || r.error !== 'No') { alert((r && r.errortext) || 'Could not approve.'); t.disabled = false; t.textContent = 'Approve'; } load(); });
       return;
     }
     if (t.classList.contains('nt-arch')) {

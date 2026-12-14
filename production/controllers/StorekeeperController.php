@@ -235,14 +235,20 @@ class StorekeeperController extends Controller
         if (!$db->createCommand("SHOW COLUMNS FROM store_indents LIKE 'approver_id'")->queryOne())
             $db->createCommand("ALTER TABLE store_indents ADD COLUMN approver_id INT NULL")->execute();
         $db->createCommand("CREATE TABLE IF NOT EXISTS store_indent_msgs (message_id INT NOT NULL, indent_id INT NOT NULL, PRIMARY KEY (message_id, indent_id), KEY (indent_id))")->execute();
+        $db->createCommand("CREATE TABLE IF NOT EXISTS store_indent_alerts (notf_id INT NOT NULL, indent_id INT NOT NULL, PRIMARY KEY (notf_id, indent_id), KEY (indent_id))")->execute();
     }
 
     // Approve the indent of a notification (all its rows) - only by the user it was sent to for approval.
     public function actionApproveindent()
     {
         self::ensureIndentApproval();
-        $uid = (int)Yii::$app->user->id; $mid = (int)($_POST['message_id'] ?? 0);
-        $n = Yii::$app->db->createCommand(
+        $uid = (int)Yii::$app->user->id;
+        $aid = (int)($_POST['alert_id'] ?? 0); $mid = (int)($_POST['message_id'] ?? 0);
+        $n = $aid ? Yii::$app->db->createCommand(
+            "UPDATE store_indents si JOIN store_indent_alerts sa ON sa.indent_id = si.id
+             SET si.approved_by = :u, si.approved_at = NOW()
+             WHERE sa.notf_id = :a AND si.approver_id = :u2 AND si.approved_by IS NULL", [':u' => $uid, ':u2' => $uid, ':a' => $aid])->execute()
+           : Yii::$app->db->createCommand(
             "UPDATE store_indents si JOIN store_indent_msgs sm ON sm.indent_id = si.id
              SET si.approved_by = :u, si.approved_at = NOW()
              WHERE sm.message_id = :m AND si.approver_id = :u2 AND si.approved_by IS NULL", [':u' => $uid, ':u2' => $uid, ':m' => $mid])->execute();
@@ -399,23 +405,17 @@ class StorekeeperController extends Controller
             $saved++; $ids[] = (int)$db->getLastInsertID();
         }
 
-        // Notification (user 2026-12-14): the indent, in the Raise Indent format, to the person who
-        // raised it and the user picked in the popup; either can approve it from the Notifications window.
+        // Alert (user 2026-12-14): the indent, in the Raise Indent format, in the Alerts tab of the
+        // person who raised it and the approver picked in the popup, pushed to both phones; only the
+        // approver can approve it.
         if ($ids) {
-            $to = array_unique(array_filter([(int)$uid, $approver]));
-            $pname = (string)$db->createCommand("SELECT Name FROM projects WHERE Project_Id = :p", [':p' => $projectid])->queryScalar();
             $lines = [];
             foreach ($db->createCommand('SELECT * FROM store_indents WHERE id IN (' . implode(',', $ids) . ')')->queryAll() as $r)
-                $lines[] = $r['resource_name'] . ': re-order ' . (0 + $r['reorder_quantity']) . ' ' . $r['unit'] . ', stock ' . (0 + $r['stock_at_site']) . ' (' . $r['task_name'] . ')';
-            $who = (string)$db->createCommand("SELECT username FROM user WHERE id = :u", [':u' => $uid])->queryScalar();
-            foreach ($to as $t) {
-                // messages.id is not auto-numbered on the live database: next number by hand.
-                $mid = (int)$db->createCommand("SELECT COALESCE(MAX(id), 0) + 1 FROM messages")->queryScalar();
-                $db->createCommand()->insert('messages', ['id' => $mid, 'from_user_id' => (int)$uid, 'to_user_id' => $t, 'draft' => 0, 'message_read' => 0,
-                    'title' => 'Indent for approval',
-                    'message' => implode("\n", $lines) . "\n" . ($pname ? $pname . ' - ' : '') . 'Raised by ' . $who . ', ' . date('d M Y')])->execute();
-                foreach ($ids as $iid) $db->createCommand()->insert('store_indent_msgs', ['message_id' => $mid, 'indent_id' => $iid])->execute();
-            }
+                $lines[] = $r['resource_name'] . ' ' . (0 + $r['reorder_quantity']) . ' ' . $r['unit'];
+            $db->createCommand()->insert('notifications', ['itemid' => (int)$projectid, 'type' => 'Indent for approval', 'user_id' => (int)$uid,
+                'assigned_user' => $approver, 'status' => 0, 'assigned_dep' => 0, 'remarks' => mb_substr(implode(', ', $lines), 0, 250)])->execute();
+            $nid = (int)$db->getLastInsertID();
+            foreach ($ids as $iid) $db->createCommand()->insert('store_indent_alerts', ['notf_id' => $nid, 'indent_id' => $iid])->execute();
         }
         return json_encode(['error' => 'No', 'saved' => $saved]);
     }

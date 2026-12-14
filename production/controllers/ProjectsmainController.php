@@ -5736,8 +5736,24 @@ class ProjectsmainController extends Controller
         }
         $alerts = $pid ? $db->createCommand(
             "SELECT notf_id AS id, type AS title, remarks AS text, status AS archived FROM notifications
-             WHERE itemid = :p AND type LIKE '%Health%' ORDER BY status ASC, notf_id DESC LIMIT 50", [':p' => $pid]
+             WHERE itemid = :p AND (type LIKE '%Health%' OR (type = 'Indent for approval' AND (user_id = :u OR assigned_user = :u2)))
+             ORDER BY status ASC, notf_id DESC LIMIT 50", [':p' => $pid, ':u' => $uid, ':u2' => $uid]
         )->queryAll() : [];
+        // Indent alerts carry their indent rows (table with the approver's Approve button).
+        if ($alerts) {
+            \app\controllers\StorekeeperController::ensureIndentApproval();
+            $aids = implode(',', array_map(function($a) { return (int)$a['id']; }, $alerts));
+            $byA = [];
+            foreach ($db->createCommand(
+                "SELECT sa.notf_id, si.id, si.resource_name, si.task_name, si.unit, si.stock_at_site, si.reorder_quantity,
+                        si.approved_at, si.ordered_at, au.username AS approved_by, si.approver_id, pu.username AS approver,
+                        ru.username AS raised_by_name, si.raised_at
+                 FROM store_indent_alerts sa JOIN store_indents si ON si.id = sa.indent_id
+                 LEFT JOIN user au ON au.id = si.approved_by LEFT JOIN user pu ON pu.id = si.approver_id LEFT JOIN user ru ON ru.id = si.raised_by
+                 WHERE sa.notf_id IN ($aids) ORDER BY si.id")->queryAll() as $r) { $byA[(int)$r['notf_id']][] = $r; }
+            foreach ($alerts as &$al) if (isset($byA[(int)$al['id']])) $al['indent'] = $byA[(int)$al['id']];
+            unset($al);
+        }
         // Action plans written by users for the project (action_plans table): open
         // ones first by target date, done ones after.
         $plans = $pid ? $db->createCommand(
@@ -5858,9 +5874,10 @@ class ProjectsmainController extends Controller
             foreach ($db->createCommand(
                 "SELECT n.notf_id, n.type, n.remarks, n.user_id, n.assigned_user, p.Name AS project FROM notifications n
                  LEFT JOIN projects p ON p.Project_Id = n.itemid
-                 WHERE n.notf_id > :i AND n.type LIKE '%Health%' ORDER BY n.notf_id", [':i' => (int)$st['alert']])->queryAll() as $a) {
+                 WHERE n.notf_id > :i AND (n.type LIKE '%Health%' OR n.type = 'Indent for approval') ORDER BY n.notf_id", [':i' => (int)$st['alert']])->queryAll() as $a) {
                 $to = (int)$a['assigned_user'] ?: (int)$a['user_id'];
-                if ($to) $users = [$to];
+                if ($a['type'] === 'Indent for approval') $users = array_values(array_unique(array_filter([(int)$a['assigned_user'], (int)$a['user_id']])));   // approver and the person who raised it
+                elseif ($to) $users = [$to];
                 else $users = $everyone ?? ($everyone = $db->createCommand("SELECT DISTINCT user_id FROM push_subscriptions")->queryColumn());
                 foreach ($users as $u) {
                     $n += \app\components\WebPush::sendToUser((int)$u, [
