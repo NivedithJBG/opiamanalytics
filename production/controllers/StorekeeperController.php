@@ -252,6 +252,9 @@ class StorekeeperController extends Controller
             "UPDATE store_indents si JOIN store_indent_msgs sm ON sm.indent_id = si.id
              SET si.approved_by = :u, si.approved_at = NOW()
              WHERE sm.message_id = :m AND si.approver_id = :u2 AND si.approved_by IS NULL", [':u' => $uid, ':u2' => $uid, ':m' => $mid])->execute();
+        if ($n) foreach ((array)json_decode((string)($_POST['qty'] ?? ''), true) as $iid => $q)   // Order Qnty as edited by the approver
+            if ((float)$q > 0) Yii::$app->db->createCommand('UPDATE store_indents SET reorder_quantity = :q WHERE id = :i AND approver_id = :u AND approved_by = :u2',
+                [':q' => (float)$q, ':i' => (int)$iid, ':u' => $uid, ':u2' => $uid])->execute();
         if ($n && $aid) Yii::$app->db->createCommand()->update('notifications', ['status' => 1], ['notf_id' => $aid])->execute();   // leaves the Alerts window
         return json_encode($n ? ['error' => 'No'] : ['error' => 'Yes', 'errortext' => 'Only the person it was sent to can approve this indent.']);
     }

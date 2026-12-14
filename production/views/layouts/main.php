@@ -2270,6 +2270,7 @@ if($action=='login')
 .nt-item span{font-size:12px;color:#333;line-height:1.4}
 .nt-ind{width:100%;border-collapse:collapse;margin-top:5px;font-size:11px;color:#222}
 .nt-ind th{background:#555;color:#fff;font-weight:600;font-size:10.5px;line-height:1.1;padding:1px 6px;border:1px solid #444;text-align:left;white-space:nowrap}
+.nt-ind .nt-oq{width:70px;text-align:right;font-size:11px;padding:1px 4px;border:1px solid #9bb3d6;border-radius:3px}
 .nt-ind td{padding:4px 5px;border:1px solid #e0e0e0;vertical-align:middle;background:#fff}
 .nt-ind .r{text-align:right}.nt-ind .c{text-align:center}
 .nt-appr{background:#1a0a2e;color:#fff;border:none;border-radius:10px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer}
@@ -2374,6 +2375,7 @@ document.addEventListener('click', function(e){
     var n = function(v){ return (+v || 0).toLocaleString('en-IN', { maximumFractionDigits: 3 }); };
     var rows = it.indent, r0 = rows[0] || {}, lines = String(it.text || '').split('\n'), by = lines[lines.length - 1];
     var approved = rows.every(function(r){ return r.approved_at; }), ordered = rows.every(function(r){ return r.ordered_at; });
+    var canEdit = !approved && String(r0.approver_id) === String(me);   // the approver may change Order Qnty before approving
     var left = ordered ? '<div style="color:#5a6e8c;font-weight:700;font-size:11px;">Ordered</div>'
       : approved ? '<div style="color:#2ba899;font-weight:700;font-size:11px;">&#10003; Approved</div><div style="color:#6b7a90;font-size:11px;">' + esc(r0.approved_by || '') + '</div>'
       : String(r0.approver_id) === String(me) ? '<button type="button" class="nt-appr" data-' + (tab === 'alerts' ? 'alert' : 'msg') + '="' + esc(it.id) + '">Approve</button>'
@@ -2382,7 +2384,7 @@ document.addEventListener('click', function(e){
       + '<table class="nt-ind" style="margin-top:0;"><thead><tr><th>Resource</th><th>Task</th><th class="c">Unit</th><th class="r">Stock</th><th class="r">Order Qnty</th></tr></thead><tbody>'
       + rows.map(function(r){
           return '<tr><td style="font-weight:800;color:#000;">' + esc(r.resource_name) + '</td><td>' + esc(r.task_name) + '</td><td class="c">' + esc(r.unit) + '</td>'
-            + '<td class="r">' + n(r.stock_at_site) + '</td><td class="r">' + n(r.reorder_quantity) + '</td></tr>';
+            + '<td class="r">' + n(r.stock_at_site) + '</td><td class="r">' + (canEdit ? '<input type="number" min="0" step="any" class="nt-oq" data-ind="' + esc(r.id) + '" value="' + esc(+r.reorder_quantity || 0) + '">' : n(r.reorder_quantity)) + '</td></tr>';
         }).join('') + '</tbody></table><div style="flex:none;min-width:64px;text-align:center;">' + left + '</div></div>'
       + '<div style="font-size:11px;color:#6b7a90;margin-top:4px;">' + esc((it.project ? it.project + ' - ' : '') + (r0.raised_by_name ? 'Raised by ' + r0.raised_by_name + ', ' + fmtDate(r0.raised_at) : by)) + '</div>';
   }
@@ -2446,8 +2448,12 @@ document.addEventListener('click', function(e){
       return;
     }
     if (t.classList.contains('nt-appr')) {
+      var qty = {}, bad = false;
+      t.closest('.nt-item').querySelectorAll('.nt-oq').forEach(function(q){ var v = parseFloat(q.value); if (!(v > 0)) { bad = true; q.focus(); } qty[q.getAttribute('data-ind')] = v; });
+      if (bad) { alert('Order Qnty must be more than 0.'); return; }
       t.disabled = true; t.textContent = 'Approving...';
-      post(apprUrl, t.getAttribute('data-alert') ? { alert_id: t.getAttribute('data-alert') } : { message_id: t.getAttribute('data-msg') }, function(r){ if (!r || r.error !== 'No') { alert((r && r.errortext) || 'Could not approve.'); t.disabled = false; t.textContent = 'Approve'; } load(); });
+      var pd = t.getAttribute('data-alert') ? { alert_id: t.getAttribute('data-alert') } : { message_id: t.getAttribute('data-msg') }; pd.qty = JSON.stringify(qty);
+      post(apprUrl, pd, function(r){ if (!r || r.error !== 'No') { alert((r && r.errortext) || 'Could not approve.'); t.disabled = false; t.textContent = 'Approve'; } load(); });
       return;
     }
     if (t.classList.contains('nt-arch')) {
