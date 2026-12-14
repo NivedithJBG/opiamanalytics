@@ -2378,12 +2378,12 @@ document.addEventListener('click', function(e){
       : approved ? '<div style="color:#2ba899;font-weight:700;font-size:11px;">&#10003; Approved</div><div style="color:#6b7a90;font-size:11px;">' + esc(r0.approved_by || '') + '</div>'
       : String(r0.approver_id) === String(me) ? '<button type="button" class="nt-appr" data-' + (tab === 'alerts' ? 'alert' : 'msg') + '="' + esc(it.id) + '">Approve</button>'
       : '<div style="color:#b7791f;font-weight:700;font-size:11px;">Waiting for</div><div style="color:#6b7a90;font-size:11px;">' + esc(r0.approver || '') + '</div>';
-    return '<div style="display:flex;align-items:center;gap:8px;margin-top:5px;"><div style="flex:none;min-width:64px;text-align:center;">' + left + '</div>'
+    return '<div style="display:flex;align-items:center;gap:8px;margin-top:5px;">'
       + '<table class="nt-ind" style="margin-top:0;"><thead><tr><th>Resource</th><th>Task</th><th class="c">Unit</th><th class="r">Stock</th><th class="r">Order Qnty</th></tr></thead><tbody>'
       + rows.map(function(r){
           return '<tr><td style="font-weight:800;color:#000;">' + esc(r.resource_name) + '</td><td>' + esc(r.task_name) + '</td><td class="c">' + esc(r.unit) + '</td>'
             + '<td class="r">' + n(r.stock_at_site) + '</td><td class="r">' + n(r.reorder_quantity) + '</td></tr>';
-        }).join('') + '</tbody></table></div>'
+        }).join('') + '</tbody></table><div style="flex:none;min-width:64px;text-align:center;">' + left + '</div></div>'
       + '<div style="font-size:11px;color:#6b7a90;margin-top:4px;">' + esc((it.project ? it.project + ' - ' : '') + (r0.raised_by_name ? 'Raised by ' + r0.raised_by_name + ', ' + fmtDate(r0.raised_at) : by)) + '</div>';
   }
   // ── Action plans: written by users, one strip each ──────────────────────
