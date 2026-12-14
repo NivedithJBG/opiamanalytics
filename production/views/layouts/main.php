@@ -1942,7 +1942,7 @@ if($action=='login')
 #cb-screen-lbl{display:flex;align-items:center;gap:5px;font-size:12px;color:#555;padding:4px 12px 0;font-family:Arial,sans-serif;cursor:pointer;user-select:none}
 
 /* Desktop floating panel */
-#cb-win{position:fixed;bottom:80px;right:24px;z-index:100000;width:550px;height:495px;max-width:calc(100vw - 48px);max-height:calc(100vh - 104px);background:#fff;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.28);display:none;flex-direction:column;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif;overflow:hidden}
+#cb-win{position:fixed;bottom:80px;right:24px;z-index:100000;width:550px;height:560px;max-width:calc(100vw - 48px);max-height:calc(100vh - 104px);background:#fff;border-radius:14px;box-shadow:0 8px 40px rgba(0,0,0,.28);display:none;flex-direction:column;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif;overflow:hidden}
 
 /* Mobile: full-screen overlay */
 @media(max-width:600px){
@@ -1965,8 +1965,8 @@ if($action=='login')
 
 /* Message area */
 #cb-msgs{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:10px}
-.cb-msg{max-width:86%;padding:10px 14px;border-radius:12px;font-size:18px;line-height:1.58;letter-spacing:-.003em;word-wrap:break-word;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif;white-space:pre-wrap}
-.cb-msg.user{background:#1a2540;color:#fff;align-self:flex-end;border-bottom-right-radius:3px}
+.cb-msg{max-width:86%;padding:10px 14px;border-radius:12px;font-size:16px;line-height:1.58;letter-spacing:-.003em;word-wrap:break-word;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif;white-space:pre-wrap}
+.cb-msg.user{background:#e3edfc;color:#1a3a6b;align-self:flex-end;border-bottom-right-radius:3px}
 .cb-msg.bot{background:#f0f3fa;color:#242424;align-self:flex-start;border-bottom-left-radius:3px}
 .cb-msg.typing{color:#888;font-style:italic;background:#f0f3fa;align-self:flex-start}
 
@@ -1983,7 +1983,7 @@ if($action=='login')
 @keyframes cb-pulse{0%,100%{box-shadow:0 0 0 0 rgba(229,57,53,.4)}50%{box-shadow:0 0 0 7px rgba(229,57,53,0)}}
 
 @media(max-width:600px){
-  .cb-msg{font-size:18px;max-width:90%}
+  .cb-msg{font-size:16px;max-width:90%}
   #cb-input{font-size:17px}
   #cb-foot{padding:10px 10px 18px}
   #cb-send,#cb-mic{width:40px;height:40px;font-size:17px}
