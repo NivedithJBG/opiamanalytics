@@ -3427,7 +3427,9 @@ document.addEventListener('click', function(e){
   <div id="pdoc-header">
     <span style="font-size:15px;opacity:.85;">&#128196;</span>
     <h4>Project Documents</h4>
-    <button id="pdoc-close-x" style="margin-left:auto;">&times;</button>
+    <button type="button" id="pdoc-claude-btn" title="Open this project's claude.ai Project in a window on the right" style="margin-left:auto;background:#d97757;color:#fff;border:none;border-radius:12px;padding:3px 12px;font-size:12px;font-weight:700;cursor:pointer;">Ask Claude</button>
+    <button type="button" id="pdoc-claude-set" title="Set the claude.ai Project link for this project" style="background:none;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:12px;padding:2px 9px;font-size:11px;cursor:pointer;margin-left:6px;">Link</button>
+    <button id="pdoc-close-x" style="margin-left:8px;">&times;</button>
   </div>
   <!-- Upload Panel -->
   <div id="pdoc-upload-panel" style="display:none;background:#f0f4fb;border-bottom:2px solid #dde3ef;padding:14px 16px;">
@@ -4611,7 +4613,24 @@ document.addEventListener('click', function(e){
         if (cwbsSelected[actId]) cwbsSelected[actId].name = actName;
     });
 
-    $(document).on('click','#pdoc-nav-btn',  function(e){ e.preventDefault(); pdocShow(); });
+    // claude.ai beside the ERP (user 2026-12-15): claude.ai cannot be embedded, so it opens in its own
+    // window on the right of the screen. Each project can keep its claude.ai Project link (this browser).
+    var pdocPid = '<?php echo (int)$ProjectId; ?>';
+    function pdocClaudeUrl(){ return localStorage.getItem('claudeProj_' + pdocPid) || 'https://claude.ai/projects'; }
+    function pdocOpenClaude(){
+        var w = Math.round(screen.availWidth * 0.38), h = screen.availHeight, l = (screen.availLeft || 0) + screen.availWidth - w, t = screen.availTop || 0;
+        var win = window.open(pdocClaudeUrl(), 'opiamClaude', 'popup=yes,width=' + w + ',height=' + h + ',left=' + l + ',top=' + t);
+        if (win) win.focus(); else alert('The browser blocked the claude.ai window. Allow pop-ups for this site.');
+    }
+    $(document).on('click','#pdoc-nav-btn',  function(e){ e.preventDefault(); pdocShow(); pdocOpenClaude(); });
+    $(document).on('click','#pdoc-claude-btn', function(){ pdocOpenClaude(); });
+    $(document).on('click','#pdoc-claude-set', function(){
+        var cur = localStorage.getItem('claudeProj_' + pdocPid) || '';
+        var v = prompt('Paste the claude.ai Project link for this project (leave empty to use the claude.ai Projects page):', cur);
+        if (v === null) return; v = v.trim();
+        if (v && !/^https:\/\/claude\.ai\//.test(v)) { alert('The link must start with https://claude.ai/'); return; }
+        if (v) localStorage.setItem('claudeProj_' + pdocPid, v); else localStorage.removeItem('claudeProj_' + pdocPid);
+    });
     $(document).on('click','#pdoc-close-x',  function(){ pdocHide(); });
     $(document).on('click','#pdoc-search-btn',function(){ pdocSearch(); });
     $(document).on('click','#pdoc-clear-btn', function(){
