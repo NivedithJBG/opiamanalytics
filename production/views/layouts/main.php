@@ -756,7 +756,7 @@ if($action=='login')
                     <a class="icon-rocket pwt-nav-btn" id="pwt-nav-btn" title="Create WBS" href="#"></a>
                 </li>
                 <li>
-                    <a class="icon-document pdoc-btn" id="pdoc-nav-btn" title="Project Documents" href="#"></a>
+                    <a class="icon-document pdoc-btn" id="pdoc-nav-btn" title="Project Documents (claude.ai) - right-click to set this project's claude.ai link" href="#"></a>
                 </li>
                 <li>
                     <a class="icon-chart3" id="gantt-win-open" title="Gantt Chart" href="#" data-projectid="<?php echo $ProjectId?>"></a>
@@ -3427,9 +3427,7 @@ document.addEventListener('click', function(e){
   <div id="pdoc-header">
     <span style="font-size:15px;opacity:.85;">&#128196;</span>
     <h4>Project Documents</h4>
-    <button type="button" id="pdoc-claude-btn" title="Open this project's claude.ai Project in a window on the right" style="margin-left:auto;background:#d97757;color:#fff;border:none;border-radius:12px;padding:3px 12px;font-size:12px;font-weight:700;cursor:pointer;">Ask Claude</button>
-    <button type="button" id="pdoc-claude-set" title="Set the claude.ai Project link for this project" style="background:none;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:12px;padding:2px 9px;font-size:11px;cursor:pointer;margin-left:6px;">Link</button>
-    <button id="pdoc-close-x" style="margin-left:8px;">&times;</button>
+    <button id="pdoc-close-x" style="margin-left:auto;">&times;</button>
   </div>
   <!-- Upload Panel -->
   <div id="pdoc-upload-panel" style="display:none;background:#f0f4fb;border-bottom:2px solid #dde3ef;padding:14px 16px;">
@@ -4622,9 +4620,9 @@ document.addEventListener('click', function(e){
         var win = window.open(pdocClaudeUrl(), 'opiamClaude', 'popup=yes,width=' + w + ',height=' + h + ',left=' + l + ',top=' + t);
         if (win) win.focus(); else alert('The browser blocked the claude.ai window. Allow pop-ups for this site.');
     }
-    $(document).on('click','#pdoc-nav-btn',  function(e){ e.preventDefault(); pdocShow(); pdocOpenClaude(); });
-    $(document).on('click','#pdoc-claude-btn', function(){ pdocOpenClaude(); });
-    $(document).on('click','#pdoc-claude-set', function(){
+    // The icon is purely a claude.ai call now (user 2026-12-15); the old documents popup is no longer opened.
+    $(document).on('click','#pdoc-nav-btn',  function(e){ e.preventDefault(); pdocOpenClaude(); });
+    $(document).on('contextmenu','#pdoc-nav-btn', function(e){ e.preventDefault();
         var cur = localStorage.getItem('claudeProj_' + pdocPid) || '';
         var v = prompt('Paste the claude.ai Project link for this project (leave empty to use the claude.ai Projects page):', cur);
         if (v === null) return; v = v.trim();
