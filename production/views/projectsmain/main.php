@@ -704,7 +704,7 @@ if($action=='login')
                     <a class="icon-rocket pwt-nav-btn" id="pwt-nav-btn" title="Project Workflow Tools" href="#"></a>
                 </li>
                 <li>
-                    <a class="icon-document pdoc-btn" id="pdoc-nav-btn" title="Project Documents" href="#"></a>
+                    <a class="icon-document pdoc-btn" id="pdoc-nav-btn" title="Project Documents (claude.ai) - right-click to set this project's claude.ai link" href="#"></a>
                 </li>
                 <li>
                     <a class="icon-chart3" id="gantt-win-open" title="Gantt Chart" href="#" data-projectid="<?php echo $ProjectId?>"></a>
@@ -3708,7 +3708,23 @@ if($action=='login')
         });
     });
 
-    $(document).on('click','#pdoc-nav-btn',  function(e){ e.preventDefault(); pdocShow(); });
+    // claude.ai beside the ERP (user 2026-12-15): claude.ai cannot be embedded, so it opens in its own window on
+    // the right of the screen; right-click sets this project's claude.ai Project link (kept in this browser).
+    var pdocPid = '<?php echo (int)$ProjectId; ?>';
+    function pdocClaudeUrl(){ return localStorage.getItem('claudeProj_' + pdocPid) || 'https://claude.ai/projects'; }
+    function pdocOpenClaude(){
+        var w = Math.round(screen.availWidth * 0.38), h = screen.availHeight, l = (screen.availLeft || 0) + screen.availWidth - w, t = screen.availTop || 0;
+        var win = window.open(pdocClaudeUrl(), 'opiamClaude', 'popup=yes,width=' + w + ',height=' + h + ',left=' + l + ',top=' + t);
+        if (win) win.focus(); else alert('The browser blocked the claude.ai window. Allow pop-ups for this site.');
+    }
+    $(document).on('click','#pdoc-nav-btn',  function(e){ e.preventDefault(); pdocOpenClaude(); });
+    $(document).on('contextmenu','#pdoc-nav-btn', function(e){ e.preventDefault();
+        var cur = localStorage.getItem('claudeProj_' + pdocPid) || '';
+        var v = prompt('Paste the claude.ai Project link for this project (leave empty to use the claude.ai Projects page):', cur);
+        if (v === null) return; v = v.trim();
+        if (v && !/^https:\/\/claude\.ai\//.test(v)) { alert('The link must start with https://claude.ai/'); return; }
+        if (v) localStorage.setItem('claudeProj_' + pdocPid, v); else localStorage.removeItem('claudeProj_' + pdocPid);
+    });
     $(document).on('click','#pdoc-close-x',  function(){ pdocHide(); });
     $(document).on('click','#pdoc-search-btn',function(){ pdocSearch(); });
     $(document).on('click','#pdoc-clear-btn', function(){
