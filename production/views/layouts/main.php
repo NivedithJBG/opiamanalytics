@@ -45,13 +45,14 @@ $subDomain = array_shift(($HTTP_HOST));
 <!DOCTYPE html>
 <html lang="<?= Yii::$app->language ?>">
 <head>
-    <link rel="manifest" href="/manifest.webmanifest">
-    <meta name="theme-color" content="#1a0a2e">
+<?php $askApp = !empty($_GET['assistant']); /* "Ask Project Assistant" home-screen icon (user 2026-12-16) */ ?>
+    <link rel="manifest" href="<?= $askApp ? '/manifest-ask.webmanifest' : '/manifest.webmanifest' ?>">
+    <meta name="theme-color" content="<?= $askApp ? '#1f2b3a' : '#1a0a2e' ?>">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="Opiam">
+    <meta name="apple-mobile-web-app-title" content="<?= $askApp ? 'Ask Opiam' : 'Opiam' ?>">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="apple-touch-icon" href="/icons/opiam-180.png">
+    <link rel="apple-touch-icon" href="<?= $askApp ? '/icons/ask-180.png' : '/icons/opiam-180.png' ?>">
     <style>html,body{overflow-x:hidden;}</style>
     <!-- Slate background: DEFAULT for everyone since 2026-12-13 (Finance stays white).
          Turn off in one browser: ?theme=off. Back on: ?theme=slate -->
@@ -2220,6 +2221,16 @@ if($action=='login')
         micBtn.title = 'Voice not supported in this browser';
         micBtn.style.opacity = '0.4';
         micBtn.style.cursor = 'not-allowed';
+    }
+
+    // Opened from the "Ask Opiam" home-screen icon (?assistant=1): the assistant opens at once and the
+    // microphone switches on. iPhone allows the microphone only after a tap, so the mic is tapped there.
+    if (/[?&]assistant=1\b/.test(location.search)) {
+        setTimeout(function(){
+            openChat();
+            setTimeout(function(){ inp.blur(); }, 120);   // no keyboard: the question is spoken
+            if (recognition) { cbStopVoice(); try { recognition.start(); } catch(ex){} }
+        }, 300);
     }
 
     sendBtn.addEventListener('click', sendMsg);
