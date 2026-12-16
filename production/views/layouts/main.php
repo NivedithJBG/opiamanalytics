@@ -2011,7 +2011,7 @@ if($action=='login')
     <div id="cb-msgs" role="log" aria-live="polite">
 
     </div>
-    <label id="cb-screen-lbl" title="Send the open window's figures and a picture of your screen with each question"><input type="checkbox" id="cb-screen" checked> Read my screen</label>
+    <label id="cb-screen-lbl" title="Send the open window's figures and a picture of your screen with each question"><input type="checkbox" id="cb-screen"> Read my screen</label>
     <div id="cb-foot">
         <textarea id="cb-input" placeholder="Ask me anything" autocomplete="off" rows="1" aria-label="Message"></textarea>
         <button id="cb-mic" title="Speak" aria-label="Voice input">&#127908;</button>
@@ -2145,6 +2145,9 @@ if($action=='login')
         hdr.addEventListener('pointerdown', function(e){ start(e, 'move'); });
         grip.addEventListener('pointerdown', function(e){ start(e, 'size'); });
     })();
+
+    /* Read my screen: off unless the user ticks it; the choice is remembered (user 2026-12-16). */
+    (function(){ var cb = document.getElementById('cb-screen'); cb.checked = localStorage.getItem('cbReadScreen') === '1'; cb.addEventListener('change', function(){ localStorage.setItem('cbReadScreen', cb.checked ? '1' : '0'); }); })();
 
     /* Voice answers (user 2026-12-16): the browser's own speech voice, no cost. Spoken when Voice is On,
        and always when the question was asked by microphone. Any click in the chat stops it. */
