@@ -2114,7 +2114,8 @@ if($action=='login')
         recognition.lang = 'en-IN';
         var interim = '';
         recognition.onstart = function(){ listening = true; micBtn.classList.add('listening'); micBtn.title = 'Stop'; };
-        recognition.onend   = function(){ listening = false; micBtn.classList.remove('listening'); micBtn.title = 'Speak'; interim = ''; };
+        // A spoken question is sent as soon as the speaker stops (user 2026-12-16).
+        recognition.onend   = function(){ listening = false; micBtn.classList.remove('listening'); micBtn.title = 'Speak'; interim = ''; if(cbSpeakNext && inp.value.trim()) sendMsg(); };
         recognition.onerror = function(e){ listening = false; micBtn.classList.remove('listening'); micBtn.title = 'Speak'; };
         recognition.onresult = function(e){
             var final = '', intr = '';
