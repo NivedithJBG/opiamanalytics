@@ -45,12 +45,12 @@ $subDomain = array_shift(($HTTP_HOST));
 <!DOCTYPE html>
 <html lang="<?= Yii::$app->language ?>">
 <head>
-<?php $askApp = !empty($_GET['assistant']); /* "Ask Project Assistant" home-screen icon (user 2026-12-16) */ ?>
+<?php $askApp = Yii::$app->controller->id === 'projectsmain' && Yii::$app->controller->action->id === 'ask'; /* "Ask Project Assistant" home-screen icon (user 2026-12-16) */ ?>
     <link rel="manifest" href="<?= $askApp ? '/manifest-ask.webmanifest' : '/manifest.webmanifest' ?>">
     <meta name="theme-color" content="<?= $askApp ? '#1f2b3a' : '#1a0a2e' ?>">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="<?= $askApp ? 'Ask Opiam' : 'Opiam' ?>">
+    <meta name="apple-mobile-web-app-title" content="<?= $askApp ? 'Ask Project Assistant' : 'Opiam' ?>">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="apple-touch-icon" href="<?= $askApp ? '/icons/ask-180.png' : '/icons/opiam-180.png' ?>">
     <style>html,body{overflow-x:hidden;}</style>
@@ -604,7 +604,7 @@ if($action=='login')
 </div>
 
 <?php } else { ?>
-<body class="procurement">
+<body class="procurement<?= $askApp ? ' cb-ask-app' : '' ?>">
 
     <aside class="leftside">
         <nav class="navbar navbar-default">
@@ -1995,6 +1995,17 @@ if($action=='login')
 </style>
 
 <button id="cb-btn" title="Ask Project Assistant">Ask Project Assistant</button>
+<?php if ($askApp): ?>
+<style>
+/* Ask Project Assistant app: nothing but the assistant, full screen. */
+body.cb-ask-app{background:#fff !important;overflow:hidden !important}
+body.cb-ask-app *{visibility:hidden}
+body.cb-ask-app #cb-win, body.cb-ask-app #cb-win *{visibility:visible}
+body.cb-ask-app #cb-win{display:flex !important;position:fixed !important;left:0 !important;top:0 !important;right:0 !important;bottom:0 !important;width:100% !important;height:100% !important;max-width:none !important;max-height:none !important;border-radius:0 !important;transform:none !important;z-index:2147483000 !important}
+body.cb-ask-app #cb-close, body.cb-ask-app #cb-grip, body.cb-ask-app #cb-screen-lbl, body.cb-ask-app #cb-btn{display:none !important}
+body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
+</style>
+<?php endif; ?>
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,700&display=swap">
 <div id="cb-win" role="dialog" aria-label="Project Assistant">
@@ -2225,7 +2236,8 @@ if($action=='login')
 
     // Opened from the "Ask Opiam" home-screen icon (?assistant=1): the assistant opens at once and the
     // microphone switches on. iPhone allows the microphone only after a tap, so the mic is tapped there.
-    if (/[?&]assistant=1\b/.test(location.search)) {
+    if (document.body.classList.contains('cb-ask-app')) {
+        document.getElementById('cb-screen').checked = false;   // this app does not read the screen
         setTimeout(function(){
             openChat();
             setTimeout(function(){ inp.blur(); }, 120);   // no keyboard: the question is spoken

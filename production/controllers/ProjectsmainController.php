@@ -141,8 +141,16 @@ class ProjectsmainController extends Controller
 
  
 
+    // "Ask Project Assistant" home-screen app (user 2026-12-16): only the assistant, full screen,
+    // microphone on. No dashboard is loaded and the screen is not read.
+    public function actionAsk()
+    {
+        return $this->renderContent('');
+    }
+
     public function actionIndex()
     {
+        if (!empty($_GET['assistant'])) return $this->redirect(['projectsmain/ask']);
         $user_id = Yii::$app->user->id;
         $user = User::find()->where(['id'=>Yii::$app->user->id])->one();
         if($user->account_type == 'project_performance_only'){

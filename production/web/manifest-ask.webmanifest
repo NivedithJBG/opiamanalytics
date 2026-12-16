@@ -1,8 +1,8 @@
 {
   "id": "/ask",
   "name": "Ask Project Assistant",
-  "short_name": "Ask Opiam",
-  "start_url": "/projectsmain/index?assistant=1",
+  "short_name": "Ask Project Assistant",
+  "start_url": "/projectsmain/ask",
   "scope": "/",
   "display": "standalone",
   "background_color": "#1f2b3a",

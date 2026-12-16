@@ -7,7 +7,7 @@
   "background_color": "#1a0a2e",
   "theme_color": "#1a0a2e",
   "shortcuts": [
-    { "name": "Ask Project Assistant", "short_name": "Ask Opiam", "url": "/projectsmain/index?assistant=1", "icons": [{ "src": "/icons/ask-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "Ask Project Assistant", "short_name": "Ask Project Assistant", "url": "/projectsmain/ask", "icons": [{ "src": "/icons/ask-192.png", "sizes": "192x192", "type": "image/png" }] }
   ],
   "icons": [
     { "src": "/icons/opiam-192.png", "sizes": "192x192", "type": "image/png" },
