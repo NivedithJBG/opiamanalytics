@@ -4211,6 +4211,33 @@ class ProjectsmainController extends Controller
         return 365 / $d;
     }
 
+    // Capital Efficiency and ROI targets are fixed (user 2026-12-16): worked out once from the initial
+    // projection and saved; they never change afterwards. Actuals are compared with them each cycle.
+    // Projected metrics (Bank, WIP, Bills Receivable, Total Investment, Contract Income) re-work instead.
+    private function _cfFixedEffTargets($pid)
+    {
+        static $cache = [];
+        if (isset($cache[$pid])) return $cache[$pid];
+        $db = Yii::$app->db;
+        $rows = $db->createCommand("SELECT metric_key, target_value, updated_at FROM cf_dashboard_targets WHERE project_id = :p AND metric_key IN ('cap_eff_initial', 'roi_initial')", [':p' => $pid])->queryAll();
+        $have = []; foreach ($rows as $r) $have[$r['metric_key']] = $r;
+        if (count($have) < 2) {
+            $fmt = Yii::$app->response->format;
+            $t = $this->_cfProjectedEffTargets($pid);
+            Yii::$app->response->format = $fmt;
+            foreach (['cap_eff_initial' => $t['cap_eff'], 'roi_initial' => $t['roi']] as $k => $v) {
+                if (isset($have[$k]) || $v === null) continue;   // nothing scheduled yet: fixed later
+                $db->createCommand("INSERT INTO cf_dashboard_targets (project_id, metric_key, target_value, updated_by) VALUES (:p, :k, :v, :u)
+                    ON DUPLICATE KEY UPDATE target_value = target_value", [':p' => $pid, ':k' => $k, ':v' => round($v, 2), ':u' => (int)Yii::$app->user->id])->execute();
+                $have[$k] = ['target_value' => round($v, 2), 'updated_at' => date('Y-m-d H:i:s')];
+            }
+        }
+        return $cache[$pid] = [
+            'cap_eff' => isset($have['cap_eff_initial']) ? (float)$have['cap_eff_initial']['target_value'] : null,
+            'roi' => isset($have['roi_initial']) ? (float)$have['roi_initial']['target_value'] : null,
+            'fixed_on' => isset($have['cap_eff_initial']) ? substr($have['cap_eff_initial']['updated_at'], 0, 10) : null];
+    }
+
     public function actionCfcapitalefficiency()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
@@ -4219,12 +4246,12 @@ class ProjectsmainController extends Controller
         $ci = (float)$this->_cfLatestContractIncomeAmount($pid);
         $avg = $this->_cfAverageInvestment($pid);
         $a = (float)($avg['avg'] ?? 0);
-        $t = $this->_cfProjectedEffTargets($pid);
+        $t = $this->_cfFixedEffTargets($pid);
         // Actual per year (user 2026-12-12): Contract Income to date scaled to a year / Average Investment to date.
         $yf = $this->_cfYearFactor($avg['from']);
         return ['error' => 'No', 'value' => $a > 0 ? round($ci * $yf / $a, 2) : null,
                 'contract_income' => round($ci, 2), 'average_investment' => round($a, 2), 'from' => $avg['from'],
-                'target' => $t['cap_eff'] !== null ? round($t['cap_eff'], 2) : null, 'years' => $t['years']];
+                'target' => $t['cap_eff'] !== null ? round($t['cap_eff'], 2) : null, 'fixed_on' => $t['fixed_on']];
     }
 
     public function actionCfroi()
@@ -4246,7 +4273,7 @@ class ProjectsmainController extends Controller
             'error' => 'No',
             'value' => round($contributionMarginValue, 2),
             'percent' => round($roiPct, 2),
-            'target' => (function() use ($pid) { $t = $this->_cfProjectedEffTargets($pid); Yii::$app->response->format = \yii\web\Response::FORMAT_HTML; return $t['roi'] !== null ? round($t['roi'], 2) : null; })(),
+            'target' => (function() use ($pid) { $t = $this->_cfFixedEffTargets($pid); Yii::$app->response->format = \yii\web\Response::FORMAT_HTML; return $t['roi'] !== null ? round($t['roi'], 2) : null; })(),
         ]);
     }
 
