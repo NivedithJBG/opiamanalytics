@@ -1913,6 +1913,9 @@ if($action=='login')
 #cb-hdr-actions{display:flex;align-items:center;gap:10px}
 #cb-clear{background:none;border:1px solid rgba(255,255,255,.3);color:rgba(255,255,255,.7);font-size:12px;cursor:pointer;padding:3px 8px;border-radius:4px;white-space:nowrap;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif}
 #cb-clear:hover{color:#fff;border-color:#fff}
+#cb-voice{background:none;border:1px solid rgba(255,255,255,.3);color:rgba(255,255,255,.7);font-size:12px;cursor:pointer;padding:3px 8px;border-radius:4px;white-space:nowrap;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif}
+#cb-voice:hover{color:#fff;border-color:#fff}
+#cb-voice.on{background:#2ba899;border-color:#2ba899;color:#fff}
 #cb-close{background:none;border:none;color:#fff;font-size:26px;cursor:pointer;line-height:1;padding:0 2px;opacity:.8}
 #cb-close:hover{opacity:1}
 
@@ -1953,6 +1956,7 @@ if($action=='login')
             <div id="cb-hdr-sub">Ask anything about your projects</div>
         </div>
         <div id="cb-hdr-actions">
+            <button id="cb-voice" title="Read answers aloud">Voice: Off</button>
             <button id="cb-clear">Clear</button>
             <button id="cb-close" aria-label="Close">&times;</button>
         </div>
@@ -2058,6 +2062,46 @@ if($action=='login')
         grip.addEventListener('pointerdown', function(e){ start(e, 'size'); });
     })();
 
+    /* Voice answers (user 2026-12-16): the browser's own speech voice, no cost. Spoken when Voice is On,
+       and always when the question was asked by microphone. Any click in the chat stops it. */
+    var cbTts = window.speechSynthesis || null, cbVoice = null, cbSpeakNext = false;
+    var cbVoiceOn = localStorage.getItem('cbVoice') === '1';
+    var cbVoiceBtn = document.getElementById('cb-voice');
+    function cbVoiceBtnState(){ cbVoiceBtn.textContent = 'Voice: ' + (cbVoiceOn ? 'On' : 'Off'); cbVoiceBtn.classList.toggle('on', cbVoiceOn); }
+    function cbPickVoice(){
+        var score = function(v){ return (/^en[-_]IN/i.test(v.lang) ? 4 : 0) + (/natural|online|google/i.test(v.name) ? 2 : 0) + (/^en[-_](GB|US)/i.test(v.lang) ? 1 : 0); };
+        cbVoice = cbTts.getVoices().filter(function(v){ return /^en/i.test(v.lang); }).sort(function(a, b){ return score(b) - score(a); })[0] || null;
+    }
+    function cbStopVoice(){ if(cbTts) cbTts.cancel(); }
+    function cbSpeak(text){
+        if(!cbTts) return;
+        cbTts.cancel();
+        var t = String(text)
+            .replace(/```[\s\S]*?```/g, ' ')
+            .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+            .replace(/^\s*\|?[-:| ]+\|[-:| ]*$/gm, ' ')
+            .replace(/[*_#`>|]/g, ' ')
+            .replace(/₹\s?/g, 'rupees ')
+            .replace(/(\d)\s?Cr\b/g, '$1 crore').replace(/(\d)\s?L\b/g, '$1 lakh')
+            .replace(/\s+/g, ' ').trim();
+        // Short pieces: Chrome stops a long single utterance after about 15 seconds.
+        t.split(/(?<=[.!?;:])\s+/).forEach(function(s){
+            s = s.trim(); if(!s) return;
+            var u = new SpeechSynthesisUtterance(s);
+            if(cbVoice){ u.voice = cbVoice; u.lang = cbVoice.lang; } else u.lang = 'en-IN';
+            u.rate = 1.0;
+            cbTts.speak(u);
+        });
+    }
+    if(cbTts){
+        cbPickVoice(); cbTts.onvoiceschanged = cbPickVoice;
+        cbVoiceBtnState();
+        cbVoiceBtn.addEventListener('click', function(){ cbVoiceOn = !cbVoiceOn; localStorage.setItem('cbVoice', cbVoiceOn ? '1' : '0'); cbVoiceBtnState(); if(!cbVoiceOn) cbStopVoice(); });
+        msgs.addEventListener('click', cbStopVoice);
+        document.getElementById('cb-clear').addEventListener('click', cbStopVoice);
+        document.getElementById('cb-close').addEventListener('click', cbStopVoice);
+    } else { cbVoiceBtn.style.display = 'none'; }
+
     /* Voice input */
     var micBtn = document.getElementById('cb-mic');
     var recognition = null;
@@ -2078,11 +2122,11 @@ if($action=='login')
                 if(e.results[i].isFinal) final += e.results[i][0].transcript;
                 else intr += e.results[i][0].transcript;
             }
-            if(final){ inp.value = (inp.value + ' ' + final).trim(); inp.style.height='auto'; inp.style.height=Math.min(inp.scrollHeight,120)+'px'; }
+            if(final){ cbSpeakNext = true; inp.value = (inp.value + ' ' + final).trim(); inp.style.height='auto'; inp.style.height=Math.min(inp.scrollHeight,120)+'px'; }
         };
         micBtn.addEventListener('click', function(){
             if(listening){ recognition.stop(); }
-            else { inp.focus(); try{ recognition.start(); } catch(ex){} }
+            else { cbStopVoice(); inp.focus(); try{ recognition.start(); } catch(ex){} }
         });
     } else {
         micBtn.title = 'Voice not supported in this browser';
@@ -2101,6 +2145,7 @@ if($action=='login')
         inp.value = '';
         inp.style.height = 'auto';
         addMsg(text, 'user');
+        var speakIt = cbVoiceOn || cbSpeakNext; cbSpeakNext = false; cbStopVoice();
         cbHistory.push({role:'user', content:text});
         var typing = addMsg('Thinking…', 'bot typing');
         sendBtn.disabled = true;
@@ -2123,6 +2168,7 @@ if($action=='login')
                 if(d.error){ addMsg('Error: ' + d.error, 'bot'); return; }
                 var reply = d.reply || 'Sorry, something went wrong.';
                 addMsg(reply, 'bot');
+                if(speakIt) cbSpeak(reply);
                 cbHistory.push({role:'assistant', content:reply});
                 if(cbHistory.length > 20) cbHistory = cbHistory.slice(-20);
             } catch(ex){
