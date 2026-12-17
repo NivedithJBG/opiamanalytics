@@ -374,6 +374,16 @@ class ProcurementController extends Controller
 
         $db = Yii::$app->db;
 
+        // Raised against approved indents (2026-12-17): the rate may be lowered, never above the approved rate.
+        $indIds = array_filter(array_map('intval', explode(',', (string)($_POST['indent_ids'] ?? ''))));
+        if ($indIds) {
+            \app\controllers\StorekeeperController::ensureIndentApproval();
+            $cap = $db->createCommand('SELECT MIN(approved_rate) FROM store_indents WHERE approved_rate > 0 AND id IN (' . implode(',', $indIds) . ')')->queryScalar();
+            if ($cap !== null && $cap !== false) foreach ($resources as $res)
+                if (round((float)($res['rate'] ?? 0), 2) > round((float)$cap, 2))
+                    return json_encode(['error' => 'Yes', 'errortext' => 'Rate cannot be more than the approved rate of ' . number_format((float)$cap, 2) . '.']);
+        }
+
         // Validate each resource is mapped to a task via task_ids
         foreach ($resources as $res) {
             $allocId = (int)($res['allocation_id'] ?? 0);

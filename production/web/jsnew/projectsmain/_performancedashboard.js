@@ -1103,7 +1103,8 @@ function _cfShowRaisePo(r){
     $('#cf-po-shipto').val($('#cf-shared-name').text() || '');
     $('#cf-po-res').val(r.name || ''); $('#cf-po-unit').val(r.unit || '');
     var _pd = new Date(); $('#cf-po-date').val(_pd.getFullYear() + '-' + ('0' + (_pd.getMonth() + 1)).slice(-2) + '-' + ('0' + _pd.getDate()).slice(-2));
-    $('#cf-po-qty').val(Math.round((+r.cycle_qty || 0) * 1000) / 1000); $('#cf-po-rate').val(+r.rate || 0);
+    $('#cf-po-qty').val(Math.round((+r.cycle_qty || 0) * 1000) / 1000); $('#cf-po-rate').val(r.approved_rate > 0 ? r.approved_rate : (+r.rate || 0));
+    if (r.approved_rate > 0) $('#cf-po-rate').attr('title', 'Approved rate ' + r.approved_rate + ' - can be lowered, not raised').closest('div').find('label').append(' <span style="font-weight:400;color:#8a97ad;">(max ' + (+r.approved_rate).toLocaleString('en-IN', { minimumFractionDigits: 2 }) + ')</span>');
     function poAmt(){ var a = (+String($('#cf-po-qty').val()).replace(/,/g, '') || 0) * (+String($('#cf-po-rate').val()).replace(/,/g, '') || 0);
         $('#cf-po-amt').val(a.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); }
     poAmt();
@@ -1132,13 +1133,14 @@ function _cfShowRaisePo(r){
             if (!$('#cf-po-vendor').val()) { alert('Please select a vendor.'); return; }
             var poQty = +$('#cf-po-qty').val() || 0, poRate = +$('#cf-po-rate').val() || 0;
             if (!(poQty > 0) || !(poRate > 0)) { alert('Quantity and rate are needed to raise the PO.'); return; }
+            if (r.approved_rate > 0 && Math.round(poRate * 100) > Math.round(r.approved_rate * 100)) { alert('Rate cannot be more than the approved rate of ' + (+r.approved_rate).toLocaleString('en-IN', { minimumFractionDigits: 2 }) + '.'); $('#cf-po-rate').focus(); return; }
             var terms = []; $('.cf-po-term').each(function(){ var x = $(this).val().trim(); if (x) terms.push(x); });
             var $b = $(this).prop('disabled', true).text('Processing...');
             $.ajax({ type: 'POST', url: '../procurement/raisepobulk', dataType: 'json',
                 data: {
                     vendor_id: $('#cf-po-vendor').val(), ship_to: $('#cf-po-shipto').val().trim(),
                     credit_period: $('#cf-po-credit').val().trim(), lead_time: $('#cf-po-lead').val().trim(),
-                    terms: JSON.stringify(terms), po_date: $('#cf-po-date').val(),
+                    terms: JSON.stringify(terms), po_date: $('#cf-po-date').val(), indent_ids: r.indent_ids || '',
                     resources: JSON.stringify([{ resource_id: r.resource_id, allocation_id: r.allocation_id || '', activity_id: r.activity_id || '',
                         resource_name: $('#cf-po-res').val().trim() || r.name, unit: $('#cf-po-unit').val().trim() || r.unit || '', qty: Math.round(poQty * 1000) / 1000, rate: poRate }])
                 },
@@ -1276,8 +1278,8 @@ $(document).on('click', '.cf-res-order', function(e){
                 var ind = (d && d.indents) || [];
                 if (!ind.length && d && d.others && d.others.length) { alert('The order for ' + r.name + ' is pending. It is to be placed by ' + d.others.join(', ') + '.'); return; }
                 if (!ind.length) { alert('No approved indent for ' + r.name + '. Raise an indent from the Site Office and get it approved first.'); return; }
-                var q = 0; ind.forEach(function(x){ q += +x.reorder_quantity || 0; });
-                _cfShowRaisePo($.extend({}, r, { cycle_qty: q, indent_ids: ind.map(function(x){ return x.id; }).join(','), _i: +$btn.data('i') }));
+                var q = 0, ar = 0; ind.forEach(function(x){ q += +x.reorder_quantity || 0; if (+x.approved_rate > 0 && (!ar || +x.approved_rate < ar)) ar = +x.approved_rate; });   // lowest approved rate caps the PO rate
+                _cfShowRaisePo($.extend({}, r, { cycle_qty: q, approved_rate: ar, indent_ids: ind.map(function(x){ return x.id; }).join(','), _i: +$btn.data('i') }));
             },
             error: function(){ alert('Could not check the approved indents.'); } });
         return;

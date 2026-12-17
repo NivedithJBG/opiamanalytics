@@ -275,7 +275,7 @@ class StorekeeperController extends Controller
         if (!$projuser) return json_encode(['error' => 'Yes', 'errortext' => 'No project selected.']);
         // Only the user the indent was sent to (its approver) places the order.
         $all = Yii::$app->db->createCommand(
-            "SELECT si.id, si.task_name, si.unit, si.stock_at_site, si.reorder_quantity, si.approved_at, si.approver_id, u.username AS approver
+            "SELECT si.id, si.task_name, si.unit, si.stock_at_site, si.reorder_quantity, si.approved_rate, si.approved_at, si.approver_id, u.username AS approver
              FROM store_indents si LEFT JOIN user u ON u.id = si.approver_id
              WHERE si.project_id = :p AND si.resource_id = :r AND si.approved_by IS NOT NULL AND si.ordered_at IS NULL",
             [':p' => (int)$projuser->projectid, ':r' => (int)($_POST['resource_id'] ?? 0)])->queryAll();
