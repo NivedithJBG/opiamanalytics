@@ -2454,10 +2454,11 @@ document.addEventListener('click', function(e){
       : String(r0.approver_id) === String(me) ? '<button type="button" class="nt-appr" data-' + (tab === 'alerts' ? 'alert' : 'msg') + '="' + esc(it.id) + '">Approve</button>'
       : '<div style="color:#b7791f;font-weight:700;font-size:11px;">Waiting for</div><div style="color:#6b7a90;font-size:11px;">' + esc(r0.approver || '') + '</div>';
     return '<div style="display:flex;align-items:center;gap:8px;margin-top:5px;">'
-      + '<table class="nt-ind" style="margin-top:0;"><thead><tr><th>Resource</th><th>Task</th><th class="c">Unit</th><th class="r">Stock</th><th class="r">Order Qnty</th></tr></thead><tbody>'
+      + '<table class="nt-ind" style="margin-top:0;"><thead><tr><th>Resource</th><th>Task</th><th class="c">Unit</th><th class="r">Stock</th><th class="r">Order Qnty</th><th class="r">Rate</th></tr></thead><tbody>'
       + rows.map(function(r){
           return '<tr><td style="font-weight:800;color:#000;">' + esc(r.resource_name) + '</td><td>' + esc(r.task_name) + '</td><td class="c">' + esc(r.unit) + '</td>'
-            + '<td class="r">' + n(r.stock_at_site) + '</td><td class="r">' + (canEdit ? '<input type="number" min="0" step="any" class="nt-oq" data-ind="' + esc(r.id) + '" value="' + esc(+r.reorder_quantity || 0) + '">' : n(r.reorder_quantity)) + '</td></tr>';
+            + '<td class="r">' + n(r.stock_at_site) + '</td><td class="r">' + (canEdit ? '<input type="number" min="0" step="any" class="nt-oq" data-ind="' + esc(r.id) + '" value="' + esc(+r.reorder_quantity || 0) + '">' : n(r.reorder_quantity)) + '</td>'
+            + '<td class="r">' + (canEdit ? '<input type="number" min="0" step="any" class="nt-oq nt-rt" data-ind="' + esc(r.id) + '" value="' + esc(+r.approved_rate || +r.last_rate || '') + '" placeholder="Rate" title="' + (+r.last_rate ? 'Last purchase rate ' + n(r.last_rate) + ' - change if needed' : 'No previous purchase - enter the rate') + '">' : (+r.approved_rate ? n(r.approved_rate) : '-')) + '</td></tr>';
         }).join('') + '</tbody></table><div style="flex:none;min-width:64px;text-align:center;">' + left + '</div></div>'
       + '<div style="font-size:11px;color:#6b7a90;margin-top:4px;">' + esc((it.project ? it.project + ' - ' : '') + (r0.raised_by_name ? 'Raised by ' + r0.raised_by_name + ', ' + fmtDate(r0.raised_at) : by)) + '</div>';
   }
@@ -2522,10 +2523,13 @@ document.addEventListener('click', function(e){
     }
     if (t.classList.contains('nt-appr')) {
       var qty = {}, bad = false;
-      t.closest('.nt-item').querySelectorAll('.nt-oq').forEach(function(q){ var v = parseFloat(q.value); if (!(v > 0)) { bad = true; q.focus(); } qty[q.getAttribute('data-ind')] = v; });
+      var rate = {}, badR = false;
+      t.closest('.nt-item').querySelectorAll('.nt-oq:not(.nt-rt)').forEach(function(q){ var v = parseFloat(q.value); if (!(v > 0)) { bad = true; q.focus(); } qty[q.getAttribute('data-ind')] = v; });
       if (bad) { alert('Order Qnty must be more than 0.'); return; }
+      t.closest('.nt-item').querySelectorAll('.nt-rt').forEach(function(q){ var v = parseFloat(q.value); if (!(v > 0)) { if (!badR) q.focus(); badR = true; } rate[q.getAttribute('data-ind')] = v; });
+      if (badR) { alert('Enter the Rate for every resource before approving.'); return; }
       t.disabled = true; t.textContent = 'Approving...';
-      var pd = t.getAttribute('data-alert') ? { alert_id: t.getAttribute('data-alert') } : { message_id: t.getAttribute('data-msg') }; pd.qty = JSON.stringify(qty);
+      var pd = t.getAttribute('data-alert') ? { alert_id: t.getAttribute('data-alert') } : { message_id: t.getAttribute('data-msg') }; pd.qty = JSON.stringify(qty); pd.rate = JSON.stringify(rate);
       post(apprUrl, pd, function(r){ if (!r || r.error !== 'No') { alert((r && r.errortext) || 'Could not approve.'); t.disabled = false; t.textContent = 'Approve'; } load(); });
       return;
     }

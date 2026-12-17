@@ -5851,7 +5851,7 @@ class ProjectsmainController extends Controller
             $mids = implode(',', array_map(function($m) { return (int)$m['id']; }, $messages));
             $byMsg = [];
             foreach ($db->createCommand(
-                "SELECT sm.message_id, si.id, si.resource_name, si.task_name, si.unit, si.stock_at_site, si.reorder_quantity,
+                "SELECT sm.message_id, si.id, si.resource_name, si.task_name, si.unit, si.stock_at_site, si.reorder_quantity, si.approved_rate, COALESCE((SELECT por.rate FROM purchase_order_resources por JOIN purchase_orders po ON po.order_id = por.order_id WHERE por.resource_id = si.resource_id AND po.project_id = si.project_id AND po.delete_status = 0 AND por.delete_status = 0 AND por.rate > 0 ORDER BY po.orderdate DESC, po.order_id DESC LIMIT 1), (SELECT por.rate FROM purchase_order_resources por JOIN purchase_orders po ON po.order_id = por.order_id WHERE por.resource_id = si.resource_id AND po.delete_status = 0 AND por.delete_status = 0 AND por.rate > 0 ORDER BY po.orderdate DESC, po.order_id DESC LIMIT 1)) AS last_rate,
                         si.approved_at, si.ordered_at, au.username AS approved_by, si.approver_id, pu.username AS approver
                  FROM store_indent_msgs sm JOIN store_indents si ON si.id = sm.indent_id LEFT JOIN user au ON au.id = si.approved_by
                  LEFT JOIN user pu ON pu.id = si.approver_id
@@ -5872,7 +5872,7 @@ class ProjectsmainController extends Controller
             $aids = implode(',', array_map(function($a) { return (int)$a['id']; }, $alerts));
             $byA = [];
             foreach ($db->createCommand(
-                "SELECT sa.notf_id, si.id, si.resource_name, si.task_name, si.unit, si.stock_at_site, si.reorder_quantity,
+                "SELECT sa.notf_id, si.id, si.resource_name, si.task_name, si.unit, si.stock_at_site, si.reorder_quantity, si.approved_rate, COALESCE((SELECT por.rate FROM purchase_order_resources por JOIN purchase_orders po ON po.order_id = por.order_id WHERE por.resource_id = si.resource_id AND po.project_id = si.project_id AND po.delete_status = 0 AND por.delete_status = 0 AND por.rate > 0 ORDER BY po.orderdate DESC, po.order_id DESC LIMIT 1), (SELECT por.rate FROM purchase_order_resources por JOIN purchase_orders po ON po.order_id = por.order_id WHERE por.resource_id = si.resource_id AND po.delete_status = 0 AND por.delete_status = 0 AND por.rate > 0 ORDER BY po.orderdate DESC, po.order_id DESC LIMIT 1)) AS last_rate,
                         si.approved_at, si.ordered_at, au.username AS approved_by, si.approver_id, pu.username AS approver,
                         ru.username AS raised_by_name, si.raised_at
                  FROM store_indent_alerts sa JOIN store_indents si ON si.id = sa.indent_id

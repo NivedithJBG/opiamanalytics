@@ -234,6 +234,8 @@ class StorekeeperController extends Controller
             $db->createCommand("ALTER TABLE store_indents ADD COLUMN approved_by INT NULL, ADD COLUMN approved_at DATETIME NULL, ADD COLUMN ordered_at DATETIME NULL, ADD COLUMN order_id INT NULL")->execute();
         if (!$db->createCommand("SHOW COLUMNS FROM store_indents LIKE 'approver_id'")->queryOne())
             $db->createCommand("ALTER TABLE store_indents ADD COLUMN approver_id INT NULL")->execute();
+        if (!$db->createCommand("SHOW COLUMNS FROM store_indents LIKE 'approved_rate'")->queryOne())   // rate fixed by the approver (2026-12-17)
+            $db->createCommand("ALTER TABLE store_indents ADD COLUMN approved_rate DECIMAL(14,2) NULL")->execute();
         $db->createCommand("CREATE TABLE IF NOT EXISTS store_indent_msgs (message_id INT NOT NULL, indent_id INT NOT NULL, PRIMARY KEY (message_id, indent_id), KEY (indent_id))")->execute();
         $db->createCommand("CREATE TABLE IF NOT EXISTS store_indent_alerts (notf_id INT NOT NULL, indent_id INT NOT NULL, PRIMARY KEY (notf_id, indent_id), KEY (indent_id))")->execute();
     }
@@ -244,6 +246,9 @@ class StorekeeperController extends Controller
         self::ensureIndentApproval();
         $uid = (int)Yii::$app->user->id;
         $aid = (int)($_POST['alert_id'] ?? 0); $mid = (int)($_POST['message_id'] ?? 0);
+        $rates = (array)json_decode((string)($_POST['rate'] ?? ''), true);   // Rate is mandatory for every row
+        $rows = Yii::$app->db->createCommand($aid ? "SELECT indent_id FROM store_indent_alerts WHERE notf_id = :x" : "SELECT indent_id FROM store_indent_msgs WHERE message_id = :x", [':x' => $aid ?: $mid])->queryColumn();
+        foreach ($rows as $iid) if (!((float)($rates[$iid] ?? 0) > 0)) return json_encode(['error' => 'Yes', 'errortext' => 'Enter the Rate for every resource before approving.']);
         $n = $aid ? Yii::$app->db->createCommand(
             "UPDATE store_indents si JOIN store_indent_alerts sa ON sa.indent_id = si.id
              SET si.approved_by = :u, si.approved_at = NOW()
@@ -255,6 +260,9 @@ class StorekeeperController extends Controller
         if ($n) foreach ((array)json_decode((string)($_POST['qty'] ?? ''), true) as $iid => $q)   // Order Qnty as edited by the approver
             if ((float)$q > 0) Yii::$app->db->createCommand('UPDATE store_indents SET reorder_quantity = :q WHERE id = :i AND approver_id = :u AND approved_by = :u2',
                 [':q' => (float)$q, ':i' => (int)$iid, ':u' => $uid, ':u2' => $uid])->execute();
+        if ($n) foreach ($rates as $iid => $rt)
+            Yii::$app->db->createCommand('UPDATE store_indents SET approved_rate = :r WHERE id = :i AND approver_id = :u AND approved_by = :u2',
+                [':r' => round((float)$rt, 2), ':i' => (int)$iid, ':u' => $uid, ':u2' => $uid])->execute();
         if ($n && $aid) Yii::$app->db->createCommand()->update('notifications', ['status' => 1], ['notf_id' => $aid])->execute();   // leaves the Alerts window
         return json_encode($n ? ['error' => 'No'] : ['error' => 'Yes', 'errortext' => 'Only the person it was sent to can approve this indent.']);
     }
