@@ -6478,7 +6478,7 @@ class ProjectsmainController extends Controller
         if ($text === '') return ['error' => 'Yes', 'errortext' => 'Please write the message.'];
         $db->createCommand()->insert('messages', [
             'from_user_id' => (int)Yii::$app->user->Id, 'to_user_id' => $to, 'title' => mb_substr(preg_replace('/\s+/', ' ', $text), 0, 45),
-            'message' => $text, 'message_read' => 0, 'draft' => 0, 'created_at' => date('Y-m-d H:i:s'), 'project_id' => $this->_cfPid() ?: null,
+            'message' => $text, 'message_read' => 0, 'draft' => 0, 'created_at' => (new \DateTime('now', new \DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s'), 'project_id' => $this->_cfPid() ?: null,
         ])->execute();
         try { self::cfPushNewItems(); } catch (\Throwable $e) {}
         return ['error' => 'No'];
