@@ -2433,12 +2433,14 @@ document.addEventListener('click', function(e){
     });
     if (win.style.display !== 'flex') return;
     win.querySelectorAll('.nt-tab').forEach(function(t){ t.classList.toggle('on', t.getAttribute('data-tab') === tab); });
-    if (tab === 'action_plans') { if (!(editing !== null && document.querySelector('#nt-list .ap-form'))) renderPlans(); return; }   // keep a half-written plan during the 2-minute refresh
+    if (tab === 'action_plans') { if (!(editing !== null && document.querySelector('#nt-list .ap-form'))) renderPlans(); return; }
+    if (tab === 'messages' && msgOpen && document.querySelector('#nt-list .mg-form')) return;   // keep a half-written message during the refresh   // keep a half-written plan during the 2-minute refresh
     var items = shown(tab), b2 = 'background:none;border:none;cursor:pointer;font-size:12px;line-height:1;padding:2px 4px;color:#5a6e8c;';
-    document.getElementById('nt-list').innerHTML = (items.length ? items.map(function(it){
-      var st = stOf(tab, it), arch = st === 'archive';
-      return '<div class="nt-item" data-id="' + esc(it.id) + '" style="display:flex;align-items:flex-start;gap:6px;border-left-color:' + SCOL[st] + ';' + (arch ? 'opacity:.6;' : '') + '"><div style="flex:1;min-width:0;"><b>' + dot(st) + esc(it.title) + '</b>' + (it.indent ? indentTable(it) : '<span>' + esc(it.text) + '</span>') + '</div>'
-        + (it._local ? '' : '<span style="flex:none;display:flex;flex-direction:column;gap:2px;">' + (it.indent ? '' : '<button type="button" class="nt-arch" data-arch="' + (arch ? 0 : 1) + '" title="' + (arch ? 'Restore' : 'Archive') + '" style="' + b2 + '">' + (arch ? '&#8634;' : '&#128451;') + '</button>')
+    document.getElementById('nt-list').innerHTML = (tab === 'messages' ? (msgOpen ? msgForm() : '<button type="button" class="mg-new" style="width:100%;margin-bottom:8px;background:#fff;border:1px dashed #8a94a6;border-radius:6px;padding:7px;font-size:12px;font-weight:700;color:#1a0a2e;cursor:pointer;">+ New Message</button>') : '') + (items.length ? items.map(function(it){
+      var st = stOf(tab, it), arch = st === 'archive', um = tab === 'messages' && !it.indent && it.sender;   // a message from a user
+      return '<div class="nt-item" data-id="' + esc(it.id) + '" style="display:flex;align-items:flex-start;gap:6px;border-left-color:' + SCOL[st] + ';' + (arch ? 'opacity:.6;' : '') + '"><div style="flex:1;min-width:0;"><b>' + dot(st) + (um ? 'From ' + esc(it.sender) : esc(it.title)) + '</b>' + (um && it.created_at ? '<span style="font-size:11px;color:#6b7a90;margin-left:6px;">' + fmtDate(it.created_at) + ' ' + String(it.created_at).substr(11, 5) + '</span>' : '')
+        + (it.indent ? indentTable(it) : '<span style="display:block;white-space:pre-wrap;word-wrap:break-word;">' + esc(it.text) + '</span>') + '</div>'
+        + (it._local ? '' : '<span style="flex:none;display:flex;flex-direction:column;gap:2px;">' + (um ? '<button type="button" class="mg-reply" data-to="' + esc(it.from_user_id) + '" title="Reply" style="' + b2 + '">&#8617;</button>' : '') + (it.indent ? '' : '<button type="button" class="nt-arch" data-arch="' + (arch ? 0 : 1) + '" title="' + (arch ? 'Restore' : 'Archive') + '" style="' + b2 + '">' + (arch ? '&#8634;' : '&#128451;') + '</button>')
           + '<button type="button" class="nt-del" title="Delete" style="' + b2 + 'color:#c0392b;font-size:15px;">&times;</button></span>') + '</div>';
     }).join('') : '<div style="text-align:center;color:#8a97ad;font-size:12px;padding:24px 8px;">' + EMPTY[tab] + '</div>');
   }
@@ -2468,6 +2470,7 @@ document.addEventListener('click', function(e){
   var archUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/projectsmain/notifarchive"]); ?>';
   var delUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/projectsmain/notifdelete"]); ?>';
   var apprUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/storekeeper/approveindent"]); ?>';
+  var msgUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/projectsmain/messagesend"]); ?>';
   var users = [], today = '', editing = null, me = 0;   // editing: null (closed), 0 (new) or a plan id
   function post(u, params, done){
     var x = new XMLHttpRequest(), body = Object.keys(params).map(function(k){ return encodeURIComponent(k) + '=' + encodeURIComponent(params[k] == null ? '' : params[k]); }).join('&');
@@ -2486,6 +2489,16 @@ document.addEventListener('click', function(e){
       + '<input type="date" class="ap-date" value="' + (pl.target_date ? String(pl.target_date).substr(0, 10) : (pl.id ? '' : today)) + '" title="Target date" style="' + fld + 'width:140px;height:30px;padding:2px 6px;"></div>'
       + '<div style="text-align:right;margin-top:8px;"><button type="button" class="ap-cancel" style="background:#f0f4f8;border:1px solid #c5ccd4;border-radius:14px;padding:4px 14px;font-size:12px;color:#465365;cursor:pointer;margin-right:6px;">Cancel</button>'
       + '<button type="button" class="ap-save" style="background:#1a0a2e;color:#fff;border:none;border-radius:14px;padding:4px 16px;font-size:12px;cursor:pointer;">Save</button></div></div>';
+  }
+  var msgOpen = false, msgTo = '';
+  function msgForm(){
+    var fld = 'box-sizing:border-box;border:1px solid #c5ccd4;border-radius:4px;font:12px Nunito,Arial,sans-serif;color:#333;';
+    var opts = '<option value="">— Send to —</option>' + users.map(function(u){ return '<option value="' + u.id + '"' + (String(u.id) === String(msgTo) ? ' selected' : '') + '>' + esc(u.username) + '</option>'; }).join('');
+    return '<div class="mg-form" style="background:#fff;border-radius:6px;padding:10px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.12);">'
+      + '<select class="mg-to" style="' + fld + 'width:100%;height:30px;padding:2px 6px;margin-bottom:6px;">' + opts + '</select>'
+      + '<textarea class="mg-text" rows="3" placeholder="Write the message..." style="' + fld + 'width:100%;padding:6px 8px;resize:vertical;"></textarea>'
+      + '<div style="text-align:right;margin-top:8px;"><button type="button" class="mg-cancel" style="background:#f0f4f8;border:1px solid #c5ccd4;border-radius:14px;padding:4px 14px;font-size:12px;color:#465365;cursor:pointer;margin-right:6px;">Cancel</button>'
+      + '<button type="button" class="mg-send" style="background:#1a0a2e;color:#fff;border:none;border-radius:14px;padding:4px 16px;font-size:12px;cursor:pointer;">Send</button></div></div>';
   }
   function renderPlans(){
     var list = document.getElementById('nt-list'), plans = shown('action_plans');
@@ -2519,6 +2532,22 @@ document.addEventListener('click', function(e){
     if (t.classList.contains('nt-del')) {
       if (!confirm('Delete this ' + (tab === 'messages' ? 'message' : 'alert') + '? It cannot be restored.')) return;
       post(delUrl, { kind: tab, id: t.closest('.nt-item').getAttribute('data-id') }, function(){ load(); });
+      return;
+    }
+    if (t.classList.contains('mg-new') || t.classList.contains('mg-reply')) {
+      msgOpen = true; msgTo = t.getAttribute('data-to') || ''; render();
+      var mf = document.querySelector('#nt-list .mg-form'); if (mf) mf.querySelector(msgTo ? '.mg-text' : '.mg-to').focus();
+      return;
+    }
+    if (t.classList.contains('mg-cancel')) { msgOpen = false; render(); return; }
+    if (t.classList.contains('mg-send')) {
+      var mf2 = t.closest('.mg-form'), to = mf2.querySelector('.mg-to').value, mt = mf2.querySelector('.mg-text').value.trim();
+      if (!to) { alert('Please choose who to send it to.'); mf2.querySelector('.mg-to').focus(); return; }
+      if (!mt) { mf2.querySelector('.mg-text').focus(); return; }
+      t.disabled = true; t.textContent = 'Sending...';
+      post(msgUrl, { to: to, text: mt }, function(r){
+        if (r && r.error === 'No') { msgOpen = false; load(); } else { t.disabled = false; t.textContent = 'Send'; alert((r && r.errortext) || 'Could not send the message.'); }
+      });
       return;
     }
     if (t.classList.contains('nt-appr')) {
@@ -2576,7 +2605,7 @@ document.addEventListener('click', function(e){
     };
     x.send();
   }
-  function selectTab(k){ tab = k; editing = null; markSeen(k); render(); }
+  function selectTab(k){ tab = k; editing = null; msgOpen = false; markSeen(k); render(); }
   btn.addEventListener('click', function(){
     if (win.style.display === 'flex') { win.style.display = 'none'; return; }
     win.style.display = 'flex';

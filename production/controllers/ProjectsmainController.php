@@ -5841,9 +5841,10 @@ class ProjectsmainController extends Controller
         try { self::cfPushNewItems(); } catch (\Throwable $e) { Yii::warning('Message/alert push failed: ' . $e->getMessage()); }
         try { self::cfPushSnoozedNotes(); } catch (\Throwable $e) { Yii::warning('Snoozed note push failed: ' . $e->getMessage()); }
         // archived = 1 when the item has been archived from the window.
+        self::ensureMessages();
         $messages = $db->createCommand(
-            "SELECT id, title, message AS text, message_read AS archived FROM messages
-             WHERE to_user_id = :u AND draft = 0 ORDER BY message_read ASC, id DESC LIMIT 50", [':u' => $uid]
+            "SELECT m.id, m.title, m.message AS text, m.message_read AS archived, m.from_user_id, u.username AS sender, m.created_at FROM messages m LEFT JOIN user u ON u.id = m.from_user_id
+             WHERE m.to_user_id = :u AND m.draft = 0 ORDER BY m.message_read ASC, m.id DESC LIMIT 50", [':u' => $uid]
         )->queryAll();
         // Indent messages carry their indent rows (shown as a table with an Approve button).
         if ($messages) {
@@ -6457,6 +6458,32 @@ class ProjectsmainController extends Controller
     }
 
     // Action plans: add / edit (id given), mark done or open, delete (kept, flagged).
+    // User-to-user messages (2026-12-17): the messages table had no key; it gets an auto id and a sent time.
+    public static function ensureMessages()
+    {
+        static $done = false; if ($done) return; $done = true;
+        $db = Yii::$app->db;
+        if (!$db->createCommand("SHOW COLUMNS FROM messages LIKE 'created_at'")->queryOne())
+            $db->createCommand("ALTER TABLE messages MODIFY id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, ADD COLUMN created_at DATETIME NULL, ADD COLUMN project_id INT NULL")->execute();
+    }
+
+    public function actionMessagesend()
+    {
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        self::ensureMessages();
+        $db = Yii::$app->db;
+        $to = (int)($_POST['to'] ?? 0);
+        $text = trim((string)($_POST['text'] ?? ''));
+        if (!$to || !$db->createCommand("SELECT id FROM user WHERE id = :u AND status = 1", [':u' => $to])->queryScalar()) return ['error' => 'Yes', 'errortext' => 'Please choose who to send it to.'];
+        if ($text === '') return ['error' => 'Yes', 'errortext' => 'Please write the message.'];
+        $db->createCommand()->insert('messages', [
+            'from_user_id' => (int)Yii::$app->user->Id, 'to_user_id' => $to, 'title' => mb_substr(preg_replace('/\s+/', ' ', $text), 0, 45),
+            'message' => $text, 'message_read' => 0, 'draft' => 0, 'created_at' => date('Y-m-d H:i:s'), 'project_id' => $this->_cfPid() ?: null,
+        ])->execute();
+        try { self::cfPushNewItems(); } catch (\Throwable $e) {}
+        return ['error' => 'No'];
+    }
+
     public function actionActionplansave()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
