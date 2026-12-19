@@ -2722,7 +2722,7 @@ class ProjectsmainController extends Controller
             $price = $qty > 0 ? $amt / $qty : 0.0;
             $act = 0.0; foreach ($use as $i => $v) if ($v > 0) $act += $E[$i] - $S[$i];
             $F = ['lead' => null, 'lot' => null, 'credit' => null];   // [value, source, ref]
-            $rid = (int)$r['id']; $a0 = 0.0; $orders = []; $fac = 1.0;   // fac: actual rate / estimate rate for what is still to be ordered
+            $rid = (int)$r['id']; $a0 = 0.0; $orders = []; $fac = 1.0; $bill = 30;   // sub-contractor bill cycle: latest WO, else monthly   // fac: actual rate / estimate rate for what is still to be ordered
             if ($kind === 'goods' && !empty($pos[$rid]) && $price > 0) {
                 $recd = array_sum(array_column($pos[$rid], 'recd'));
                 $usedToDate = max(0.0, $qty - $T / $price);
@@ -2756,7 +2756,8 @@ class ProjectsmainController extends Controller
                 }
                 $w = end($wos[$rid]); $ref = 'WO ' . $w['WO_Number'];
                 if ($num($w['Duration']) > 0) $F['lead'] = [$num($w['Duration']), 'actual', $ref];
-                if ($cycDays($w['payment_cycle']) > 0) $F['lot'] = [$cycDays($w['payment_cycle']), 'actual', $ref];
+                if ($qty > 0 && $amt > 0) $F['lot'] = [round($qty * min(1.0, $w['cov'] / $amt), 2), 'actual', $ref];   // quantity of work the WO covers
+                $bill = $cycDays($w['payment_cycle']) ?: 30;
                 if ($w['credit_period'] !== null && $w['credit_period'] !== '') $F['credit'] = [(int)$w['credit_period'], 'actual', $ref];
             }
             if (!$F['lead'] && $num($r['t_lead']) > 0) $F['lead'] = [$num($r['t_lead']), 'typed', ''];
@@ -2764,10 +2765,12 @@ class ProjectsmainController extends Controller
             if (!$F['credit'] && $r['t_credit'] !== null && (int)$r['t_credit'] >= 0 && $r['t_credit'] !== '') $F['credit'] = [(int)$r['t_credit'], 'typed', ''];
             $useN = $after($use, $a0);
             $items[] = ['id' => $rid, 'name' => $r['name'], 'kind' => $kind, 'use' => $useN, 'T' => array_sum($useN), 'price' => $price, 'sh' => $sh,
-                        'daily' => ($price > 0 && $act > 0) ? $T / $price / $act : 0.0, 'act' => $act, 'F' => $F, 'orders' => $orders, 'fac' => $fac];
+                        'daily' => ($price > 0 && $act > 0) ? $T / $price / $act : 0.0, 'act' => $act, 'F' => $F, 'orders' => $orders, 'fac' => $fac, 'bill' => $bill, 'qty' => $qty];
         }
         foreach ($cost as $i => $cv) $base[$i] = $cv * (1.0 - $shareT) + $fixed[$i];
-        // Payments of one resource for credit $c and lot $L (goods: quantity; sub-contractor: bill days).
+        // Payments of one resource for credit $c and lot $L (goods: quantity per delivery). Sub-contractors:
+        // billed every bill cycle (latest WO's, else monthly) for the work done, paid $c days later; their
+        // lot is the whole quantity (one work order) and does not move the cash - only credit is optimised.
         $pay0 = function($it, $c, $L) use ($S, $E, $n, $at) {
             $p = array_fill(0, $n, 0.0); $T = $it['T']; $use = $it['use'];
             if ($T <= 0) return $p;
@@ -2791,7 +2794,7 @@ class ProjectsmainController extends Controller
                 foreach ($use as $i => $v) if ($v > 0) $p[$at(($S[$i] + $E[$i]) / 2 + $c)] += $v;   // paid as used
                 return $p;
             }
-            $B = max(1, (int)$L ?: 15); $t = $S[0]; foreach ($use as $i => $u) if ($u > 0) { $t = $S[$i]; break; } $prevV = 0.0;   // sub-contractor bills, from where its new work starts
+            $B = max(1, (int)($it['bill'] ?? 30)); $t = $S[0]; foreach ($use as $i => $u) if ($u > 0) { $t = $S[$i]; break; } $prevV = 0.0;   // sub-contractor bills, from where its new work starts
             while ($prevV < $T - 0.005 && $t < $E[$n - 1] + 400) { $t += $B; $v = min($T, $usedBy($t)); if ($v > $prevV) { $p[$at($t + $c)] += $v - $prevV; $prevV = $v; } }
             return $p;
         };
@@ -2803,7 +2806,7 @@ class ProjectsmainController extends Controller
         // Options for the free fields.
         $CR = [15, 20, 25, 30, 35, 40, 45];
         $lotOpts = function($it) {
-            if ($it['kind'] === 'subcon') return [7, 15, 30];
+            if ($it['kind'] === 'subcon') return [round($it['qty'], 2)];   // one work order for the whole quantity
             $floor = max(7.0, $it['F']['lead'] ? (float)$it['F']['lead'][0] : 7.0);
             $days = array_values(array_unique(array_filter([$floor, 15, 30, 45, 60, 90], function($d) use ($floor, $it) { return $d >= $floor && ($d <= max($floor, $it['act']) ); })));
             $q = [];
@@ -2821,7 +2824,7 @@ class ProjectsmainController extends Controller
         foreach ($items as $it) {
             $c = $it['F']['credit'] ? $it['F']['credit'][0] : 30;
             $lo = $lotOpts($it);
-            $L = $it['F']['lot'] ? $it['F']['lot'][0] : ($it['kind'] === 'subcon' ? 15 : $lo[0]);
+            $L = $it['F']['lot'] ? $it['F']['lot'][0] : $lo[0];
             $p = $pay($it, $c, $L); $state[$it['id']] = [$c, $L, $p];
             foreach ($p as $k => $v) $P[$k] += $v;
         }
@@ -2851,7 +2854,7 @@ class ProjectsmainController extends Controller
             if (!$F['credit']) $F['credit'] = [$c, 'rec', ''];
             if (!$F['lot']) $F['lot'] = [$L, 'rec', ''];
             $out['terms'][$it['id']] = ['kind' => $it['kind'], 'lead' => $F['lead'], 'lot' => $F['lot'], 'credit' => $F['credit'],
-                                        'lot_unit' => $it['kind'] === 'subcon' ? 'days' : '', 'orders' => $it['orders']];
+                                        'lot_unit' => '', 'orders' => $it['orders']];
         }
         $out['paid'] = $P;
         $out['smooth'] = ['net_sd' => round($score($P), 2), 'net_sd_untreated' => round($score(array_map(function($k) use ($cost) { return $cost[$k]; }, array_keys($cost))), 2)];

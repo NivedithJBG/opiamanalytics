@@ -1008,7 +1008,7 @@ function _cfShowResourcesPopup(d){
         var ord = (t.orders || []).length ? '&#10;Issued orders (each paid on its own terms):&#10;' + t.orders.map(esc).join('&#10;') + '&#10;These values apply to quantities not yet ordered.' : '';
         if (v && v[1] === 'actual') return '<td style="color:' + TCOL.actual + ';font-weight:700;" title="Actual - carried forward from ' + esc(v[2]) + ord + '">' + num + unit + '</td>';
         var tip = !v ? 'Type a value' : v[1] === 'typed' ? 'Typed - clear it to use the recommendation' : 'Recommended by the optimiser for the smoothest cash flow - type to change';
-        if (f === 'lot' && t.lot_unit === 'days') tip += ' (sub-contractor bill cycle)';
+        if (f === 'lot' && t.kind === 'subcon') tip += ' (sub-contractor: quantity of work in the work order; payments follow the bills)';
         return '<td style="padding:2px 4px;"><input type="text" inputmode="decimal" class="cf-term" data-rid="' + r.resource_id + '" data-f="' + f + '" data-v="' + (v ? v[0] : '') + '" value="' + num + '" title="' + tip + ord + '"'
             + ' style="width:70px;text-align:right;border:1px solid #c8d0e0;border-radius:3px;padding:2px 4px;font:700 12px Nunito,Arial,sans-serif;color:' + (v ? TCOL[v[1]] : '#333') + ' !important;-webkit-text-fill-color:' + (v ? TCOL[v[1]] : '#333') + ';background:#fff;">' + (unit && v ? '<span style="color:#8a97ad;font-size:10px;margin-left:2px;">' + unit.trim() + '</span>' : '') + '</td>';
     }
@@ -1048,7 +1048,7 @@ function _cfShowResourcesPopup(d){
         + h('E. Quantity', 'Estimated quantity for the activities: consumption per unit x activity quantity')
         + h('Cycle Qnty', 'Quantity required in this cycle: E. Quantity x activity days in the cycle / activity duration')
         + h('Rate') + h('Cost in cycle', 'Cycle Qnty x Rate')
-        + h('Lead Time', 'Days from order to delivery') + h('Lot Size', 'Goods: quantity per delivery. Sub-contractors: bill cycle in days') + h('Credit Period', 'Days after delivery / bill that the payment is made')
+        + h('Lead Time', 'Days from order to delivery') + h('Lot Size', 'Goods: quantity per delivery. Sub-contractors: quantity of work in the work order (normally the whole quantity)') + h('Credit Period', 'Days after delivery / bill that the payment is made')
         + h('Purchased', 'GRN quantity received for the project') + h('Used', 'Average consumption x quantity executed') + h('Remaining', 'Purchased - Used')
         + '</tr></thead>'
         + '<tbody>' + rows + '</tbody>'
@@ -1224,7 +1224,6 @@ function _cfShowRaiseWo(r){
     var win = _cfOrderPopupShell('cf-po-popup', 'Raise Work Order', body, foot);
     // Start from the Project Resources values (recommended / typed) - change to what is agreed.
     if (r.terms && r.terms.credit) $('#cf-wo-credit').val(r.terms.credit[0]);
-    if (r.terms && r.terms.lot) $('#cf-wo-cycle').val({ 7: 'Weekly', 15: 'Fortnightly', 30: 'Monthly' }[+r.terms.lot[0]] || '');
     win.style.width = '540px';
     // Unit, quantity (this cycle) and rate of the resource; Amount = Qnty x Rate.
     var _wd = new Date(); $('#cf-wo-date').val(_wd.getFullYear() + '-' + ('0' + (_wd.getMonth() + 1)).slice(-2) + '-' + ('0' + _wd.getDate()).slice(-2));
