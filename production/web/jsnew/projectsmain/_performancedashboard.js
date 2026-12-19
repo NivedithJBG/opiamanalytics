@@ -1025,7 +1025,7 @@ function _cfShowResourcesPopup(d){
         window._cfResRows = window._cfResRows || [];
         if (no === 1) window._cfResRows = [];
         window._cfResRows.push(r);
-        rows += '<tr><td>' + no + '</td><td style="text-align:left;"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span class="cf-res-name" data-i="' + (no - 1) + '" style="cursor:default;border-bottom:1px dotted #8a97ad;">' + esc(r.name) + '</span>'
+        rows += '<tr class="cf-res-row" data-i="' + (no - 1) + '" style="cursor:pointer;" title="Click for the Lead Time / Lot Size / Credit Period dials"><td>' + no + '</td><td style="text-align:left;"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span class="cf-res-name" data-i="' + (no - 1) + '" style="cursor:default;border-bottom:1px dotted #8a97ad;">' + esc(r.name) + '</span>'
             + '<button type="button" class="cf-res-order" data-i="' + (no - 1) + '"' + (r.order_pending ? ' title="Order pending' + (r.order_by ? ' - to be placed by ' + esc(r.order_by) : '') + '"' : '') + ' style="flex:none;background:' + (r.order_pending ? '#1e88e5' : '#3d6a8f') + ';color:#fff;border:none;border-radius:12px;padding:2px 12px;font-size:11px;font-weight:700;cursor:pointer;">Order</button></div></td><td>' + esc(r.unit) + '</td>'
             + '<td>' + n2(r.est_qty) + '</td><td>' + n2(r.cycle_qty) + '</td><td>' + n2(r.rate) + '</td>'
             + '<td style="font-weight:700;">' + n2(r.cost) + '</td>'
@@ -1290,6 +1290,74 @@ function _cfShowRaiseWo(r){
                 error: function(){ fail('Validation failed. Please try again.'); } });
         });
 }
+// Project Resources row click (user 2026-12-19): Lead Time / Lot Size / Credit Period dials,
+// like Manage Schedule. Target (middle of the dial) = the typed value; needle = the actual
+// from the GRNs / progress reports / payments (cfresourcedials).
+$(document).on('click', '#cf-rescycle-win .cf-res-row', function(e){
+    if ($(e.target).closest('input,button,a').length) return;
+    var r = (window._cfResRows || [])[+this.getAttribute('data-i')];
+    if (!r || !r.resource_id) return;
+    $('#cf-rescycle-win .cf-res-row').css('background', ''); $(this).css('background', '#eef3fb');
+    $.ajax({ type: 'POST', url: '../projectsmain/cfresourcedials', dataType: 'json', data: { resource_id: r.resource_id },
+        success: function(d){ if (d && d.error === 'No') _cfShowResDials(d, r); else alert((d && d.errortext) || 'Could not load the dials.'); } });
+});
+function _cfShowResDials(d, r){
+    $('#cf-resdial-win').remove();
+    var esc = function(v){ return $('<div>').text(v == null ? '' : String(v)).html(); };
+    var fmt = function(v){ return (+v).toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
+    var unit = d.unit || r.unit || '';
+    // lowGood: a value below the target is good (lead time, lot size); credit period: higher is good.
+    var D = [
+        { f: 'lead',   title: 'Lead Time',     u: ' days', lowGood: true,  lo: 'Fast', hi: 'Slow' },
+        { f: 'lot',    title: 'Lot Size',      u: unit ? ' ' + unit : '', lowGood: true,  lo: 'Small', hi: 'Large' },
+        { f: 'credit', title: 'Credit Period', u: ' days', lowGood: false, lo: 'Short', hi: 'Long' }
+    ];
+    var GOOD = '#00695C', BAD = '#E65100', GREY = '#c5ccd8';
+    function gauge(t, a, st, x){
+        var cx = 90, cy = 80, rr = 66, sw = 12;
+        var max = t != null && t > 0 ? t * 2 : (a > 0 ? a * 2 : 1);
+        var f = a == null ? null : Math.max(0, Math.min(1, a / max));
+        function pt(fr){ var an = Math.PI * (1 - fr); return [(cx + rr * Math.cos(an)).toFixed(1), (cy - rr * Math.sin(an)).toFixed(1)]; }
+        function arc(f1, f2, col){ var p1 = pt(f1), p2 = pt(f2); return '<path d="M' + p1[0] + ',' + p1[1] + ' A' + rr + ',' + rr + ' 0 0,1 ' + p2[0] + ',' + p2[1] + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '"/>'; }
+        var hasT = t != null && t > 0;
+        var lc = hasT ? (x.lowGood ? GOOD : BAD) : GREY, rc = hasT ? (x.lowGood ? BAD : GOOD) : GREY;
+        var ac = a == null ? '#8a97ad' : st === 'pending' ? '#e67e00' : !hasT ? '#1a2540' : (a === t ? '#1a2540' : ((a < t) === x.lowGood ? '#27ae60' : '#e53935'));
+        var svg = '<svg width="100%" viewBox="0 -8 180 120" preserveAspectRatio="xMidYMin meet" style="display:block;width:100%;height:auto;">' + arc(0, 0.5, lc) + arc(0.5, 1, rc);
+        if (f != null) { var na = Math.PI * (1 - f), nr = rr - 12; svg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + nr * Math.cos(na)).toFixed(1) + '" y2="' + (cy - nr * Math.sin(na)).toFixed(1) + '" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>'; }
+        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="5" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2" fill="#dce3ef"/>'
+            + '<text x="90" y="54" text-anchor="middle" font-size="8" fill="#5a6e8c" font-family="Barlow Condensed,Arial">Target</text>'
+            + '<text x="90" y="65" text-anchor="middle" font-size="13" font-weight="700" fill="#1a2540" font-family="Barlow Condensed,Arial">' + (hasT ? esc(fmt(t) + x.u) : 'Not entered') + '</text>'
+            + '<text x="90" y="74" text-anchor="middle" font-size="8" fill="#5a6e8c" font-family="Barlow Condensed,Arial">' + (st === 'pending' ? 'Actual (so far)' : st === 'terms' ? 'Actual (PO terms)' : 'Actual') + '</text>'
+            + '<text x="90" y="85" text-anchor="middle" font-size="13" font-weight="700" fill="' + ac + '" font-family="Barlow Condensed,Arial">' + (a == null ? 'No actual yet' : esc(fmt(a) + x.u)) + '</text>'
+            + '<text x="6" y="100" font-size="9" fill="#555" font-family="Barlow Condensed,Arial">' + x.lo + '</text>'
+            + '<text x="174" y="100" text-anchor="end" font-size="9" fill="#555" font-family="Barlow Condensed,Arial">' + x.hi + '</text></svg>';
+        return svg;
+    }
+    var panels = D.map(function(x){
+        var A = (d.actual || {})[x.f] || {}, t = (d.target || {})[x.f], a = A.value == null ? null : +A.value;
+        var list = (A.rows || []).map(function(s){ return '<div style="padding:2px 0;border-top:1px dotted #e0e6f0;">' + esc(s) + '</div>'; }).join('');
+        return '<div style="background:#fff;border:1px solid #dde3ef;border-radius:5px;display:flex;flex-direction:column;min-width:0;overflow:hidden;">'
+            + '<div style="font-size:10px;font-weight:700;color:#e8efff;text-transform:uppercase;letter-spacing:.04em;padding:5px 8px;background:#1a2540;">' + x.title + '</div>'
+            + '<div style="padding:4px 6px 0;">' + gauge(t == null ? null : +t, a, A.status, x) + '</div>'
+            + '<div style="flex:1;min-height:0;overflow:auto;max-height:110px;padding:2px 8px 6px;font-size:10.5px;color:#465365;">' + (list || '<div style="color:#9aa3b2;padding:2px 0;">' + (x.f === 'credit' && d.kind === 'subcon' ? 'No work reported yet.' : d.kind === 'subcon' ? 'No work order / work reported yet.' : 'No PO / GRN yet.') + '</div>') + '</div></div>';
+    }).join('');
+    var html = '<div id="cf-resdial-win" style="position:fixed;z-index:100400;left:50%;top:16vh;transform:translateX(-50%);width:640px;max-width:96vw;background:#f0f3fa;border-radius:10px;box-shadow:0 8px 36px rgba(0,0,0,.32);font-family:Nunito,Arial,sans-serif;overflow:hidden;">'
+        + '<div id="cf-resdial-hdr" style="display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#37475a,#26313f);color:#fff;padding:10px 14px;cursor:move;user-select:none;touch-action:none;">'
+        + '<span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Manage Resource &middot; <span style="text-transform:none;font-weight:500;opacity:.9;">' + esc(d.name || r.name) + '</span></span>'
+        + '<button type="button" id="cf-resdial-close" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;line-height:1;">&times;</button></div>'
+        + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;">' + panels + '</div></div>';
+    $('body').append(html);
+    var win = document.getElementById('cf-resdial-win'), drag = null;
+    function start(x, y){ var b = win.getBoundingClientRect(); win.style.transform = 'none'; win.style.left = b.left + 'px'; win.style.top = b.top + 'px'; drag = { sx: x, sy: y, ox: b.left, oy: b.top }; }
+    function move(x, y){ if (drag) { win.style.left = Math.max(0, drag.ox + x - drag.sx) + 'px'; win.style.top = Math.max(0, drag.oy + y - drag.sy) + 'px'; } }
+    var hdr = document.getElementById('cf-resdial-hdr');
+    hdr.addEventListener('mousedown', function(e){ if ($(e.target).closest('button').length) return; start(e.clientX, e.clientY); e.preventDefault(); });
+    hdr.addEventListener('touchstart', function(e){ if (e.touches.length === 1 && !$(e.target).closest('button').length) start(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+    $(document).off('.cfdial').on('mousemove.cfdial', function(e){ move(e.clientX, e.clientY); })
+        .on('mouseup.cfdial touchend.cfdial', function(){ drag = null; })
+        .on('touchmove.cfdial', function(e){ var t = e.originalEvent.touches; if (drag && t && t.length === 1) move(t[0].clientX, t[0].clientY); });
+}
+$(document).on('click', '#cf-resdial-close', function(){ $('#cf-resdial-win').remove(); $(document).off('.cfdial'); $('#cf-rescycle-win .cf-res-row').css('background', ''); });
 $(document).on('click', '.cf-res-order', function(e){
     e.stopPropagation();
     var r = (window._cfResRows || [])[+$(this).data('i')];
@@ -1352,7 +1420,7 @@ function _cfTermSave(after){
 }
 $(document).on('click', '#cf-rescycle-save', function(){ _cfTermSave(); });
 $(document).on('click', '#cf-rescycle-close', function(){
-    var close = function(){ $('#cf-rescycle-win').remove(); $('#cf-pohist').remove(); $(document).off('.cfres'); };
+    var close = function(){ $('#cf-resdial-win').remove(); $(document).off('.cfdial'); $('#cf-rescycle-win').remove(); $('#cf-pohist').remove(); $(document).off('.cfres'); };
     if (_cfTermDirty() && confirm('You have unsaved changes.\n\nOK = Save and close\nCancel = Close without saving')) { _cfTermSave(close); return; }
     close();
 });

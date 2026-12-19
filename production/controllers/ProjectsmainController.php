@@ -2832,6 +2832,117 @@ class ProjectsmainController extends Controller
         }
         return ['error' => 'No', 'saved' => count($set)];
     }
+    // Project Resources row click (user 2026-12-19): Lead Time / Lot Size / Credit Period dials.
+    // Target = the value typed for the project. Actual = what the documents show:
+    //  Goods - lead time = first GRN date - PO date (average over POs); lot size = average quantity
+    //  per GRN; credit period = PO credit terms (payments are not yet linked to GRNs).
+    //  Sub-contractors - lead time = first day of work (progress report) - WO date; lot size = average
+    //  quantity of work done per billing cycle; credit period = first payment to the WO vendor on/after
+    //  the start of the work in each cycle - that start date (average over cycles).
+    //  Not yet complete (no GRN / no payment yet): days elapsed so far, flagged 'pending'.
+    public function actionCfresourcedials()
+    {
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $pid = $this->_cfPid();
+        $rid = (int)($_POST['resource_id'] ?? 0);
+        if (!$pid || !$rid) return ['error' => 'Yes', 'errortext' => 'No project or resource.'];
+        self::ensureResourceTerms();
+        \app\controllers\ProcurementController::ensureWoCredit();
+        $db = Yii::$app->db;
+        $res = $db->createCommand(
+            "SELECT MAX(r.Name) AS name, MAX(rt.Name) AS type, MAX(r.Unit) AS unit FROM pricing_estimate_resources_new pern
+             JOIN resourcetype rt ON rt.ResourceType_Id = pern.resourcetype_Id LEFT JOIN resources r ON r.Resource_Id = pern.resource_Id
+             WHERE pern.project_id = :p AND pern.resource_Id = :r AND pern.pricing_status = 0", [':p' => $pid, ':r' => $rid])->queryOne();
+        $tn = strtolower(trim((string)($res['type'] ?? '')));
+        $kind = in_array($tn, ['materials', 'purchased inputs', 'consumables'], true) ? 'goods' : (strpos($tn, 'contractor') !== false ? 'subcon' : '');
+        $tp = $db->createCommand("SELECT lead_time, lot_size, credit_period FROM resource_parameters WHERE project_id = :p AND resource_id = :r", [':p' => $pid, ':r' => $rid])->queryOne() ?: [];
+        $num = function($v) { return preg_match('/(\d+(\.\d+)?)/', (string)$v, $m) ? (float)$m[1] : 0.0; };
+        $target = [
+            'lead'   => $num($tp['lead_time'] ?? '') > 0 ? $num($tp['lead_time']) : null,
+            'lot'    => (float)($tp['lot_size'] ?? 0) > 0 ? (float)$tp['lot_size'] : null,
+            'credit' => isset($tp['credit_period']) && $tp['credit_period'] !== null && $tp['credit_period'] !== '' ? (int)$tp['credit_period'] : null,
+        ];
+        $today = strtotime(date('Y-m-d'));
+        $days = function($a, $b) { return (int)round((strtotime(substr($b, 0, 10)) - strtotime(substr($a, 0, 10))) / 86400); };
+        $dmy = function($d) { return date('d M Y', strtotime(substr((string)$d, 0, 10))); };
+        $avg = function($done, $pend) {   // [value, status, rows]
+            if ($done) return [round(array_sum($done) / count($done), 1), 'actual'];
+            if ($pend) return [max($pend), 'pending'];
+            return [null, 'none'];
+        };
+        $A = ['lead' => [null, 'none', []], 'lot' => [null, 'none', []], 'credit' => [null, 'none', []]];
+        if ($kind === 'goods') {
+            $pos = $db->createCommand(
+                "SELECT po.order_id, po.ordernumber, po.orderdate, po.creditperiod, SUM(por.qnty) AS qty,
+                        (SELECT MIN(g.GRN_Date) FROM goods_received_note g WHERE g.GRN_Purchase_Order = po.order_id AND g.GRN_Item = :r1 AND COALESCE(g.delete_status, 0) = 0) AS first_grn
+                 FROM purchase_order_resources por JOIN purchase_orders po ON po.order_id = por.order_id
+                 WHERE po.project_id = :p AND por.resource_id = :r2 AND po.delete_status = 0 AND por.delete_status = 0
+                 GROUP BY po.order_id, po.ordernumber, po.orderdate, po.creditperiod ORDER BY po.orderdate, po.order_id",
+                [':p' => $pid, ':r1' => $rid, ':r2' => $rid])->queryAll();
+            $done = []; $pend = []; $rows = [];
+            foreach ($pos as $p) {
+                if (!$p['orderdate'] || substr($p['orderdate'], 0, 4) < '1990') continue;
+                if ($p['first_grn']) { $d = max(0, $days($p['orderdate'], $p['first_grn'])); $done[] = $d; $rows[] = 'PO ' . $p['ordernumber'] . ': ordered ' . $dmy($p['orderdate']) . ', first GRN ' . $dmy($p['first_grn']) . ' = ' . $d . ' days'; }
+                else { $d = max(0, $days($p['orderdate'], date('Y-m-d'))); $pend[] = $d; $rows[] = 'PO ' . $p['ordernumber'] . ': ordered ' . $dmy($p['orderdate']) . ', no GRN yet - ' . $d . ' days so far'; }
+            }
+            $A['lead'] = array_merge($avg($done, $pend), [$rows]);
+            $grn = $db->createCommand(
+                "SELECT g.grn_number, g.GRN_Date, CAST(g.GRN_Quantity AS DECIMAL(15,4)) AS q FROM goods_received_note g
+                 WHERE g.GRN_Project = :p AND g.GRN_Item = :r AND COALESCE(g.delete_status, 0) = 0 ORDER BY g.GRN_Date, g.GRN_Id", [':p' => $pid, ':r' => $rid])->queryAll();
+            $q = []; $rows = [];
+            foreach ($grn as $g) { if ((float)$g['q'] <= 0) continue; $q[] = (float)$g['q']; $rows[] = ($g['grn_number'] ?: 'GRN') . ' ' . $dmy($g['GRN_Date']) . ': ' . round((float)$g['q'], 2); }
+            $A['lot'] = $q ? [round(array_sum($q) / count($q), 2), 'actual', $rows] : [null, 'none', []];
+            $rows = []; $c = null;
+            foreach ($pos as $p) { $rows[] = 'PO ' . $p['ordernumber'] . ': ' . (int)$p['creditperiod'] . ' days credit'; if ((int)$p['creditperiod'] > 0) $c = (int)$p['creditperiod']; }
+            if ($rows) $rows[] = 'From the PO terms - payments are not yet linked to GRNs.';
+            $A['credit'] = [$c, $c !== null ? 'terms' : 'none', $rows];
+        } elseif ($kind === 'subcon') {
+            // Activities using this sub-contractor (quantity per unit of activity) and their schedule rows.
+            $acts = $db->createCommand(
+                "SELECT pern.activity_id AS wan, SUM(pern.quantity) AS per, s.id AS sid FROM pricing_estimate_resources_new pern
+                 JOIN scheduleactivities s ON s.activity_id = pern.activity_id AND s.projectId = pern.project_id
+                 WHERE pern.project_id = :p AND pern.resource_Id = :r AND pern.pricing_status = 0 GROUP BY pern.activity_id, s.id", [':p' => $pid, ':r' => $rid])->queryAll();
+            $per = []; $sids = []; foreach ($acts as $a) { $per[(int)$a['sid']] = (float)$a['per']; $sids[(int)$a['wan']][] = (int)$a['sid']; }
+            $logs = $per ? $db->createCommand(
+                "SELECT activity_id, DATE(report_date) AS d, SUM(currentqty) AS q FROM schedule_progress_report_log
+                 WHERE activity_id IN (" . implode(',', array_keys($per)) . ") AND currentqty > 0 GROUP BY activity_id, DATE(report_date) ORDER BY d")->queryAll() : [];
+            // Work orders covering those activities.
+            $wos = []; $vend = [];
+            foreach ($db->createCommand("SELECT WO_Number, WO_Vendor, Date_requested, WO_Subject FROM work_order WHERE Project_Id = :p ORDER BY Date_requested, WO_Id", [':p' => $pid])->queryAll() as $w) {
+                $ws = [];
+                foreach ((array)json_decode((string)$w['WO_Subject'], true) as $ac) foreach (($sids[(int)($ac['activity_id'] ?? 0)] ?? []) as $sid) $ws[$sid] = 1;
+                if ($ws) { $wos[] = $w + ['sids' => $ws]; $vend[(int)$w['WO_Vendor']] = 1; }
+            }
+            $done = []; $pend = []; $rows = [];
+            foreach ($wos as $w) {
+                $st = null; foreach ($logs as $l) if (isset($w['sids'][(int)$l['activity_id']])) { $st = $l['d']; break; }
+                if ($st) { $d = max(0, $days($w['Date_requested'], $st)); $done[] = $d; $rows[] = 'WO ' . $w['WO_Number'] . ': issued ' . $dmy($w['Date_requested']) . ', work started ' . $dmy($st) . ' = ' . $d . ' days'; }
+                else { $d = max(0, $days($w['Date_requested'], date('Y-m-d'))); $pend[] = $d; $rows[] = 'WO ' . $w['WO_Number'] . ': issued ' . $dmy($w['Date_requested']) . ', work not started - ' . $d . ' days so far'; }
+            }
+            $A['lead'] = array_merge($avg($done, $pend), [$rows]);
+            // Billing cycles so far: each ends at a client receipt; the open one runs to today.
+            $ends = array_map(function($r) { return substr($r['date'], 0, 10); }, self::cfClientReceipts($pid));
+            $ends[] = '9999-12-31';
+            $seg = []; $k = 0;
+            foreach ($logs as $l) { while ($l['d'] > $ends[$k]) $k++; $seg[$k]['q'] = ($seg[$k]['q'] ?? 0) + (float)$l['q'] * ($per[(int)$l['activity_id']] ?? 0); if (!isset($seg[$k]['s'])) $seg[$k]['s'] = $l['d']; }
+            $q = []; $rows = []; $last = count($ends) - 1;
+            foreach ($seg as $k => $sg) { $rows[] = 'Cycle ' . ($k + 1) . ': ' . round($sg['q'], 2) . ' done' . ($k === $last ? ' (open cycle)' : ''); if ($k < $last || count($seg) === 1) $q[] = $sg['q']; }
+            $A['lot'] = $q ? [round(array_sum($q) / count($q), 2), 'actual', $rows] : [null, 'none', []];
+            $acc = $vend ? $db->createCommand("SELECT DISTINCT account_id FROM vendors WHERE account_id > 0 AND Vendor_Id IN (" . implode(',', array_map('intval', array_keys($vend))) . ")")->queryColumn() : [];
+            $done = []; $pend = []; $rows = [];
+            foreach ($seg as $k => $sg) {
+                $pd = $acc ? $db->createCommand("SELECT MIN(DATE(date)) FROM voucher WHERE project_id = :p AND contra = 0 AND COALESCE(delete_status, 0) = 0 AND DATE(date) >= :s AND account_id IN (" . implode(',', array_map('intval', $acc)) . ")",
+                    [':p' => $pid, ':s' => $sg['s']])->queryScalar() : null;
+                if ($pd) { $d = $days($sg['s'], $pd); $done[] = $d; $rows[] = 'Cycle ' . ($k + 1) . ': work started ' . $dmy($sg['s']) . ', paid ' . $dmy($pd) . ' = ' . $d . ' days'; }
+                else { $d = max(0, $days($sg['s'], date('Y-m-d'))); $pend[] = $d; $rows[] = 'Cycle ' . ($k + 1) . ': work started ' . $dmy($sg['s']) . ', not paid yet - ' . $d . ' days so far'; }
+            }
+            if ($seg && !$acc) $rows[] = 'The work order vendor has no account - payments cannot be found.';
+            $A['credit'] = array_merge($avg($done, $pend), [$rows]);
+        }
+        $out = [];
+        foreach ($A as $f => $a) $out[$f] = ['value' => $a[0], 'status' => $a[1], 'rows' => $a[2] ?? []];
+        return ['error' => 'No', 'name' => $res['name'] ?? '', 'unit' => $res['unit'] ?? '', 'kind' => $kind, 'target' => $target, 'actual' => $out];
+    }
     public function actionCfbankprojection()
     {
         // Bank popup: projected bank balance after each billing cycle, from today's balance:
