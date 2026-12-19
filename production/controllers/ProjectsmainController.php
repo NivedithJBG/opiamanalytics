@@ -2607,6 +2607,68 @@ class ProjectsmainController extends Controller
     //    yet); today's Bills Receivable balance comes in after the same time.
     //  - Advances and Deposits: if the target is above today's actual advances, the
     //    difference is paid out on day 1 (advances already paid are in today's balance).
+    // Procurement terms in the Bank projection (user 2026-12-19). Each material's share of every
+    // cycle's cost is paid later by its credit period and earlier by the stock bought ahead of use
+    // (on average half a lot: lot size / daily use / 2). Lead time only decides when the order is
+    // placed - goods are paid after delivery - so it does not move the cash.
+    // Terms: latest PO of the project (credit period, quantity as lot) else the resource master /
+    // project parameters. Returns [cycle index => cost paid in that cycle] and the materials used.
+    private function _cfTermsShift($pid, array $cyc)
+    {
+        $db = Yii::$app->db;
+        $n = count($cyc); $paid = array_fill(0, $n, 0.0); $used = [];
+        if (!$n) return [$paid, $used];
+        $S = []; $E = [];
+        $prev = date('Y-m-d');
+        foreach ($cyc as $i => $c) {
+            $e = substr((string)$c['end_date'], 0, 10);
+            $s = !empty($c['start_date']) ? substr((string)$c['start_date'], 0, 10) : $prev;
+            $S[$i] = strtotime($s) / 86400; $E[$i] = max($S[$i] + 1, strtotime($e) / 86400 + 1); $prev = $e;
+        }
+        $D = max(1.0, $E[$n - 1] - $S[0]);
+        $tot = (float)$db->createCommand(
+            "SELECT COALESCE(SUM(pern.rate * pern.quantity * COALESCE(pe.activity_qty, 0)), 0) FROM pricing_estimate_resources_new pern
+             LEFT JOIN pricing_estimate_new pe ON pe.activity_Id = pern.activity_id AND pe.project_Id = pern.project_id AND pe.pricing_status = 0
+             WHERE pern.project_id = :p AND pern.pricing_status = 0", [':p' => $pid])->queryScalar();
+        $groups = [];   // [share, delay days]
+        if ($tot > 0) foreach ($db->createCommand(
+            "SELECT pern.resource_Id AS id, MAX(r.Name) AS name, SUM(pern.rate * pern.quantity * COALESCE(pe.activity_qty, 0)) AS amt,
+                    SUM(pern.quantity * COALESCE(pe.activity_qty, 0)) AS qty, MAX(r.credit_period) AS credit, MAX(rp.lot_size) AS lot,
+                    (SELECT po.creditperiod FROM purchase_order_resources por JOIN purchase_orders po ON po.order_id = por.order_id
+                      WHERE po.project_id = pern.project_id AND por.resource_id = pern.resource_Id AND po.delete_status = 0 AND por.delete_status = 0 ORDER BY po.order_id DESC LIMIT 1) AS po_credit,
+                    (SELECT por.qnty FROM purchase_order_resources por JOIN purchase_orders po ON po.order_id = por.order_id
+                      WHERE po.project_id = pern.project_id AND por.resource_id = pern.resource_Id AND po.delete_status = 0 AND por.delete_status = 0 ORDER BY po.order_id DESC LIMIT 1) AS po_lot
+             FROM pricing_estimate_resources_new pern
+             JOIN resourcetype rt ON rt.ResourceType_Id = pern.resourcetype_Id AND LOWER(rt.Name) IN ('materials', 'purchased inputs', 'consumables')
+             LEFT JOIN pricing_estimate_new pe ON pe.activity_Id = pern.activity_id AND pe.project_Id = pern.project_id AND pe.pricing_status = 0
+             LEFT JOIN resources r ON r.Resource_Id = pern.resource_Id
+             LEFT JOIN resource_parameters rp ON rp.project_id = pern.project_id AND rp.resource_id = pern.resource_Id
+             WHERE pern.project_id = :p AND pern.pricing_status = 0 GROUP BY pern.resource_Id", [':p' => $pid])->queryAll() as $r) {
+            $amt = (float)$r['amt']; $qty = (float)$r['qty'];
+            if ($amt <= 0) continue;
+            $credit = (int)$r['po_credit'] > 0 ? (int)$r['po_credit'] : (int)$r['credit'];
+            $lot = (float)$r['po_lot'] > 0 ? (float)$r['po_lot'] : (float)$r['lot'];
+            $stock = ($lot > 0 && $qty > 0) ? min($D, $lot / ($qty / $D)) / 2 : 0.0;
+            $d = $credit - $stock;
+            if (abs($d) < 0.5) continue;
+            $groups[] = [$amt / $tot, $d];
+            $used[] = ['name' => $r['name'], 'credit_days' => $credit, 'stock_days' => round($stock, 1), 'net_days' => round($d, 1), 'share_pct' => round($amt / $tot * 100, 2)];
+        }
+        $rest = 1.0 - array_sum(array_column($groups, 0));
+        $put = function($amt, $a, $b) use (&$paid, $S, $E, $n) {   // spread $amt evenly over days [a, b)
+            $len = $b - $a; if ($len <= 0 || $amt == 0) return;
+            if ($a < $S[0]) { $paid[0] += $amt * (min($b, $S[0]) - $a) / $len; }
+            if ($b > $E[$n - 1]) { $paid[$n - 1] += $amt * ($b - max($a, $E[$n - 1])) / $len; }
+            for ($k = 0; $k < $n; $k++) { $o = min($b, $E[$k]) - max($a, $S[$k]); if ($o > 0) $paid[$k] += $amt * $o / $len; }
+        };
+        foreach ($cyc as $i => $c) {
+            $cost = (float)$c['target'];
+            $paid[$i] += $cost * $rest;
+            foreach ($groups as $g) $put($cost * $g[0], $S[$i] + $g[1], $E[$i] + $g[1]);
+        }
+        return [$paid, $used];
+    }
+
     public function actionCfbankprojection()
     {
         // Bank popup: projected bank balance after each billing cycle, from today's balance:
@@ -2698,14 +2760,15 @@ class ProjectsmainController extends Controller
         };
         $bal = $bankNow;
         $out = [];
-        foreach ($cyc as $c) {
+        list($paidCost, $termsUsed) = $this->_cfTermsShift($pid, $cyc);
+        foreach ($cyc as $cx => $c) {
             $k = (int)$c['cycle'];
             $isOpen = $k === (int)$cur['cycle'];
             $recv = $gross($c) * $netF + ($k === $relCycle ? $retTotal : 0);
             list($mobP, $mobI) = $advStep($advM, $c);
             list($oaP, $oaI)   = $advStep($advO, $c);
             $recv -= $mobP + $mobI + $oaP + $oaI;
-            $cost = (float)$c['target'];
+            $cost = $paidCost[$cx];   // cost paid in the cycle (after credit period / stock held)
             $adv = $out ? 0.0 : $advDue;      // first projected cycle only: the unpaid part of the target
             $open = $bal;
             $low = $open - $cost - $adv;
@@ -2724,7 +2787,7 @@ class ProjectsmainController extends Controller
                       'open' => round($open, 2), 'gross' => round($gross($c), 2), 'tds' => round($gross($c) * $tdsPct, 2), 'ret' => round($gross($c) * $retPct, 2), 'oth' => round($gross($c) * $othPct, 2), 'ret_rel' => round($k === $relCycle ? $retTotal : 0, 2),
                       'od_int' => round($odInt, 2), 'wc_used' => round(max(0, -$low), 2), 'over_limit' => $odLimit > 0 && -$low > $odLimit,
                       'mob' => round($mobP, 2), 'mob_int' => round($mobI, 2), 'oadv' => round($oaP, 2), 'oadv_int' => round($oaI, 2),
-                      'receivable' => round($recv, 2), 'cost' => round($cost, 2), 'adv' => round($adv, 2), 'bal' => round($bal, 2)];
+                      'receivable' => round($recv, 2), 'cost' => round($cost, 2), 'cost_incurred' => round((float)$c['target'], 2), 'adv' => round($adv, 2), 'bal' => round($bal, 2)];
         }
         // Actual bank balance at the end of each past cycle: a cycle ends on each date the
         // client's payment came in (Bills Receivable credited by a bank/cash voucher).
@@ -2735,7 +2798,7 @@ class ProjectsmainController extends Controller
             $history[] = ['end_date' => $e, 'bal' => round((float)$this->_cfFlowGroups($pid, $e)['bank'], 2)];
         }
         $projStart = (string)$db->createCommand("SELECT start_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar();
-        return ['error' => 'No', 'cycles' => $out, 'history' => $history, 'bank_now' => round($bankNow, 2), 'proj_start' => $projStart, 'adv_target' => round($advTarget, 2), 'adv_due' => round($advDue, 2),
+        return ['error' => 'No', 'cycles' => $out, 'terms_used' => $termsUsed, 'history' => $history, 'bank_now' => round($bankNow, 2), 'proj_start' => $projStart, 'adv_target' => round($advTarget, 2), 'adv_due' => round($advDue, 2),
                 'od_limit' => round($odLimit, 2), 'od_rate' => $odRate * 100,
                 'mob_advance' => round($advM['amt'], 2), 'mob_interest' => round($advM['int'], 2), 'other_advances' => round($advO['amt'], 2), 'oadv_interest' => round($advO['int'], 2)];
     }
