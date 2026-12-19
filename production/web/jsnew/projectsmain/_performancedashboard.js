@@ -1010,7 +1010,7 @@ function _cfShowResourcesPopup(d){
         var tip = !v ? 'Type a value' : v[1] === 'typed' ? 'Typed - clear it to use the recommendation' : 'Recommended by the optimiser for the smoothest cash flow - type to change';
         if (f === 'lot' && t.lot_unit === 'days') tip += ' (sub-contractor bill cycle)';
         return '<td style="padding:2px 4px;"><input type="text" inputmode="decimal" class="cf-term" data-rid="' + r.resource_id + '" data-f="' + f + '" data-v="' + (v ? v[0] : '') + '" value="' + num + '" title="' + tip + ord + '"'
-            + ' style="width:70px;text-align:right;border:1px solid #c8d0e0;border-radius:3px;padding:2px 4px;font:700 12px Nunito,Arial,sans-serif;color:' + (v ? TCOL[v[1]] : '#333') + ';background:#fff;">' + (unit && v ? '<span style="color:#8a97ad;font-size:10px;margin-left:2px;">' + unit.trim() + '</span>' : '') + '</td>';
+            + ' style="width:70px;text-align:right;border:1px solid #c8d0e0;border-radius:3px;padding:2px 4px;font:700 12px Nunito,Arial,sans-serif;color:' + (v ? TCOL[v[1]] : '#333') + ' !important;-webkit-text-fill-color:' + (v ? TCOL[v[1]] : '#333') + ';background:#fff;">' + (unit && v ? '<span style="color:#8a97ad;font-size:10px;margin-left:2px;">' + unit.trim() + '</span>' : '') + '</td>';
     }
     function closeGroup(){
         if (grp === null) return;
