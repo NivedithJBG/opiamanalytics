@@ -998,6 +998,19 @@ function _cfShowResourcesPopup(d){
     function opt(v){ return (v === null || v === undefined || v === '') ? '-' : String(v); }
     function esc(s){ return $('<div>').text(s == null ? '' : String(s)).html(); }
     var NC = 13;
+    // Lead time / lot size / credit period (user 2026-12-19): colour = where the value comes from.
+    var TCOL = { actual: '#1e8449', typed: '#1565c0', rec: '#d35400' };
+    function termCell(r, f){
+        var t = r.terms;
+        if (!t) return '<td style="color:#9aa3b2;">-</td>';
+        var v = t[f], unit = f === 'lot' ? (t.lot_unit === 'days' ? ' days' : '') : ' days';
+        var num = v ? (+v[0]).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '';
+        if (v && v[1] === 'actual') return '<td style="color:' + TCOL.actual + ';font-weight:700;" title="Actual - ' + esc(v[2]) + '">' + num + unit + '</td>';
+        var tip = !v ? 'Type a value' : v[1] === 'typed' ? 'Typed - clear it to use the recommendation' : 'Recommended by the optimiser for the smoothest cash flow - type to change';
+        if (f === 'lot' && t.lot_unit === 'days') tip += ' (sub-contractor bill cycle)';
+        return '<td style="padding:2px 4px;"><input type="text" inputmode="decimal" class="cf-term" data-rid="' + r.resource_id + '" data-f="' + f + '" data-v="' + (v ? v[0] : '') + '" value="' + num + '" title="' + tip + '"'
+            + ' style="width:70px;text-align:right;border:1px solid #c8d0e0;border-radius:3px;padding:2px 4px;font:700 12px Nunito,Arial,sans-serif;color:' + (v ? TCOL[v[1]] : '#333') + ';background:#fff;">' + (unit && v ? '<span style="color:#8a97ad;font-size:10px;margin-left:2px;">' + unit.trim() + '</span>' : '') + '</td>';
+    }
     function closeGroup(){
         if (grp === null) return;
         rows += '<tr><td colspan="6" style="text-align:right;font-weight:700;color:#081142;">Subtotal &mdash; ' + esc(grp) + '</td><td style="font-weight:700;color:#081142;">' + n2(sub) + '</td><td colspan="' + (NC - 7) + '"></td></tr>';
@@ -1016,7 +1029,7 @@ function _cfShowResourcesPopup(d){
             + '<button type="button" class="cf-res-order" data-i="' + (no - 1) + '"' + (r.order_pending ? ' title="Order pending' + (r.order_by ? ' - to be placed by ' + esc(r.order_by) : '') + '"' : '') + ' style="flex:none;background:' + (r.order_pending ? '#1e88e5' : '#3d6a8f') + ';color:#fff;border:none;border-radius:12px;padding:2px 12px;font-size:11px;font-weight:700;cursor:pointer;">Order</button></div></td><td>' + esc(r.unit) + '</td>'
             + '<td>' + n2(r.est_qty) + '</td><td>' + n2(r.cycle_qty) + '</td><td>' + n2(r.rate) + '</td>'
             + '<td style="font-weight:700;">' + n2(r.cost) + '</td>'
-            + '<td>' + esc(opt(r.lead_time)) + '</td><td>' + (r.lot_size === null ? '-' : n2(r.lot_size)) + '</td><td>' + esc(opt(r.credit_period)) + '</td>'
+            + termCell(r, 'lead') + termCell(r, 'lot') + termCell(r, 'credit')
             + '<td>' + n2(r.purchased) + '</td><td>' + n2(r.used) + '</td><td>' + n2(r.remaining) + '</td></tr>';
     });
     closeGroup();
@@ -1034,12 +1047,15 @@ function _cfShowResourcesPopup(d){
         + h('E. Quantity', 'Estimated quantity for the activities: consumption per unit x activity quantity')
         + h('Cycle Qnty', 'Quantity required in this cycle: E. Quantity x activity days in the cycle / activity duration')
         + h('Rate') + h('Cost in cycle', 'Cycle Qnty x Rate')
-        + h('Lead Time') + h('Lot Size') + h('Credit Period')
+        + h('Lead Time', 'Days from order to delivery') + h('Lot Size', 'Goods: quantity per delivery. Sub-contractors: bill cycle in days') + h('Credit Period', 'Days after delivery / bill that the payment is made')
         + h('Purchased', 'GRN quantity received for the project') + h('Used', 'Average consumption x quantity executed') + h('Remaining', 'Purchased - Used')
         + '</tr></thead>'
         + '<tbody>' + rows + '</tbody>'
         + '<tfoot><tr><td colspan="6" style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">Total</td><td style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">' + n2(total) + '</td><td colspan="' + (NC - 7) + '" style="border-top:2px solid #4a4f57;"></td></tr></tfoot>'
         + '</table></div>'
+        + '<div style="flex:none;padding:4px 12px 0;font-size:11px;color:#5a6e8c;display:flex;gap:14px;align-items:center;flex-wrap:wrap;"><b style="color:#081142;">Lead Time / Lot Size / Credit Period:</b>'
+        + '<span><b style="color:' + TCOL.actual + ';">&#9632; Actual</b> (PO / work order)</span><span><b style="color:' + TCOL.typed + ';">&#9632; Typed</b></span><span><b style="color:' + TCOL.rec + ';">&#9632; Recommended</b> (smoothest cash flow, schedule unchanged)</span>'
+        + '<span>Change a value and the cash flow is worked out again; clear it to go back to the recommendation.</span></div>'
         + '<div style="flex:none;padding:4px 12px 8px;color:#5a6e8c;font-size:11px;">Cost in cycle = Cycle Qnty &times; Rate. Its total equals the Project Cost popup total when the activity rates match their resource allocation. Remaining = Purchased &minus; Used.</div>'
         + '</div>';
     $('body').append(html);
@@ -1047,6 +1063,11 @@ function _cfShowResourcesPopup(d){
     $('#cf-rescycle-win th').css({ borderRight: '1px solid #6b7280' });
     $('#cf-rescycle-win tr > :last-child').css({ borderRight: 'none' });
     var win = document.getElementById('cf-rescycle-win'), drag = null;
+    if (window._cfResKeep) {   // re-opened after a term was changed: same place, same scroll
+        var kp = window._cfResKeep; window._cfResKeep = null;
+        win.style.transform = 'none'; win.style.left = kp.l + 'px'; win.style.top = kp.t + 'px';
+        var sc1 = win.querySelector('div[style*="overflow:auto"]'); if (sc1) sc1.scrollTop = kp.s;
+    }
     function start(x, y){ var r = win.getBoundingClientRect(); win.style.transform = 'none'; win.style.left = r.left + 'px'; win.style.top = r.top + 'px'; drag = { sx: x, sy: y, ox: r.left, oy: r.top }; }
     function move(x, y){ if (!drag) return; win.style.left = Math.max(0, drag.ox + x - drag.sx) + 'px'; win.style.top = Math.max(0, drag.oy + y - drag.sy) + 'px'; }
     $('#cf-rescycle-hdr').on('mousedown', function(e){ if ($(e.target).closest('button').length) return; start(e.clientX, e.clientY); e.preventDefault(); });
@@ -1288,6 +1309,22 @@ $(document).on('click', '.cf-res-order', function(e){
     _cfOrderPopupShell('cf-po-popup', 'Order &mdash; ' + $('<div>').text(r.type).html(),
         '<div style="font-size:13px;color:#333;">' + $('<div>').text(r.name).html() + '</div><div style="font-size:12px;color:#8a97ad;margin-top:8px;">The order screen for ' + $('<div>').text(r.type).html() + ' is still to be defined.</div>',
         '<button type="button" class="cf-ord-cancel" style="background:#f0f4f8;border:1px solid #c5ccd4;border-radius:20px;padding:6px 20px;font-size:13px;color:#465365;cursor:pointer;">Close</button>');
+});
+$(document).on('keydown', '#cf-rescycle-win .cf-term', function(e){ if (e.key === 'Enter') this.blur(); });
+$(document).on('change', '#cf-rescycle-win .cf-term', function(){
+    var el = this, v = String(el.value).replace(/[, ]/g, '').replace(/days?$/i, '');
+    if (v !== '' && !(+v >= 0)) { alert('Enter a number, or leave it empty to use the recommendation.'); el.value = el.getAttribute('data-v'); return; }
+    el.disabled = true;
+    $.ajax({ type: 'POST', url: '../projectsmain/cfresourceterms', dataType: 'json', data: { resource_id: el.getAttribute('data-rid'), field: el.getAttribute('data-f'), value: v },
+        success: function(d){
+            if (!d || d.error !== 'No') { el.disabled = false; alert((d && d.errortext) || 'Could not save.'); return; }
+            var w0 = document.getElementById('cf-rescycle-win'), sc0 = w0 && w0.querySelector('div[style*="overflow:auto"]');
+            if (w0) { var rr = w0.getBoundingClientRect(); window._cfResKeep = { l: rr.left, t: rr.top, s: sc0 ? sc0.scrollTop : 0 }; }
+            $('#cf-value-procurement').trigger('click');   // popup: new recommendations for the rest
+            if (typeof renderCfBankDial === 'function') renderCfBankDial();
+            if (typeof renderCfBars === 'function') renderCfBars();   // dashboard re-worked
+        },
+        error: function(){ el.disabled = false; alert('Could not save.'); } });
 });
 $(document).on('click', '#cf-rescycle-close', function(){ $('#cf-rescycle-win').remove(); $('#cf-pohist').remove(); $(document).off('.cfres'); });
 // Hover on a resource name in Project Resources: its purchase orders, vendor-wise like a ledger,
