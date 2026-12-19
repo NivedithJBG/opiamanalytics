@@ -1005,10 +1005,11 @@ function _cfShowResourcesPopup(d){
         if (!t) return '<td style="color:#9aa3b2;">-</td>';
         var v = t[f], unit = f === 'lot' ? (t.lot_unit === 'days' ? ' days' : '') : ' days';
         var num = v ? (+v[0]).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '';
-        if (v && v[1] === 'actual') return '<td style="color:' + TCOL.actual + ';font-weight:700;" title="Actual - ' + esc(v[2]) + '">' + num + unit + '</td>';
+        var ord = (t.orders || []).length ? '&#10;Issued orders (each paid on its own terms):&#10;' + t.orders.map(esc).join('&#10;') + '&#10;These values apply to quantities not yet ordered.' : '';
+        if (v && v[1] === 'actual') return '<td style="color:' + TCOL.actual + ';font-weight:700;" title="Actual - carried forward from ' + esc(v[2]) + ord + '">' + num + unit + '</td>';
         var tip = !v ? 'Type a value' : v[1] === 'typed' ? 'Typed - clear it to use the recommendation' : 'Recommended by the optimiser for the smoothest cash flow - type to change';
         if (f === 'lot' && t.lot_unit === 'days') tip += ' (sub-contractor bill cycle)';
-        return '<td style="padding:2px 4px;"><input type="text" inputmode="decimal" class="cf-term" data-rid="' + r.resource_id + '" data-f="' + f + '" data-v="' + (v ? v[0] : '') + '" value="' + num + '" title="' + tip + '"'
+        return '<td style="padding:2px 4px;"><input type="text" inputmode="decimal" class="cf-term" data-rid="' + r.resource_id + '" data-f="' + f + '" data-v="' + (v ? v[0] : '') + '" value="' + num + '" title="' + tip + ord + '"'
             + ' style="width:70px;text-align:right;border:1px solid #c8d0e0;border-radius:3px;padding:2px 4px;font:700 12px Nunito,Arial,sans-serif;color:' + (v ? TCOL[v[1]] : '#333') + ';background:#fff;">' + (unit && v ? '<span style="color:#8a97ad;font-size:10px;margin-left:2px;">' + unit.trim() + '</span>' : '') + '</td>';
     }
     function closeGroup(){
