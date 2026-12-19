@@ -2756,7 +2756,6 @@ class ProjectsmainController extends Controller
                 }
                 $w = end($wos[$rid]); $ref = 'WO ' . $w['WO_Number'];
                 if ($num($w['Duration']) > 0) $F['lead'] = [$num($w['Duration']), 'actual', $ref];
-                if ($qty > 0 && $amt > 0) $F['lot'] = [round($qty * min(1.0, $w['cov'] / $amt), 2), 'actual', $ref];   // quantity of work the WO covers
                 $bill = $cycDays($w['payment_cycle']) ?: 30;
                 if ($w['credit_period'] !== null && $w['credit_period'] !== '') $F['credit'] = [(int)$w['credit_period'], 'actual', $ref];
             }
@@ -2791,11 +2790,18 @@ class ProjectsmainController extends Controller
                     while ($done < $T - 0.005) { $v = min($V, $T - $done); $p[$at($timeOf($k * $V) + $c)] += $v; $done += $v; $k++; }
                     return $p;
                 }
-                foreach ($use as $i => $v) if ($v > 0) $p[$at(($S[$i] + $E[$i]) / 2 + $c)] += $v;   // paid as used
+                foreach ($use as $i => $v) if ($v > 0) $p[$at($S[$i] + $c)] += $v;   // lot = cycle quantity: delivered at the cycle start
                 return $p;
             }
-            $B = max(1, (int)($it['bill'] ?? 30)); $t = $S[0]; foreach ($use as $i => $u) if ($u > 0) { $t = $S[$i]; break; } $prevV = 0.0;   // sub-contractor bills, from where its new work starts
-            while ($prevV < $T - 0.005 && $t < $E[$n - 1] + 400) { $t += $B; $v = min($T, $usedBy($t)); if ($v > $prevV) { $p[$at($t + $c)] += $v - $prevV; $prevV = $v; } }
+            // Sub-contractors: lot = cycle quantity - each cycle's work billed at its end; a typed lot
+            // is billed each time that much work is done.
+            $V = $L > 0 ? $L * $it['price'] : 0.0;
+            if ($V > 0 && $V >= $T / 400) {
+                $done = 0.0; $k = 1;
+                while ($done < $T - 0.005) { $v = min($V, $T - $done); $p[$at($timeOf(min($T, $k * $V)) + $c)] += $v; $done += $v; $k++; }
+                return $p;
+            }
+            foreach ($use as $i => $v) if ($v > 0) $p[$at($E[$i] - 1 + $c)] += $v;
             return $p;
         };
         $pay = function($it, $c, $L) use ($pay0) {   // still to be ordered: at the latest PO / WO rate
@@ -2824,14 +2830,14 @@ class ProjectsmainController extends Controller
         foreach ($items as $it) {
             $c = $it['F']['credit'] ? $it['F']['credit'][0] : 30;
             $lo = $lotOpts($it);
-            $L = $it['F']['lot'] ? $it['F']['lot'][0] : $lo[0];
+            $L = $it['F']['lot'] ? $it['F']['lot'][0] : 0;   // 0 = cycle quantity
             $p = $pay($it, $c, $L); $state[$it['id']] = [$c, $L, $p];
             foreach ($p as $k => $v) $P[$k] += $v;
         }
         for ($pass = 0; $pass < 3; $pass++) {
             $changed = false;
             foreach ($items as $it) {
-                $freeC = !$it['F']['credit']; $freeL = !$it['F']['lot'];
+                $freeC = !$it['F']['credit']; $freeL = false;   // lot = cycle quantity (user 2026-12-19): only credit is optimised
                 if (!$freeC && !$freeL) continue;
                 list($c0, $L0, $p0) = $state[$it['id']];
                 $Q = $P; foreach ($p0 as $k => $v) $Q[$k] -= $v;
@@ -2852,7 +2858,7 @@ class ProjectsmainController extends Controller
             list($c, $L) = $state[$it['id']];
             $F = $it['F'];
             if (!$F['credit']) $F['credit'] = [$c, 'rec', ''];
-            if (!$F['lot']) $F['lot'] = [$L, 'rec', ''];
+            if (!$F['lot']) $F['lot'] = [null, 'rec', 'cycle'];   // shown as the cycle quantity
             $out['terms'][$it['id']] = ['kind' => $it['kind'], 'lead' => $F['lead'], 'lot' => $F['lot'], 'credit' => $F['credit'],
                                         'lot_unit' => '', 'orders' => $it['orders']];
         }
@@ -5564,10 +5570,10 @@ class ProjectsmainController extends Controller
             $purchased = $grn[$r['resource_id']] ?? 0.0;
             $rows[] = $r + [
                 'order_pending' => (bool)$pd, 'order_by' => $pd ? $pd['username'] : null, 'can_order' => $pd && (int)$pd['approver_id'] === $me,
-                'lot_size' => isset($TM[$r['resource_id']]['lot']) ? $TM[$r['resource_id']]['lot'][0] : null,
+                'lot_size' => isset($TM[$r['resource_id']]['lot']) ? ($TM[$r['resource_id']]['lot'][2] === 'cycle' ? round((float)$r['cycle_qty'], 2) : $TM[$r['resource_id']]['lot'][0]) : null,
                 'lead_time' => isset($TM[$r['resource_id']]['lead']) ? $TM[$r['resource_id']]['lead'][0] : null,
                 'credit_period' => isset($TM[$r['resource_id']]['credit']) ? $TM[$r['resource_id']]['credit'][0] : null,
-                'terms' => $TM[$r['resource_id']] ?? null,
+                'terms' => (function($t) use ($r) { if ($t && $t['lot'] && $t['lot'][2] === 'cycle') $t['lot'][0] = round((float)$r['cycle_qty'], 2); return $t; })($TM[$r['resource_id']] ?? null),
                 'purchased' => $purchased,
                 'remaining' => $purchased - $r['used'],
             ];

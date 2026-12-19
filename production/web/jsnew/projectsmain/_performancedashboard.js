@@ -1008,7 +1008,7 @@ function _cfShowResourcesPopup(d){
         var ord = (t.orders || []).length ? '&#10;Issued orders (each paid on its own terms):&#10;' + t.orders.map(esc).join('&#10;') + '&#10;These values apply to quantities not yet ordered.' : '';
         if (v && v[1] === 'actual') return '<td style="color:' + TCOL.actual + ';font-weight:700;" title="Actual - carried forward from ' + esc(v[2]) + ord + '">' + num + unit + '</td>';
         var tip = !v ? 'Type a value' : v[1] === 'typed' ? 'Typed - clear it to use the recommendation' : 'Recommended by the optimiser for the smoothest cash flow - type to change';
-        if (f === 'lot' && t.kind === 'subcon') tip += ' (sub-contractor: quantity of work in the work order; payments follow the bills)';
+        if (f === 'lot' && v && v[1] === 'rec') tip = 'Lot = this cycle\'s quantity (' + (t.kind === 'subcon' ? 'billed at the end of the cycle' : 'delivered at the start of the cycle') + ') - type to change';
         return '<td style="padding:2px 4px;"><input type="text" inputmode="decimal" class="cf-term" data-rid="' + r.resource_id + '" data-f="' + f + '" data-v="' + (v ? v[0] : '') + '" value="' + num + '" title="' + tip + ord + '"'
             + ' style="width:70px;text-align:right;border:1px solid #c8d0e0;border-radius:3px;padding:2px 4px;font:700 12px Nunito,Arial,sans-serif;color:' + (v ? TCOL[v[1]] : '#333') + ' !important;-webkit-text-fill-color:' + (v ? TCOL[v[1]] : '#333') + ';background:#fff;">' + (unit && v ? '<span style="color:#8a97ad;font-size:10px;margin-left:2px;">' + unit.trim() + '</span>' : '') + '</td>';
     }
@@ -1048,14 +1048,14 @@ function _cfShowResourcesPopup(d){
         + h('E. Quantity', 'Estimated quantity for the activities: consumption per unit x activity quantity')
         + h('Cycle Qnty', 'Quantity required in this cycle: E. Quantity x activity days in the cycle / activity duration')
         + h('Rate') + h('Cost in cycle', 'Cycle Qnty x Rate')
-        + h('Lead Time', 'Days from order to delivery') + h('Lot Size', 'Goods: quantity per delivery. Sub-contractors: quantity of work in the work order (normally the whole quantity)') + h('Credit Period', 'Days after delivery / bill that the payment is made')
+        + h('Lead Time', 'Days from order to delivery') + h('Lot Size', 'Quantity per order / bill - the cycle quantity unless typed') + h('Credit Period', 'Days after delivery / bill that the payment is made')
         + h('Purchased', 'GRN quantity received for the project') + h('Used', 'Average consumption x quantity executed') + h('Remaining', 'Purchased - Used')
         + '</tr></thead>'
         + '<tbody>' + rows + '</tbody>'
         + '<tfoot><tr><td colspan="6" style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">Total</td><td style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">' + n2(total) + '</td><td colspan="' + (NC - 7) + '" style="border-top:2px solid #4a4f57;"></td></tr></tfoot>'
         + '</table></div>'
         + '<div style="flex:none;padding:4px 12px 0;font-size:11px;color:#5a6e8c;display:flex;gap:14px;align-items:center;flex-wrap:wrap;"><b style="color:#081142;">Lead Time / Lot Size / Credit Period:</b>'
-        + '<span><b style="color:' + TCOL.actual + ';">&#9632; Actual</b> (PO / work order)</span><span><b style="color:' + TCOL.typed + ';">&#9632; Typed</b></span><span><b style="color:' + TCOL.rec + ';">&#9632; Recommended</b> (smoothest cash flow, schedule unchanged)</span>'
+        + '<span><b style="color:' + TCOL.actual + ';">&#9632; Actual</b> (PO / work order)</span><span><b style="color:' + TCOL.typed + ';">&#9632; Typed</b></span><span><b style="color:' + TCOL.rec + ';">&#9632; Recommended</b> (credit: smoothest cash flow, schedule unchanged; lot: cycle quantity)</span>'
         + '<span>Change a value and the cash flow is worked out again; clear it to go back to the recommendation.</span></div>'
         + '<div style="flex:none;padding:4px 12px 8px;color:#5a6e8c;font-size:11px;">Cost in cycle = Cycle Qnty &times; Rate. Its total equals the Project Cost popup total when the activity rates match their resource allocation. Remaining = Purchased &minus; Used.</div>'
         + '</div>';
