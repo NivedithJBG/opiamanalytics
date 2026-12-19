@@ -1040,7 +1040,8 @@ function _cfShowResourcesPopup(d){
         + '<div id="cf-rescycle-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;background:#1a0a2e;color:#fff;padding:8px 12px;border-radius:6px 6px 0 0;cursor:move;user-select:none;touch-action:none;">'
         + '<span style="font-weight:700;">PROJECT RESOURCES &middot; Cycle ' + (d.current_cycle || '') + (cyc.end_label ? ' (' + esc(cyc.end_label) + ')' : '')
         + ' &middot; ' + (total / 100000).toFixed(2) + ' Lakhs' + (cyc.start_date ? ' &middot; ' + esc(_cfDMonY(cyc.start_date)) + ' to ' + esc(_cfDMonY(cyc.end_date)) : cyc.end_date ? ' &middot; ends ' + esc(_cfDMonY(cyc.end_date)) : '') + '</span>'
-        + '<button type="button" id="cf-rescycle-close" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;line-height:1;">&times;</button></div>'
+        + '<span style="display:flex;align-items:center;gap:12px;"><button type="button" id="cf-rescycle-save" disabled title="Save the changed values and re-work the cash flow" style="background:#2ba899;color:#fff;border:none;border-radius:12px;padding:3px 16px;min-width:70px;font-size:12px;font-weight:700;cursor:pointer;opacity:.45;">Save</button>'
+        + '<button type="button" id="cf-rescycle-close" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;line-height:1;">&times;</button></span></div>'
         + '<div style="flex:1;min-height:0;overflow:auto;padding:8px 10px;">'
         + '<table style="width:100%;border-collapse:collapse;text-align:right;">'
         + '<thead><tr>' + h('#') + '<th style="background:#4a4f57;color:#fff;padding:6px 8px;font-weight:700;text-align:left;">Resource</th>' + h('Unit')
@@ -1314,23 +1315,49 @@ $(document).on('click', '.cf-res-order', function(e){
         '<div style="font-size:13px;color:#333;">' + $('<div>').text(r.name).html() + '</div><div style="font-size:12px;color:#8a97ad;margin-top:8px;">The order screen for ' + $('<div>').text(r.type).html() + ' is still to be defined.</div>',
         '<button type="button" class="cf-ord-cancel" style="background:#f0f4f8;border:1px solid #c5ccd4;border-radius:20px;padding:6px 20px;font-size:13px;color:#465365;cursor:pointer;">Close</button>');
 });
+// Lead time / lot size / credit period: typed values are kept until Save (user 2026-12-19) - changed
+// boxes turn yellow; Save stores them all and re-works the cash flow once.
+function _cfTermNorm(v){ return String(v == null ? '' : v).replace(/[, ]/g, '').replace(/days?$/i, ''); }
+function _cfTermDirty(){
+    var n = $('#cf-rescycle-win .cf-term').filter(function(){ return _cfTermNorm(this.value) !== _cfTermNorm(this.getAttribute('data-v')); }).length;
+    $('#cf-rescycle-save').prop('disabled', !n).css('opacity', n ? 1 : .45).text(n ? 'Save (' + n + ')' : 'Save');
+    return n;
+}
 $(document).on('keydown', '#cf-rescycle-win .cf-term', function(e){ if (e.key === 'Enter') this.blur(); });
-$(document).on('change', '#cf-rescycle-win .cf-term', function(){
-    var el = this, v = String(el.value).replace(/[, ]/g, '').replace(/days?$/i, '');
-    if (v !== '' && !(+v >= 0)) { alert('Enter a number, or leave it empty.'); el.value = el.getAttribute('data-v'); return; }
-    el.disabled = true;
-    $.ajax({ type: 'POST', url: '../projectsmain/cfresourceterms', dataType: 'json', data: { resource_id: el.getAttribute('data-rid'), field: el.getAttribute('data-f'), value: v },
+$(document).on('input change', '#cf-rescycle-win .cf-term', function(){
+    var dirty = _cfTermNorm(this.value) !== _cfTermNorm(this.getAttribute('data-v'));
+    this.style.setProperty('background', dirty ? '#fff3c4' : '#fff', 'important');
+    _cfTermDirty();
+});
+function _cfTermSave(after){
+    var items = [], bad = null;
+    $('#cf-rescycle-win .cf-term').each(function(){
+        var v = _cfTermNorm(this.value);
+        if (v === _cfTermNorm(this.getAttribute('data-v'))) return;
+        if (v !== '' && !(+v >= 0)) { bad = bad || this; return; }
+        items.push({ resource_id: this.getAttribute('data-rid'), field: this.getAttribute('data-f'), value: v });
+    });
+    if (bad) { alert('Enter numbers only, or leave a box empty.'); bad.focus(); return; }
+    if (!items.length) { if (after) after(); return; }
+    var $b = $('#cf-rescycle-save').prop('disabled', true).text('Saving...');
+    $.ajax({ type: 'POST', url: '../projectsmain/cfresourceterms', dataType: 'json', data: { items: JSON.stringify(items) },
         success: function(d){
-            if (!d || d.error !== 'No') { el.disabled = false; alert((d && d.errortext) || 'Could not save.'); return; }
+            if (!d || d.error !== 'No') { _cfTermDirty(); alert((d && d.errortext) || 'Could not save.'); return; }
+            if (typeof renderCfBankDial === 'function') renderCfBankDial();
+            if (typeof renderCfBars === 'function') renderCfBars();   // dashboard re-worked once
+            if (after) { after(); return; }
             var w0 = document.getElementById('cf-rescycle-win'), sc0 = w0 && w0.querySelector('div[style*="overflow:auto"]');
             if (w0) { var rr = w0.getBoundingClientRect(); window._cfResKeep = { l: rr.left, t: rr.top, s: sc0 ? sc0.scrollTop : 0 }; }
-            $('#cf-value-procurement').trigger('click');   // popup refreshed
-            if (typeof renderCfBankDial === 'function') renderCfBankDial();
-            if (typeof renderCfBars === 'function') renderCfBars();   // dashboard re-worked
+            $('#cf-value-procurement').trigger('click');   // popup refreshed with the saved values
         },
-        error: function(){ el.disabled = false; alert('Could not save.'); } });
+        error: function(){ _cfTermDirty(); alert('Could not save.'); } });
+}
+$(document).on('click', '#cf-rescycle-save', function(){ _cfTermSave(); });
+$(document).on('click', '#cf-rescycle-close', function(){
+    var close = function(){ $('#cf-rescycle-win').remove(); $('#cf-pohist').remove(); $(document).off('.cfres'); };
+    if (_cfTermDirty() && confirm('You have unsaved changes.\n\nOK = Save and close\nCancel = Close without saving')) { _cfTermSave(close); return; }
+    close();
 });
-$(document).on('click', '#cf-rescycle-close', function(){ $('#cf-rescycle-win').remove(); $('#cf-pohist').remove(); $(document).off('.cfres'); });
 // Hover on a resource name in Project Resources: its purchase orders, vendor-wise like a ledger,
 // with actual lead time, credit period and lot size (from cfresourcepos). The box is anchored to the
 // name and can be entered with the mouse; it closes shortly after the mouse leaves both.

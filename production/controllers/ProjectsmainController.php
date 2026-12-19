@@ -2814,15 +2814,23 @@ class ProjectsmainController extends Controller
         if (!$pid) return ['error' => 'Yes', 'errortext' => 'No project selected.'];
         self::ensureResourceTerms();
         $db = Yii::$app->db;
-        $rid = (int)($_POST['resource_id'] ?? 0); $fld = (string)($_POST['field'] ?? ''); $v = trim((string)($_POST['value'] ?? ''));
-        $col = ['lead' => 'lead_time', 'lot' => 'lot_size', 'credit' => 'credit_period'][$fld] ?? null;
-        if (!$rid || !$col) return ['error' => 'Yes', 'errortext' => 'Nothing to save.'];
-        if ($v !== '' && (!is_numeric($v) || (float)$v < 0)) return ['error' => 'Yes', 'errortext' => 'Enter a number (or leave it empty).'];
-        $val = $v === '' ? ($col === 'lot_size' ? 0 : ($col === 'lead_time' ? '' : null)) : ($col === 'credit_period' ? (int)$v : ($col === 'lead_time' ? (string)(float)$v : (float)$v));
-        if ($db->createCommand("SELECT id FROM resource_parameters WHERE project_id = :p AND resource_id = :r", [':p' => $pid, ':r' => $rid])->queryScalar())
-            $db->createCommand()->update('resource_parameters', [$col => $val], ['project_id' => $pid, 'resource_id' => $rid])->execute();
-        else $db->createCommand()->insert('resource_parameters', ['project_id' => $pid, 'resource_id' => $rid, $col => $val])->execute();
-        return ['error' => 'No'];
+        // Save button (user 2026-12-19): all changed values in one go - items = [{resource_id, field, value}].
+        $items = json_decode((string)($_POST['items'] ?? ''), true);
+        if (!is_array($items)) $items = [['resource_id' => $_POST['resource_id'] ?? 0, 'field' => $_POST['field'] ?? '', 'value' => $_POST['value'] ?? '']];
+        $cols = ['lead' => 'lead_time', 'lot' => 'lot_size', 'credit' => 'credit_period']; $set = [];
+        foreach ($items as $it) {
+            $rid = (int)($it['resource_id'] ?? 0); $col = $cols[(string)($it['field'] ?? '')] ?? null; $v = trim((string)($it['value'] ?? ''));
+            if (!$rid || !$col) continue;
+            if ($v !== '' && (!is_numeric($v) || (float)$v < 0)) return ['error' => 'Yes', 'errortext' => 'Enter numbers only (or leave a box empty).'];
+            $set[$rid][$col] = $v === '' ? ($col === 'lot_size' ? 0 : ($col === 'lead_time' ? '' : null)) : ($col === 'credit_period' ? (int)$v : ($col === 'lead_time' ? (string)(float)$v : (float)$v));
+        }
+        if (!$set) return ['error' => 'Yes', 'errortext' => 'Nothing to save.'];
+        foreach ($set as $rid => $vals) {
+            if ($db->createCommand("SELECT id FROM resource_parameters WHERE project_id = :p AND resource_id = :r", [':p' => $pid, ':r' => $rid])->queryScalar())
+                $db->createCommand()->update('resource_parameters', $vals, ['project_id' => $pid, 'resource_id' => $rid])->execute();
+            else $db->createCommand()->insert('resource_parameters', ['project_id' => $pid, 'resource_id' => $rid] + $vals)->execute();
+        }
+        return ['error' => 'No', 'saved' => count($set)];
     }
     public function actionCfbankprojection()
     {
