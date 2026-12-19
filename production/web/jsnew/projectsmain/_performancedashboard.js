@@ -1324,7 +1324,7 @@ function _cfTermDirty(){
 $(document).on('keydown', '#cf-rescycle-win .cf-term', function(e){ if (e.key === 'Enter') this.blur(); });
 $(document).on('input change', '#cf-rescycle-win .cf-term', function(){
     var dirty = _cfTermNorm(this.value) !== _cfTermNorm(this.getAttribute('data-v'));
-    this.style.setProperty('background', dirty && _cfTermNorm(this.value) !== '' ? '#fff3c4' : '#fff', 'important');   // a cleared box stays plain
+    // no highlight on changed boxes (user 2026-12-19) - only the Save count
     _cfTermDirty();
 });
 function _cfTermSave(after){
