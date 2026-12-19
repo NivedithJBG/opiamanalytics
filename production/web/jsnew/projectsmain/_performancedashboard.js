@@ -1040,8 +1040,7 @@ function _cfShowResourcesPopup(d){
         + '<div id="cf-rescycle-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;background:#1a0a2e;color:#fff;padding:8px 12px;border-radius:6px 6px 0 0;cursor:move;user-select:none;touch-action:none;">'
         + '<span style="font-weight:700;">PROJECT RESOURCES &middot; Cycle ' + (d.current_cycle || '') + (cyc.end_label ? ' (' + esc(cyc.end_label) + ')' : '')
         + ' &middot; ' + (total / 100000).toFixed(2) + ' Lakhs' + (cyc.start_date ? ' &middot; ' + esc(_cfDMonY(cyc.start_date)) + ' to ' + esc(_cfDMonY(cyc.end_date)) : cyc.end_date ? ' &middot; ends ' + esc(_cfDMonY(cyc.end_date)) : '') + '</span>'
-        + '<span style="display:flex;align-items:center;gap:12px;"><button type="button" id="cf-rescycle-save" disabled title="Save the changed values and re-work the cash flow" style="background:#2ba899;color:#fff;border:none;border-radius:12px;padding:3px 16px;min-width:70px;font-size:12px;font-weight:700;cursor:pointer;opacity:.45;">Save</button>'
-        + '<button type="button" id="cf-rescycle-close" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;line-height:1;">&times;</button></span></div>'
+        + '<button type="button" id="cf-rescycle-close" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;line-height:1;">&times;</button></div>'
         + '<div style="flex:1;min-height:0;overflow:auto;padding:8px 10px;">'
         + '<table style="width:100%;border-collapse:collapse;text-align:right;">'
         + '<thead><tr>' + h('#') + '<th style="background:#4a4f57;color:#fff;padding:6px 8px;font-weight:700;text-align:left;">Resource</th>' + h('Unit')
@@ -1054,10 +1053,9 @@ function _cfShowResourcesPopup(d){
         + '<tbody>' + rows + '</tbody>'
         + '<tfoot><tr><td colspan="6" style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">Total</td><td style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">' + n2(total) + '</td><td colspan="' + (NC - 7) + '" style="border-top:2px solid #4a4f57;"></td></tr></tfoot>'
         + '</table></div>'
-        + '<div style="flex:none;padding:4px 12px 0;font-size:11px;color:#5a6e8c;display:flex;gap:14px;align-items:center;flex-wrap:wrap;"><b style="color:#081142;">Lead Time / Lot Size / Credit Period:</b>'
+        + '<div style="flex:none;padding:6px 12px 8px;font-size:11px;color:#5a6e8c;display:flex;gap:14px;align-items:center;"><b style="color:#081142;">Lead Time / Lot Size / Credit Period:</b>'
         + '<span><b style="color:' + TCOL.actual + ';">&#9632; Actual</b> (PO / work order)</span><span><b style="color:' + TCOL.typed + ';">&#9632; Typed</b></span>'
-        + '<span>The cash flow uses only these values. Empty: credit 0, lot = cycle quantity.</span></div>'
-        + '<div style="flex:none;padding:4px 12px 8px;color:#5a6e8c;font-size:11px;">Cost in cycle = Cycle Qnty &times; Rate. Its total equals the Project Cost popup total when the activity rates match their resource allocation. Remaining = Purchased &minus; Used.</div>'
+        + '<span style="margin-left:auto;"><button type="button" id="cf-rescycle-save" disabled title="Save the changed values and re-work the cash flow" style="background:#2ba899;color:#fff;border:none;border-radius:14px;padding:5px 22px;min-width:80px;font-size:12px;font-weight:700;cursor:pointer;opacity:.45;">Save</button></span></div>'
         + '</div>';
     $('body').append(html);
     $('#cf-rescycle-win td').css({ padding: '5px 8px', borderBottom: '1px solid #b8c2d3', borderRight: '1px solid #b8c2d3', whiteSpace: 'nowrap' });
