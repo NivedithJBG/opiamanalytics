@@ -2676,7 +2676,8 @@ class ProjectsmainController extends Controller
              WHERE po.project_id = :p AND po.delete_status = 0 AND por.delete_status = 0 ORDER BY po.order_id DESC", [':p' => $pid])->queryAll() as $x)
             if (!isset($po[(int)$x['resource_id']])) $po[(int)$x['resource_id']] = $x;
         $wo = [];
-        foreach ($db->createCommand("SELECT WO_Id, WO_Number, Duration, payment_cycle, WO_Subject FROM work_order WHERE Project_Id = :p ORDER BY Date_requested DESC, WO_Id DESC", [':p' => $pid])->queryAll() as $x)
+        \app\controllers\ProcurementController::ensureWoCredit();
+        foreach ($db->createCommand("SELECT WO_Id, WO_Number, Duration, payment_cycle, credit_period, WO_Subject FROM work_order WHERE Project_Id = :p ORDER BY Date_requested DESC, WO_Id DESC", [':p' => $pid])->queryAll() as $x)
             foreach ((array)json_decode((string)$x['WO_Subject'], true) as $ac) { $aid = (int)($ac['activity_id'] ?? 0); if ($aid && !isset($wo[$aid])) $wo[$aid] = $x; }
 
         $base = array_fill(0, $n, 0.0); $items = []; $shareT = 0.0;
@@ -2701,6 +2702,7 @@ class ProjectsmainController extends Controller
                 $w = $wo[(int)$aid]; $ref = 'WO ' . $w['WO_Number'];
                 if ($num($w['Duration']) > 0) $F['lead'] = [$num($w['Duration']), 'actual', $ref];
                 if ($cycDays($w['payment_cycle']) > 0) $F['lot'] = [$cycDays($w['payment_cycle']), 'actual', $ref];
+                if ($w['credit_period'] !== null && $w['credit_period'] !== '') $F['credit'] = [(int)$w['credit_period'], 'actual', $ref];
                 break;
             }
             if (!$F['lead'] && $num($r['t_lead']) > 0) $F['lead'] = [$num($r['t_lead']), 'typed', ''];

@@ -1142,6 +1142,7 @@ function _cfShowRaisePo(r){
             var d = s.data;
             if (d.vendor_id) $('#cf-po-vendor').val(d.vendor_id);
             if (d.credit_period) $('#cf-po-credit').val(d.credit_period);
+            else if (r.terms && r.terms.credit) $('#cf-po-credit').val(r.terms.credit[0]);   // Project Resources value
             if (d.lead_time) $('#cf-po-lead').val(d.lead_time);
             if (d.ship_to && d.ship_to.trim()) $('#cf-po-shipto').val(d.ship_to.trim());
             try { var t = JSON.parse(d.terms || '[]'); if (t && t.length) $('#cf-po-terms').html(t.map(_cfTermRow).join('')); } catch (e) {}
@@ -1213,12 +1214,16 @@ function _cfShowRaiseWo(r){
         +   '<div style="flex:1;min-width:0;"><label ' + lbl + '>Start Date</label><input type="date" id="cf-wo-start" style="' + inp + '"></div>'
         +   '<div style="flex:1;min-width:0;"><label ' + lbl + '>Duration</label><input type="text" id="cf-wo-dur" placeholder="e.g. 30 days" style="' + inp + '"></div>'
         +   '<div style="flex:1;min-width:0;"><label ' + lbl + '>Payment Cycle</label><select id="cf-wo-cycle" style="' + inp + '"><option value="">&mdash; Select &mdash;</option><option>Daily</option><option>Weekly</option><option>Fortnightly</option><option>Monthly</option></select></div>'
+        +   '<div style="flex:0.8;min-width:0;"><label ' + lbl + '>Credit Period</label><input type="number" id="cf-wo-credit" min="0" step="1" placeholder="days" style="' + inp + 'text-align:right;"></div>'
         + '</div>'
         + '<div><label ' + lbl + '>Terms &amp; Conditions</label><div id="cf-po-terms">' + _cfTermRow('') + '</div>'
         + '<button type="button" id="cf-po-term-add" style="margin-top:4px;background:none;border:1px dashed #c5ccd4;border-radius:4px;padding:3px 12px;font-size:11px;color:#465365;cursor:pointer;">+ Add Term</button></div>';
     var foot = '<button type="button" class="cf-ord-cancel" style="background:#f0f4f8;border:1px solid #c5ccd4;border-radius:20px;padding:6px 20px;font-size:13px;color:#465365;cursor:pointer;margin-right:8px;">Cancel</button>'
         + '<button type="button" id="cf-wo-save" style="background:#072c47;color:#fff;border:none;border-radius:20px;padding:6px 24px;font-size:13px;font-weight:600;cursor:pointer;">Raise WO</button>';
     var win = _cfOrderPopupShell('cf-po-popup', 'Raise Work Order', body, foot);
+    // Start from the Project Resources values (recommended / typed) - change to what is agreed.
+    if (r.terms && r.terms.credit) $('#cf-wo-credit').val(r.terms.credit[0]);
+    if (r.terms && r.terms.lot) $('#cf-wo-cycle').val({ 7: 'Weekly', 15: 'Fortnightly', 30: 'Monthly' }[+r.terms.lot[0]] || '');
     win.style.width = '540px';
     // Unit, quantity (this cycle) and rate of the resource; Amount = Qnty x Rate.
     var _wd = new Date(); $('#cf-wo-date').val(_wd.getFullYear() + '-' + ('0' + (_wd.getMonth() + 1)).slice(-2) + '-' + ('0' + _wd.getDate()).slice(-2));
@@ -1265,7 +1270,7 @@ function _cfShowRaiseWo(r){
                                 vendor_name: ($('#cf-wo-vname').val().trim() !== String(win._woVendorName || '').trim()) ? $('#cf-wo-vname').val().trim() : '',
                                 contact_person: $('#cf-wo-contact').val().trim(),
                                 subject: $('#cf-wo-subject').val().trim(), scope: $('#cf-wo-scope').val().trim(),
-                                lead_time: $('#cf-wo-dur').val().trim(), start_date: $('#cf-wo-start').val(), payment_cycle: $('#cf-wo-cycle').val(),
+                                lead_time: $('#cf-wo-dur').val().trim(), start_date: $('#cf-wo-start').val(), payment_cycle: $('#cf-wo-cycle').val(), credit_period: $('#cf-wo-credit').val().trim(),
                                 terms: JSON.stringify(terms),
                                 wo_date: $('#cf-wo-date').val(),
                                 activities: JSON.stringify([{ activity_id: acts[0].activity_id, activity_name: $('#cf-wo-act').val().trim(), unit: acts[0].unit, qty: 0,

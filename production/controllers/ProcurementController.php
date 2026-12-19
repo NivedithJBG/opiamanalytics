@@ -1338,8 +1338,17 @@ class ProcurementController extends Controller
         return json_encode(['error' => 'No']);
     }
 
+    // Credit period on work orders (user 2026-12-19): days after a sub-contractor bill that it is paid.
+    public static function ensureWoCredit()
+    {
+        static $done = false; if ($done) return; $done = true;
+        if (!Yii::$app->db->createCommand("SHOW COLUMNS FROM work_order LIKE 'credit_period'")->queryOne())
+            Yii::$app->db->createCommand("ALTER TABLE work_order ADD COLUMN credit_period INT NULL")->execute();
+    }
+
     public function actionRaiseworkorder()
     {
+        self::ensureWoCredit();
         $uid      = Yii::$app->user->id;
         $projuser = ProjuserSelection::find()->where(['userid' => $uid])->one();
         if (!$projuser) return json_encode(['error' => 'Yes', 'errortext' => 'No project selected.']);
@@ -1455,6 +1464,7 @@ class ProcurementController extends Controller
             'Duration'         => $leadTime,
             'start_date'       => $startDate,
             'payment_cycle'    => $paymentCycle,
+            'credit_period'    => ($_POST['credit_period'] ?? '') !== '' ? max(0, (int)$_POST['credit_period']) : null,
             'Terms'            => $termsJson,
             'Date_requested'   => (preg_match('/^\d{4}-\d{2}-\d{2}$/', $_POST['wo_date'] ?? '') ? $_POST['wo_date'] : $today),
             'User_Id'          => (int)$uid,
@@ -1608,7 +1618,7 @@ class ProcurementController extends Controller
 
         // Start Date / Duration / Payment Cycle row — just above activities
         $metaRow = '';
-        if (!empty($wo['start_date']) || !empty($wo['Duration']) || !empty($wo['payment_cycle'])) {
+        if (!empty($wo['start_date']) || !empty($wo['Duration']) || !empty($wo['payment_cycle']) || !empty($wo['credit_period'])) {
             $metaRow .= '<table style="width:100%;border-collapse:collapse;border-bottom:1px solid #999;">'
                 . '<tr>';
             if (!empty($wo['start_date'])) {
@@ -1622,6 +1632,10 @@ class ProcurementController extends Controller
             if (!empty($wo['payment_cycle'])) {
                 $metaRow .= '<td style="padding:8px 18px;font-size:12px;color:#333;">'
                     . '<strong>Payment Cycle:</strong> ' . htmlspecialchars($wo['payment_cycle']) . '</td>';
+            }
+            if (!empty($wo['credit_period'])) {
+                $metaRow .= '<td style="padding:8px 18px;font-size:12px;color:#333;border-left:1px solid #999;">'
+                    . '<strong>Credit Period:</strong> ' . (int)$wo['credit_period'] . ' days</td>';
             }
             $metaRow .= '</tr></table>';
         }

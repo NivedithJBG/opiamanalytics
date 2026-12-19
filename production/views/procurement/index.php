@@ -551,6 +551,10 @@
                     <option value="Monthly">Monthly</option>
                 </select>
             </div>
+            <div style="flex:0.8;">
+                <label style="display:block;font-size:11px;font-weight:600;color:#465365;margin-bottom:4px;">Credit Period (days)</label>
+                <input type="number" id="wo-raise-credit" min="0" step="1" placeholder="days" style="width:100%;height:32px;border:1px solid #c5ccd4;border-radius:4px;padding:2px 8px;font-size:12px;color:#333;">
+            </div>
         </div>
         <div>
             <label style="display:block;font-size:11px;font-weight:600;color:#465365;margin-bottom:4px;">Terms &amp; Conditions</label>
@@ -1802,7 +1806,7 @@
 
                 // All good — reset fields and open popup
                 $('#wo-raise-subject, #wo-raise-scope, #wo-raise-leadtime, #wo-raise-startdate').val('');
-                $('#wo-raise-payment-cycle').val('');
+                $('#wo-raise-payment-cycle, #wo-raise-credit').val('');
                 $('#wo-raise-terms-list').html('<div class="wo-term-row" style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">'
                     + '<input type="text" class="wo-term-input" placeholder="Enter term..." style="flex:1;height:30px;border:1px solid #c5ccd4;border-radius:4px;padding:2px 8px;font-size:12px;color:#333;">'
                     + '<button type="button" class="wo-term-remove" style="background:#c0392b;color:#fff;border:none;border-radius:50%;width:22px;height:22px;font-size:14px;line-height:1;cursor:pointer;display:none;">&times;</button></div>');
@@ -1867,6 +1871,7 @@
                 lead_time      : $('#wo-raise-leadtime').val().trim(),
                 start_date     : $('#wo-raise-startdate').val().trim(),
                 payment_cycle  : $('#wo-raise-payment-cycle').val(),
+                credit_period  : $('#wo-raise-credit').val(),
                 terms        : JSON.stringify(terms),
                 activities   : JSON.stringify(activities)
             },
