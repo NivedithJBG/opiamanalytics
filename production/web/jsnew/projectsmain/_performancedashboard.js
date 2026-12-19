@@ -999,7 +999,7 @@ function _cfShowResourcesPopup(d){
     function esc(s){ return $('<div>').text(s == null ? '' : String(s)).html(); }
     var NC = 13;
     // Lead time / lot size / credit period (user 2026-12-19): colour = where the value comes from.
-    var TCOL = { actual: '#1e8449', typed: '#1565c0', rec: '#d35400' };
+    var TCOL = { actual: '#1e8449', typed: '#1565c0' };
     function termCell(r, f){
         var t = r.terms;
         if (!t) return '<td style="color:#9aa3b2;">-</td>';
@@ -1007,8 +1007,7 @@ function _cfShowResourcesPopup(d){
         var num = v ? (+v[0]).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '';
         var ord = (t.orders || []).length ? '&#10;Issued orders (each paid on its own terms):&#10;' + t.orders.map(esc).join('&#10;') + '&#10;These values apply to quantities not yet ordered.' : '';
         if (v && v[1] === 'actual') return '<td style="color:' + TCOL.actual + ';font-weight:700;" title="Actual - carried forward from ' + esc(v[2]) + ord + '">' + num + unit + '</td>';
-        var tip = !v ? 'Type a value' : v[1] === 'typed' ? 'Typed - clear it to use the recommendation' : 'Recommended by the optimiser for the smoothest cash flow - type to change';
-        if (f === 'lot' && v && v[1] === 'rec') tip = 'Lot = this cycle\'s quantity (' + (t.kind === 'subcon' ? 'billed at the end of the cycle' : 'delivered at the start of the cycle') + ') - type to change';
+        var tip = v ? 'Typed - the cash flow uses this value' : (f === 'credit' ? 'Not entered - paid on ' + (t.kind === 'subcon' ? 'the bill' : 'delivery') : f === 'lot' ? 'Not entered - each cycle\'s quantity is ' + (t.kind === 'subcon' ? 'billed at the end of the cycle' : 'delivered at the start of the cycle') : 'Not entered') + ' - type a value';
         return '<td style="padding:2px 4px;"><input type="text" inputmode="decimal" class="cf-term" data-rid="' + r.resource_id + '" data-f="' + f + '" data-v="' + (v ? v[0] : '') + '" value="' + num + '" title="' + tip + ord + '"'
             + ' style="width:70px;text-align:right;border:1px solid #c8d0e0;border-radius:3px;padding:2px 4px;font:700 12px Nunito,Arial,sans-serif;color:' + (v ? TCOL[v[1]] : '#333') + ' !important;-webkit-text-fill-color:' + (v ? TCOL[v[1]] : '#333') + ';background:#fff;">' + (unit && v ? '<span style="color:#8a97ad;font-size:10px;margin-left:2px;">' + unit.trim() + '</span>' : '') + '</td>';
     }
@@ -1048,15 +1047,15 @@ function _cfShowResourcesPopup(d){
         + h('E. Quantity', 'Estimated quantity for the activities: consumption per unit x activity quantity')
         + h('Cycle Qnty', 'Quantity required in this cycle: E. Quantity x activity days in the cycle / activity duration')
         + h('Rate') + h('Cost in cycle', 'Cycle Qnty x Rate')
-        + h('Lead Time', 'Days from order to delivery') + h('Lot Size', 'Quantity per order / bill - the cycle quantity unless typed') + h('Credit Period', 'Days after delivery / bill that the payment is made')
+        + h('Lead Time', 'Days from order to delivery') + h('Lot Size', 'Quantity per order / bill (empty = the cycle quantity)') + h('Credit Period', 'Days after delivery / bill that the payment is made')
         + h('Purchased', 'GRN quantity received for the project') + h('Used', 'Average consumption x quantity executed') + h('Remaining', 'Purchased - Used')
         + '</tr></thead>'
         + '<tbody>' + rows + '</tbody>'
         + '<tfoot><tr><td colspan="6" style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">Total</td><td style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">' + n2(total) + '</td><td colspan="' + (NC - 7) + '" style="border-top:2px solid #4a4f57;"></td></tr></tfoot>'
         + '</table></div>'
         + '<div style="flex:none;padding:4px 12px 0;font-size:11px;color:#5a6e8c;display:flex;gap:14px;align-items:center;flex-wrap:wrap;"><b style="color:#081142;">Lead Time / Lot Size / Credit Period:</b>'
-        + '<span><b style="color:' + TCOL.actual + ';">&#9632; Actual</b> (PO / work order)</span><span><b style="color:' + TCOL.typed + ';">&#9632; Typed</b></span><span><b style="color:' + TCOL.rec + ';">&#9632; Recommended</b> (credit: smoothest cash flow, schedule unchanged; lot: cycle quantity)</span>'
-        + '<span>Change a value and the cash flow is worked out again; clear it to go back to the recommendation.</span></div>'
+        + '<span><b style="color:' + TCOL.actual + ';">&#9632; Actual</b> (PO / work order)</span><span><b style="color:' + TCOL.typed + ';">&#9632; Typed</b></span>'
+        + '<span>The cash flow uses only these values. Empty: credit 0, lot = cycle quantity.</span></div>'
         + '<div style="flex:none;padding:4px 12px 8px;color:#5a6e8c;font-size:11px;">Cost in cycle = Cycle Qnty &times; Rate. Its total equals the Project Cost popup total when the activity rates match their resource allocation. Remaining = Purchased &minus; Used.</div>'
         + '</div>';
     $('body').append(html);
@@ -1222,7 +1221,7 @@ function _cfShowRaiseWo(r){
     var foot = '<button type="button" class="cf-ord-cancel" style="background:#f0f4f8;border:1px solid #c5ccd4;border-radius:20px;padding:6px 20px;font-size:13px;color:#465365;cursor:pointer;margin-right:8px;">Cancel</button>'
         + '<button type="button" id="cf-wo-save" style="background:#072c47;color:#fff;border:none;border-radius:20px;padding:6px 24px;font-size:13px;font-weight:600;cursor:pointer;">Raise WO</button>';
     var win = _cfOrderPopupShell('cf-po-popup', 'Raise Work Order', body, foot);
-    // Start from the Project Resources values (recommended / typed) - change to what is agreed.
+    // Start from the Project Resources values (typed / earlier orders) - change to what is agreed.
     if (r.terms && r.terms.credit) $('#cf-wo-credit').val(r.terms.credit[0]);
     win.style.width = '540px';
     // Unit, quantity (this cycle) and rate of the resource; Amount = Qnty x Rate.

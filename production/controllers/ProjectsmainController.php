@@ -2607,21 +2607,16 @@ class ProjectsmainController extends Controller
     //    yet); today's Bills Receivable balance comes in after the same time.
     //  - Advances and Deposits: if the target is above today's actual advances, the
     //    difference is paid out on day 1 (advances already paid are in today's balance).
-    // Supplier and sub-contractor terms in the Bank projection, with an optimiser (user 2026-12-19).
-    // Everything is per project (resource_parameters) - the masters are not read or changed.
-    // Each field (lead time, lot size, credit period) takes, in this order:
-    //   actual   - latest PO of the project (goods) / latest work order covering the resource (sub-contractors)
-    //   typed    - entered in the Project Resources popup
-    //   recommended - the optimiser
-    // Goods are paid lot by lot: the first lot is delivered at the start, the next when the previous
-    // one is used up; each lot's full value is paid the credit period after delivery.
-    // Sub-contractors are billed every bill cycle (their "lot", in days) for the work done in it and
-    // paid the credit period after the bill. Other resources are paid as used.
-    // Optimiser: the schedule is fixed; it picks credit period (15-45 days) and lot size (goods: at
-    // least the lead time's use, 7 days if none; sub-contractors: 7/15/30-day bills) for the fields not
-    // fixed by actual/typed values, so that the cash flowing out each cycle follows the cash coming in
-    // as evenly as possible (least variation of the net cash flow per cycle). Ties go to the easier
-    // terms to negotiate: shorter credit, bigger lots.
+    // Supplier and sub-contractor terms in the Bank projection (user 2026-12-19). Per project only
+    // (resource_parameters) - the masters are not read or changed. No optimiser (user 2026-12-19):
+    // the cash flow follows only what is entered. Each field (lead time, lot size, credit period):
+    //   actual - issued POs (goods) / work orders (sub-contractors): each order paid on its own terms
+    //            and rate; the latest order's credit period and lead time carry forward
+    //   typed  - entered in the Project Resources popup
+    //   none   - credit 0 (paid on delivery / bill), lot = cycle quantity
+    // Goods: lot = cycle quantity delivered at the cycle start, or a typed lot delivered each time the
+    // previous one is used up; paid the credit period after delivery. Sub-contractors: each cycle's
+    // work billed at its end (or each typed lot of work), paid the credit period after the bill.
     public static function ensureResourceTerms()
     {
         static $done = false; if ($done) return; $done = true;
@@ -2632,7 +2627,7 @@ class ProjectsmainController extends Controller
 
     private $cfTermsCache = [];
 
-    private function _cfTermsModel($pid, array $cyc, array $recv)
+    private function _cfTermsModel($pid, array $cyc)
     {
         $db = Yii::$app->db;
         self::ensureResourceTerms();
@@ -2670,7 +2665,7 @@ class ProjectsmainController extends Controller
              LEFT JOIN resource_parameters rp ON rp.project_id = pern.project_id AND rp.resource_id = pern.resource_Id
              WHERE pern.project_id = :p AND pern.pricing_status = 0 GROUP BY pern.resource_Id", [':p' => $pid])->queryAll() : [];
         // Issued orders (user 2026-12-19): each PO / WO pays its own quantity on its own terms; only the
-        // quantity not yet ordered uses the carried-forward / typed / recommended terms.
+        // quantity not yet ordered uses the carried-forward / typed terms.
         //  Goods: stock already received (GRN quantity less the planned use to date) is used first and not
         //  paid again; then each PO's balance not yet received, delivered order date + lead time (else its
         //  delivery date) and paid the PO's credit period later. The latest PO's credit period and lead
@@ -2720,9 +2715,8 @@ class ProjectsmainController extends Controller
             foreach ($cost as $i => $cv) { $use[$i] = $cv * $sh; $T += $use[$i]; }
             $shareT += $sh;
             $price = $qty > 0 ? $amt / $qty : 0.0;
-            $act = 0.0; foreach ($use as $i => $v) if ($v > 0) $act += $E[$i] - $S[$i];
             $F = ['lead' => null, 'lot' => null, 'credit' => null];   // [value, source, ref]
-            $rid = (int)$r['id']; $a0 = 0.0; $orders = []; $fac = 1.0; $bill = 30;   // sub-contractor bill cycle: latest WO, else monthly   // fac: actual rate / estimate rate for what is still to be ordered
+            $rid = (int)$r['id']; $a0 = 0.0; $orders = []; $fac = 1.0;   // fac: actual rate / estimate rate for what is still to be ordered
             if ($kind === 'goods' && !empty($pos[$rid]) && $price > 0) {
                 $recd = array_sum(array_column($pos[$rid], 'recd'));
                 $usedToDate = max(0.0, $qty - $T / $price);
@@ -2756,7 +2750,6 @@ class ProjectsmainController extends Controller
                 }
                 $w = end($wos[$rid]); $ref = 'WO ' . $w['WO_Number'];
                 if ($num($w['Duration']) > 0) $F['lead'] = [$num($w['Duration']), 'actual', $ref];
-                $bill = $cycDays($w['payment_cycle']) ?: 30;
                 if ($w['credit_period'] !== null && $w['credit_period'] !== '') $F['credit'] = [(int)$w['credit_period'], 'actual', $ref];
             }
             if (!$F['lead'] && $num($r['t_lead']) > 0) $F['lead'] = [$num($r['t_lead']), 'typed', ''];
@@ -2764,12 +2757,10 @@ class ProjectsmainController extends Controller
             if (!$F['credit'] && $r['t_credit'] !== null && (int)$r['t_credit'] >= 0 && $r['t_credit'] !== '') $F['credit'] = [(int)$r['t_credit'], 'typed', ''];
             $useN = $after($use, $a0);
             $items[] = ['id' => $rid, 'name' => $r['name'], 'kind' => $kind, 'use' => $useN, 'T' => array_sum($useN), 'price' => $price, 'sh' => $sh,
-                        'daily' => ($price > 0 && $act > 0) ? $T / $price / $act : 0.0, 'act' => $act, 'F' => $F, 'orders' => $orders, 'fac' => $fac, 'bill' => $bill, 'qty' => $qty];
+                        'F' => $F, 'orders' => $orders, 'fac' => $fac];
         }
         foreach ($cost as $i => $cv) $base[$i] = $cv * (1.0 - $shareT) + $fixed[$i];
-        // Payments of one resource for credit $c and lot $L (goods: quantity per delivery). Sub-contractors:
-        // billed every bill cycle (latest WO's, else monthly) for the work done, paid $c days later; their
-        // lot is the whole quantity (one work order) and does not move the cash - only credit is optimised.
+        // Payments of one resource (still to be ordered) for credit $c and lot $L (0 = cycle quantity).
         $pay0 = function($it, $c, $L) use ($S, $E, $n, $at) {
             $p = array_fill(0, $n, 0.0); $T = $it['T']; $use = $it['use'];
             if ($T <= 0) return $p;
@@ -2777,11 +2768,6 @@ class ProjectsmainController extends Controller
                 $cum = 0.0;
                 for ($i = 0; $i < $n; $i++) { if ($use[$i] > 0 && $cum + $use[$i] >= $x) return $S[$i] + ($use[$i] > 0 ? ($x - $cum) / $use[$i] * ($E[$i] - $S[$i]) : 0); $cum += $use[$i]; }
                 return $E[$n - 1];
-            };
-            $usedBy = function($t) use ($use, $S, $E, $n) {
-                $v = 0.0;
-                for ($i = 0; $i < $n; $i++) { if ($t >= $E[$i]) $v += $use[$i]; elseif ($t > $S[$i]) $v += $use[$i] * ($t - $S[$i]) / ($E[$i] - $S[$i]); }
-                return $v;
             };
             if ($it['kind'] === 'goods') {
                 $V = $L > 0 ? $L * $it['price'] : 0.0;
@@ -2809,64 +2795,17 @@ class ProjectsmainController extends Controller
             if (abs($fc - 1.0) > 1e-9) foreach ($p as $k => $v) $p[$k] = $v * $fc;
             return $p;
         };
-        // Options for the free fields.
-        $CR = [15, 20, 25, 30, 35, 40, 45];
-        $lotOpts = function($it) {
-            if ($it['kind'] === 'subcon') return [round($it['qty'], 2)];   // one work order for the whole quantity
-            $floor = max(7.0, $it['F']['lead'] ? (float)$it['F']['lead'][0] : 7.0);
-            $days = array_values(array_unique(array_filter([$floor, 15, 30, 45, 60, 90], function($d) use ($floor, $it) { return $d >= $floor && ($d <= max($floor, $it['act']) ); })));
-            $q = [];
-            foreach ($days as $d) { $x = $d * $it['daily']; if ($x > 0) $q[] = $x >= 10 ? round($x) : round($x, 2); }
-            return $q ?: [0];
-        };
-        $score = function($paid) use ($recv, $n) {
-            $net = []; for ($k = 0; $k < $n; $k++) $net[] = (float)($recv[$k] ?? 0) - $paid[$k];
-            $m = array_sum($net) / $n; $v = 0.0; foreach ($net as $x) $v += ($x - $m) * ($x - $m);
-            return sqrt($v / $n);
-        };
-        $scale = max(1.0, array_sum(array_map('abs', $recv)) / max(1, $n));
-        usort($items, function($a, $b) { return $b['T'] <=> $a['T']; });   // biggest first
-        $P = $base; $state = [];
+        // No value entered: credit 0 (paid on delivery / bill), lot = cycle quantity.
+        $P = $base;
         foreach ($items as $it) {
-            $c = $it['F']['credit'] ? $it['F']['credit'][0] : 30;
-            $lo = $lotOpts($it);
-            $L = $it['F']['lot'] ? $it['F']['lot'][0] : 0;   // 0 = cycle quantity
-            $p = $pay($it, $c, $L); $state[$it['id']] = [$c, $L, $p];
-            foreach ($p as $k => $v) $P[$k] += $v;
-        }
-        for ($pass = 0; $pass < 3; $pass++) {
-            $changed = false;
-            foreach ($items as $it) {
-                $freeC = !$it['F']['credit']; $freeL = false;   // lot = cycle quantity (user 2026-12-19): only credit is optimised
-                if (!$freeC && !$freeL) continue;
-                list($c0, $L0, $p0) = $state[$it['id']];
-                $Q = $P; foreach ($p0 as $k => $v) $Q[$k] -= $v;
-                $lots = $freeL ? $lotOpts($it) : [$L0];
-                $best = null;
-                foreach ($freeC ? $CR : [$c0] as $c) foreach ($lots as $li => $L) {
-                    $p = $pay($it, $c, $L); $R = $Q; foreach ($p as $k => $v) $R[$k] += $v;
-                    // ease of negotiation: shorter credit, bigger lot (tiny weight - only breaks near-ties)
-                    $ease = $it['sh'] * (($c - 15) / 30 + ($freeL && count($lots) > 1 ? 1 - $li / (count($lots) - 1) : 0));
-                    $sc = $score($R) / $scale + 0.002 * $ease;
-                    if ($best === null || $sc < $best[0] - 1e-12) $best = [$sc, $c, $L, $p, $R];
-                }
-                if ($best && ($best[1] != $c0 || $best[2] != $L0)) { $state[$it['id']] = [$best[1], $best[2], $best[3]]; $P = $best[4]; $changed = true; }
-            }
-            if (!$changed) break;
-        }
-        foreach ($items as $it) {
-            list($c, $L) = $state[$it['id']];
             $F = $it['F'];
-            if (!$F['credit']) $F['credit'] = [$c, 'rec', ''];
-            if (!$F['lot']) $F['lot'] = [null, 'rec', 'cycle'];   // shown as the cycle quantity
-            $out['terms'][$it['id']] = ['kind' => $it['kind'], 'lead' => $F['lead'], 'lot' => $F['lot'], 'credit' => $F['credit'],
-                                        'lot_unit' => '', 'orders' => $it['orders']];
+            $p = $pay($it, $F['credit'] ? $F['credit'][0] : 0, $F['lot'] ? $F['lot'][0] : 0);
+            foreach ($p as $k => $v) $P[$k] += $v;
+            $out['terms'][$it['id']] = ['kind' => $it['kind'], 'lead' => $F['lead'], 'lot' => $F['lot'], 'credit' => $F['credit'], 'orders' => $it['orders']];
         }
         $out['paid'] = $P;
-        $out['smooth'] = ['net_sd' => round($score($P), 2), 'net_sd_untreated' => round($score(array_map(function($k) use ($cost) { return $cost[$k]; }, array_keys($cost))), 2)];
         return $out;
     }
-
     // Project Resources popup: a lead time / lot size / credit period typed for this project.
     public function actionCfresourceterms()
     {
@@ -2878,7 +2817,7 @@ class ProjectsmainController extends Controller
         $rid = (int)($_POST['resource_id'] ?? 0); $fld = (string)($_POST['field'] ?? ''); $v = trim((string)($_POST['value'] ?? ''));
         $col = ['lead' => 'lead_time', 'lot' => 'lot_size', 'credit' => 'credit_period'][$fld] ?? null;
         if (!$rid || !$col) return ['error' => 'Yes', 'errortext' => 'Nothing to save.'];
-        if ($v !== '' && (!is_numeric($v) || (float)$v < 0)) return ['error' => 'Yes', 'errortext' => 'Enter a number (or leave it empty to use the recommendation).'];
+        if ($v !== '' && (!is_numeric($v) || (float)$v < 0)) return ['error' => 'Yes', 'errortext' => 'Enter a number (or leave it empty).'];
         $val = $v === '' ? ($col === 'lot_size' ? 0 : ($col === 'lead_time' ? '' : null)) : ($col === 'credit_period' ? (int)$v : ($col === 'lead_time' ? (string)(float)$v : (float)$v));
         if ($db->createCommand("SELECT id FROM resource_parameters WHERE project_id = :p AND resource_id = :r", [':p' => $pid, ':r' => $rid])->queryScalar())
             $db->createCommand()->update('resource_parameters', [$col => $val], ['project_id' => $pid, 'resource_id' => $rid])->execute();
@@ -2976,9 +2915,8 @@ class ProjectsmainController extends Controller
         };
         $bal = $bankNow;
         $out = [];
-        $recvA = []; foreach ($cyc as $c) $recvA[] = $gross($c) * $netF + ((int)$c['cycle'] === $relCycle ? $retTotal : 0);
-        $tm = $this->_cfTermsModel($pid, $cyc, $recvA); $this->cfTermsCache[$pid] = $tm;
-        $paidCost = $tm['paid']; $termsUsed = $tm['smooth'] ?? [];
+        $tm = $this->_cfTermsModel($pid, $cyc); $this->cfTermsCache[$pid] = $tm;
+        $paidCost = $tm['paid'];
         foreach ($cyc as $cx => $c) {
             $k = (int)$c['cycle'];
             $isOpen = $k === (int)$cur['cycle'];
@@ -3016,7 +2954,7 @@ class ProjectsmainController extends Controller
             $history[] = ['end_date' => $e, 'bal' => round((float)$this->_cfFlowGroups($pid, $e)['bank'], 2)];
         }
         $projStart = (string)$db->createCommand("SELECT start_date FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar();
-        return ['error' => 'No', 'cycles' => $out, 'smoothness' => $termsUsed, 'history' => $history, 'bank_now' => round($bankNow, 2), 'proj_start' => $projStart, 'adv_target' => round($advTarget, 2), 'adv_due' => round($advDue, 2),
+        return ['error' => 'No', 'cycles' => $out, 'history' => $history, 'bank_now' => round($bankNow, 2), 'proj_start' => $projStart, 'adv_target' => round($advTarget, 2), 'adv_due' => round($advDue, 2),
                 'od_limit' => round($odLimit, 2), 'od_rate' => $odRate * 100,
                 'mob_advance' => round($advM['amt'], 2), 'mob_interest' => round($advM['int'], 2), 'other_advances' => round($advO['amt'], 2), 'oadv_interest' => round($advO['int'], 2)];
     }
@@ -5555,7 +5493,7 @@ class ProjectsmainController extends Controller
                  GROUP BY si.resource_id, si.approver_id, u.username", [':pid' => $pid])->queryAll() as $p) $pend[(int)$p['resource_id']] = $p;
         }
         $me = (int)Yii::$app->user->Id;
-        // Lead time / lot size / credit period: actual, typed or recommended (_cfTermsModel).
+        // Lead time / lot size / credit period: actual or typed (_cfTermsModel).
         $fmt0 = Yii::$app->response->format; $this->actionCfbankprojection(); Yii::$app->response->format = $fmt0;
         $TM = $this->cfTermsCache[$pid]['terms'] ?? [];
         $rows = [];
@@ -5570,10 +5508,10 @@ class ProjectsmainController extends Controller
             $purchased = $grn[$r['resource_id']] ?? 0.0;
             $rows[] = $r + [
                 'order_pending' => (bool)$pd, 'order_by' => $pd ? $pd['username'] : null, 'can_order' => $pd && (int)$pd['approver_id'] === $me,
-                'lot_size' => isset($TM[$r['resource_id']]['lot']) ? ($TM[$r['resource_id']]['lot'][2] === 'cycle' ? round((float)$r['cycle_qty'], 2) : $TM[$r['resource_id']]['lot'][0]) : null,
+                'lot_size' => isset($TM[$r['resource_id']]['lot']) ? $TM[$r['resource_id']]['lot'][0] : null,
                 'lead_time' => isset($TM[$r['resource_id']]['lead']) ? $TM[$r['resource_id']]['lead'][0] : null,
                 'credit_period' => isset($TM[$r['resource_id']]['credit']) ? $TM[$r['resource_id']]['credit'][0] : null,
-                'terms' => (function($t) use ($r) { if ($t && $t['lot'] && $t['lot'][2] === 'cycle') $t['lot'][0] = round((float)$r['cycle_qty'], 2); return $t; })($TM[$r['resource_id']] ?? null),
+                'terms' => $TM[$r['resource_id']] ?? null,
                 'purchased' => $purchased,
                 'remaining' => $purchased - $r['used'],
             ];
