@@ -2710,7 +2710,14 @@ class ProjectsmainController extends Controller
             $tn = strtolower(trim((string)$r['type']));
             $kind = in_array($tn, ['materials', 'purchased inputs', 'consumables'], true) ? 'goods' : (strpos($tn, 'contractor') !== false ? 'subcon' : '');
             $amt = (float)$r['amt']; $qty = (float)$r['qty'];
-            if (!$kind || $amt <= 0) continue;
+            if (!$kind || $amt <= 0) {   // other types (user 2026-12-19): typed values shown and editable, paid as incurred
+                $num2 = function($v) { return preg_match('/(\d+(\.\d+)?)/', (string)$v, $m) ? (float)$m[1] : 0.0; };
+                $out['terms'][(int)$r['id']] = ['kind' => $kind ?: 'other',
+                    'lead' => $num2($r['t_lead']) > 0 ? [$num2($r['t_lead']), 'typed', ''] : null,
+                    'lot' => (float)$r['t_lot'] > 0 ? [(float)$r['t_lot'], 'typed', ''] : null,
+                    'credit' => $r['t_credit'] !== null && $r['t_credit'] !== '' ? [(int)$r['t_credit'], 'typed', ''] : null, 'orders' => []];
+                continue;
+            }
             $sh = $amt / $tot; $use = []; $T = 0.0;
             foreach ($cost as $i => $cv) { $use[$i] = $cv * $sh; $T += $use[$i]; }
             $shareT += $sh;

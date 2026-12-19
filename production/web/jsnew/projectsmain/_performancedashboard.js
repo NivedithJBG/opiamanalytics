@@ -1001,13 +1001,12 @@ function _cfShowResourcesPopup(d){
     // Lead time / lot size / credit period (user 2026-12-19): colour = where the value comes from.
     var TCOL = { actual: '#1e8449', typed: '#1565c0' };
     function termCell(r, f){
-        var t = r.terms;
-        if (!t) return '<td style="color:#9aa3b2;">-</td>';
+        var t = r.terms || { kind: 'other', orders: [] };   // every resource editable (user 2026-12-19)
         var v = t[f], unit = f === 'lot' ? (t.lot_unit === 'days' ? ' days' : '') : ' days';
         var num = v ? (+v[0]).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '';
         var ord = (t.orders || []).length ? '&#10;Issued orders (each paid on its own terms):&#10;' + t.orders.map(esc).join('&#10;') + '&#10;These values apply to quantities not yet ordered.' : '';
         if (v && v[1] === 'actual') return '<td style="color:' + TCOL.actual + ';font-weight:700;" title="Actual - carried forward from ' + esc(v[2]) + ord + '">' + num + unit + '</td>';
-        var tip = v ? 'Typed - the cash flow uses this value' : (f === 'credit' ? 'Not entered - paid on ' + (t.kind === 'subcon' ? 'the bill' : 'delivery') : f === 'lot' ? 'Not entered - each cycle\'s quantity is ' + (t.kind === 'subcon' ? 'billed at the end of the cycle' : 'delivered at the start of the cycle') : 'Not entered') + ' - type a value';
+        var tip = v ? 'Typed' + (t.kind === 'other' ? '' : ' - the cash flow uses this value') : t.kind === 'other' ? 'Not entered - type a value' : (f === 'credit' ? 'Not entered - paid on ' + (t.kind === 'subcon' ? 'the bill' : 'delivery') : f === 'lot' ? 'Not entered - each cycle\'s quantity is ' + (t.kind === 'subcon' ? 'billed at the end of the cycle' : 'delivered at the start of the cycle') : 'Not entered') + ' - type a value';
         return '<td style="padding:2px 4px;"><input type="text" inputmode="decimal" class="cf-term" data-rid="' + r.resource_id + '" data-f="' + f + '" data-v="' + (v ? v[0] : '') + '" value="' + num + '" title="' + tip + ord + '"'
             + ' style="width:70px;text-align:right;border:1px solid #c8d0e0;border-radius:3px;padding:2px 4px;font:700 12px Nunito,Arial,sans-serif;color:' + (v ? TCOL[v[1]] : '#333') + ' !important;-webkit-text-fill-color:' + (v ? TCOL[v[1]] : '#333') + ';background:#fff;">' + (unit && v ? '<span style="color:#8a97ad;font-size:10px;margin-left:2px;">' + unit.trim() + '</span>' : '') + '</td>';
     }
