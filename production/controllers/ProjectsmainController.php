@@ -2607,10 +2607,12 @@ class ProjectsmainController extends Controller
     //    yet); today's Bills Receivable balance comes in after the same time.
     //  - Advances and Deposits: if the target is above today's actual advances, the
     //    difference is paid out on day 1 (advances already paid are in today's balance).
-    // Procurement terms in the Bank projection (user 2026-12-19). Each material's share of every
-    // cycle's cost is paid later by its credit period and earlier by the stock bought ahead of use
-    // (on average half a lot: lot size / daily use / 2). Lead time only decides when the order is
-    // placed - goods are paid after delivery - so it does not move the cash.
+    // Procurement terms in the Bank projection (user 2026-12-19). Goods are paid lot by lot: each
+    // material's use follows its share of every cycle's cost; the first lot is delivered at the
+    // start, the next when the previous one is used up, and each lot's full value is paid the
+    // credit period after its delivery. Smaller lots spread the payments; no lot size = paid as
+    // used, after the credit period. Lead time only decides when the order is placed - goods are
+    // paid after delivery - so it does not move the cash.
     // Terms: latest PO of the project (credit period, quantity as lot) else the resource master /
     // project parameters. Returns [cycle index => cost paid in that cycle] and the materials used.
     private function _cfTermsShift($pid, array $cyc)
@@ -2625,12 +2627,16 @@ class ProjectsmainController extends Controller
             $s = !empty($c['start_date']) ? substr((string)$c['start_date'], 0, 10) : $prev;
             $S[$i] = strtotime($s) / 86400; $E[$i] = max($S[$i] + 1, strtotime($e) / 86400 + 1); $prev = $e;
         }
-        $D = max(1.0, $E[$n - 1] - $S[0]);
+        $at = function($t) use ($S, $E, $n) {   // cycle index a payment on day $t falls in
+            if ($t < $S[0]) return 0;
+            for ($k = 0; $k < $n; $k++) if ($t < $E[$k]) return $k;
+            return $n - 1;
+        };
         $tot = (float)$db->createCommand(
             "SELECT COALESCE(SUM(pern.rate * pern.quantity * COALESCE(pe.activity_qty, 0)), 0) FROM pricing_estimate_resources_new pern
              LEFT JOIN pricing_estimate_new pe ON pe.activity_Id = pern.activity_id AND pe.project_Id = pern.project_id AND pe.pricing_status = 0
              WHERE pern.project_id = :p AND pern.pricing_status = 0", [':p' => $pid])->queryScalar();
-        $groups = [];   // [share, delay days]
+        $share = 0.0;
         if ($tot > 0) foreach ($db->createCommand(
             "SELECT pern.resource_Id AS id, MAX(r.Name) AS name, SUM(pern.rate * pern.quantity * COALESCE(pe.activity_qty, 0)) AS amt,
                     SUM(pern.quantity * COALESCE(pe.activity_qty, 0)) AS qty, MAX(r.credit_period) AS credit, MAX(rp.lot_size) AS lot,
@@ -2645,30 +2651,44 @@ class ProjectsmainController extends Controller
              LEFT JOIN resource_parameters rp ON rp.project_id = pern.project_id AND rp.resource_id = pern.resource_Id
              WHERE pern.project_id = :p AND pern.pricing_status = 0 GROUP BY pern.resource_Id", [':p' => $pid])->queryAll() as $r) {
             $amt = (float)$r['amt']; $qty = (float)$r['qty'];
-            if ($amt <= 0) continue;
+            if ($amt <= 0 || $qty <= 0) continue;
             $credit = (int)$r['po_credit'] > 0 ? (int)$r['po_credit'] : (int)$r['credit'];
             $lot = (float)$r['po_lot'] > 0 ? (float)$r['po_lot'] : (float)$r['lot'];
-            $stock = ($lot > 0 && $qty > 0) ? min($D, $lot / ($qty / $D)) / 2 : 0.0;
-            $d = $credit - $stock;
-            if (abs($d) < 0.5) continue;
-            $groups[] = [$amt / $tot, $d];
-            $used[] = ['name' => $r['name'], 'credit_days' => $credit, 'stock_days' => round($stock, 1), 'net_days' => round($d, 1), 'share_pct' => round($amt / $tot * 100, 2)];
+            if ($credit <= 0 && $lot <= 0) continue;   // no terms: paid as used
+            $sh = $amt / $tot; $share += $sh;
+            $use = []; $T = 0.0;   // value used in each cycle (still to be used)
+            foreach ($cyc as $i => $c) { $use[$i] = (float)$c['target'] * $sh; $T += $use[$i]; }
+            if ($T <= 0) continue;
+            $lotV = $lot > 0 ? $lot * $amt / $qty : 0.0;
+            $nLots = 0;
+            if ($lotV > 0 && $lotV >= $T / 500) {
+                // Lot k is delivered when (k x lot value) has been used; paid in full after the credit period.
+                $done = 0.0; $k = 0;
+                while ($done < $T - 0.005) {
+                    $need = $k * $lotV; $t = $S[0]; $cum = 0.0;
+                    for ($i = 0; $i < $n; $i++) {
+                        if ($cum + $use[$i] >= $need) { $t = $S[$i] + ($use[$i] > 0 ? ($need - $cum) / $use[$i] * ($E[$i] - $S[$i]) : 0); break; }
+                        $cum += $use[$i]; $t = $E[$i];
+                    }
+                    $v = min($lotV, $T - $done);
+                    $paid[$at($t + $credit)] += $v; $done += $v; $k++;
+                }
+                $nLots = $k;
+            } else {
+                // No lot size: paid as used, the credit period later.
+                foreach ($use as $i => $v) {
+                    $a = $S[$i] + $credit; $b = $E[$i] + $credit; $len = $b - $a;
+                    for ($k = 0; $k < $n; $k++) {
+                        $lo = $k === 0 ? -INF : $S[$k]; $hi = $k === $n - 1 ? INF : $E[$k];
+                        $o = min($b, $hi) - max($a, $lo); if ($o > 0) $paid[$k] += $v * $o / $len;
+                    }
+                }
+            }
+            $used[] = ['name' => $r['name'], 'credit_days' => $credit, 'lot_size' => $lot, 'lot_value' => round($lotV, 2), 'lots' => $nLots, 'share_pct' => round($sh * 100, 2)];
         }
-        $rest = 1.0 - array_sum(array_column($groups, 0));
-        $put = function($amt, $a, $b) use (&$paid, $S, $E, $n) {   // spread $amt evenly over days [a, b)
-            $len = $b - $a; if ($len <= 0 || $amt == 0) return;
-            if ($a < $S[0]) { $paid[0] += $amt * (min($b, $S[0]) - $a) / $len; }
-            if ($b > $E[$n - 1]) { $paid[$n - 1] += $amt * ($b - max($a, $E[$n - 1])) / $len; }
-            for ($k = 0; $k < $n; $k++) { $o = min($b, $E[$k]) - max($a, $S[$k]); if ($o > 0) $paid[$k] += $amt * $o / $len; }
-        };
-        foreach ($cyc as $i => $c) {
-            $cost = (float)$c['target'];
-            $paid[$i] += $cost * $rest;
-            foreach ($groups as $g) $put($cost * $g[0], $S[$i] + $g[1], $E[$i] + $g[1]);
-        }
+        foreach ($cyc as $i => $c) $paid[$i] += (float)$c['target'] * (1.0 - $share);
         return [$paid, $used];
     }
-
     public function actionCfbankprojection()
     {
         // Bank popup: projected bank balance after each billing cycle, from today's balance:
