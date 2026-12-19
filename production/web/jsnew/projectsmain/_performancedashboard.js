@@ -1317,14 +1317,14 @@ $(document).on('click', '.cf-res-order', function(e){
 $(document).on('keydown', '#cf-rescycle-win .cf-term', function(e){ if (e.key === 'Enter') this.blur(); });
 $(document).on('change', '#cf-rescycle-win .cf-term', function(){
     var el = this, v = String(el.value).replace(/[, ]/g, '').replace(/days?$/i, '');
-    if (v !== '' && !(+v >= 0)) { alert('Enter a number, or leave it empty to use the recommendation.'); el.value = el.getAttribute('data-v'); return; }
+    if (v !== '' && !(+v >= 0)) { alert('Enter a number, or leave it empty.'); el.value = el.getAttribute('data-v'); return; }
     el.disabled = true;
     $.ajax({ type: 'POST', url: '../projectsmain/cfresourceterms', dataType: 'json', data: { resource_id: el.getAttribute('data-rid'), field: el.getAttribute('data-f'), value: v },
         success: function(d){
             if (!d || d.error !== 'No') { el.disabled = false; alert((d && d.errortext) || 'Could not save.'); return; }
             var w0 = document.getElementById('cf-rescycle-win'), sc0 = w0 && w0.querySelector('div[style*="overflow:auto"]');
             if (w0) { var rr = w0.getBoundingClientRect(); window._cfResKeep = { l: rr.left, t: rr.top, s: sc0 ? sc0.scrollTop : 0 }; }
-            $('#cf-value-procurement').trigger('click');   // popup: new recommendations for the rest
+            $('#cf-value-procurement').trigger('click');   // popup refreshed
             if (typeof renderCfBankDial === 'function') renderCfBankDial();
             if (typeof renderCfBars === 'function') renderCfBars();   // dashboard re-worked
         },
