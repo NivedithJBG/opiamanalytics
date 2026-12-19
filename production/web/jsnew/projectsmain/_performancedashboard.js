@@ -1343,7 +1343,7 @@ function _cfShowResDials(d, r){
     }).join('');
     var html = '<div id="cf-resdial-win" style="position:fixed;z-index:100400;left:50%;top:16vh;transform:translateX(-50%);width:640px;max-width:96vw;background:#f0f3fa;border-radius:10px;box-shadow:0 8px 36px rgba(0,0,0,.32);font-family:Nunito,Arial,sans-serif;overflow:hidden;">'
         + '<div id="cf-resdial-hdr" style="display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#37475a,#26313f);color:#fff;padding:10px 14px;cursor:move;user-select:none;touch-action:none;">'
-        + '<span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Manage Resource &middot; <span style="text-transform:none;font-weight:500;opacity:.9;">' + esc(d.name || r.name) + '</span></span>'
+        + '<span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Manage Procurement &middot; <span style="text-transform:none;font-weight:500;opacity:.9;">' + esc(d.name || r.name) + '</span></span>'
         + '<button type="button" id="cf-resdial-close" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;line-height:1;">&times;</button></div>'
         + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;">' + panels + '</div></div>';
     $('body').append(html);
