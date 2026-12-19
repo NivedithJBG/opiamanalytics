@@ -2679,7 +2679,7 @@ class ProjectsmainController extends Controller
         //  own credit period; the latest WO's bill cycle and credit period carry forward.
         $pos = [];
         foreach ($db->createCommand(
-            "SELECT por.resource_id, po.order_id, po.ordernumber, po.orderdate, po.deliverydate, po.creditperiod, po.Period, SUM(por.qnty) AS qty,
+            "SELECT por.resource_id, po.order_id, po.ordernumber, po.orderdate, po.deliverydate, po.creditperiod, po.Period, SUM(por.qnty) AS qty, SUM(por.amount) AS amount, MAX(por.rate) AS rate,
                     (SELECT COALESCE(SUM(CAST(g.GRN_Quantity AS DECIMAL(15,4))), 0) FROM goods_received_note g
                       WHERE g.GRN_Purchase_Order = po.order_id AND g.GRN_Item = por.resource_id AND COALESCE(g.delete_status, 0) = 0) AS recd
              FROM purchase_order_resources por JOIN purchase_orders po ON po.order_id = por.order_id
@@ -2696,13 +2696,14 @@ class ProjectsmainController extends Controller
             $actAmt[(int)$x['activity_id']][(int)$x['rid']] = (float)$x['amt'];
         $wos = [];
         foreach ($db->createCommand("SELECT WO_Id, WO_Number, Duration, payment_cycle, credit_period, WO_Subject, Total, start_date, Date_requested FROM work_order WHERE Project_Id = :p ORDER BY Date_requested, WO_Id", [':p' => $pid])->queryAll() as $x) {
-            $sh = [];
+            // A WO covers the estimate value of its activities' sub-contract work (cov) and costs its own
+            // value (Total), shared by the sub-contractors of those activities in estimate proportion.
+            $est = []; $all = 0.0;
             foreach ((array)json_decode((string)$x['WO_Subject'], true) as $ac) {
-                $aid = (int)($ac['activity_id'] ?? 0); $all = array_sum($actAmt[$aid] ?? []);
-                if ($all > 0) foreach ($actAmt[$aid] as $rid => $v) $sh[$rid] = ($sh[$rid] ?? 0) + $v / $all;
+                $aid = (int)($ac['activity_id'] ?? 0);
+                foreach (($actAmt[$aid] ?? []) as $rid => $v) { $est[$rid] = ($est[$rid] ?? 0) + $v; $all += $v; }
             }
-            $cnt = max(1, count((array)json_decode((string)$x['WO_Subject'], true)));
-            foreach ($sh as $rid => $v) $wos[$rid][] = $x + ['value' => (float)$x['Total'] * $v / $cnt];
+            if ($all > 0) foreach ($est as $rid => $v) $wos[$rid][] = $x + ['cov' => $v, 'value' => (float)$x['Total'] * $v / $all];
         }
         $fixed = array_fill(0, $n, 0.0);
         $dayOf = function($d) { $d = substr((string)$d, 0, 10); return preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && $d > '1990' ? strtotime($d) / 86400 : null; };
@@ -2721,7 +2722,7 @@ class ProjectsmainController extends Controller
             $price = $qty > 0 ? $amt / $qty : 0.0;
             $act = 0.0; foreach ($use as $i => $v) if ($v > 0) $act += $E[$i] - $S[$i];
             $F = ['lead' => null, 'lot' => null, 'credit' => null];   // [value, source, ref]
-            $rid = (int)$r['id']; $a0 = 0.0; $orders = [];
+            $rid = (int)$r['id']; $a0 = 0.0; $orders = []; $fac = 1.0;   // fac: actual rate / estimate rate for what is still to be ordered
             if ($kind === 'goods' && !empty($pos[$rid]) && $price > 0) {
                 $recd = array_sum(array_column($pos[$rid], 'recd'));
                 $usedToDate = max(0.0, $qty - $T / $price);
@@ -2731,9 +2732,12 @@ class ProjectsmainController extends Controller
                     $lead = $num($p['Period']);
                     $del = $dayOf($p['orderdate']); $del = $del !== null && $lead > 0 ? $del + $lead : $dayOf($p['deliverydate']);
                     $del = max($S[0], $del ?? $S[0]);
-                    $v = min($open * $price, $T - $a0);
-                    if ($v > 0) { $fixed[$at($del + (int)$p['creditperiod'])] += $v; $a0 += $v; }
-                    $orders[] = 'PO ' . $p['ordernumber'] . ': ' . round((float)$p['qty'], 2) . ' ordered, ' . round((float)$p['recd'], 2) . ' received, ' . (int)$p['creditperiod'] . ' days credit';
+                    $rate = (float)$p['qty'] > 0 && (float)$p['amount'] > 0 ? (float)$p['amount'] / (float)$p['qty'] : (float)$p['rate'];
+                    if (!($rate > 0)) $rate = $price;
+                    $v = min($open * $price, $T - $a0);   // part of the planned use it covers (estimate value)
+                    if ($v > 0) { $fixed[$at($del + (int)$p['creditperiod'])] += $v / $price * $rate; $a0 += $v; }   // paid at the PO rate
+                    $fac = $rate / $price;
+                    $orders[] = 'PO ' . $p['ordernumber'] . ': ' . round((float)$p['qty'], 2) . ' ordered @ ' . round($rate, 2) . ', ' . round((float)$p['recd'], 2) . ' received, ' . (int)$p['creditperiod'] . ' days credit';
                 }
                 $p = end($pos[$rid]); $ref = 'PO ' . $p['ordernumber'];
                 if ($num($p['Period']) > 0) $F['lead'] = [$num($p['Period']), 'actual', $ref];
@@ -2741,14 +2745,14 @@ class ProjectsmainController extends Controller
             }
             if ($kind === 'subcon' && !empty($wos[$rid])) {
                 foreach ($wos[$rid] as $w) {
-                    $v = min($w['value'], $T - $a0);
+                    $v = min($w['cov'], $T - $a0); $wf = $w['cov'] > 0 ? $w['value'] / $w['cov'] : 1.0; $fac = $wf;
                     $B = $cycDays($w['payment_cycle']) ?: 30; $c = (int)$w['credit_period'];
                     if ($v > 0) {   // its share of the work, in order of use: billed at the end of its bill cycle on average
                         $seg = $after($use, $a0); $cum = 0.0;
-                        foreach ($seg as $i => $u) { $take = max(0.0, min($u, $v - $cum)); if ($take <= 0) break; $fixed[$at(($S[$i] + $E[$i]) / 2 + $B / 2 + $c)] += $take; $cum += $take; }
+                        foreach ($seg as $i => $u) { $take = max(0.0, min($u, $v - $cum)); if ($take <= 0) break; $fixed[$at(($S[$i] + $E[$i]) / 2 + $B / 2 + $c)] += $take * $wf; $cum += $take; }   // paid at the WO value
                         $a0 += $v;
                     }
-                    $orders[] = 'WO ' . $w['WO_Number'] . ': ' . number_format($w['value'] / 100000, 2) . ' L, ' . ($w['payment_cycle'] ?: '-') . ' bills, ' . ($w['credit_period'] !== null ? (int)$w['credit_period'] . ' days credit' : 'no credit entered');
+                    $orders[] = 'WO ' . $w['WO_Number'] . ': ' . number_format($w['value'] / 100000, 2) . ' L (estimate ' . number_format($w['cov'] / 100000, 2) . ' L), ' . ($w['payment_cycle'] ?: '-') . ' bills, ' . ($w['credit_period'] !== null ? (int)$w['credit_period'] . ' days credit' : 'no credit entered');
                 }
                 $w = end($wos[$rid]); $ref = 'WO ' . $w['WO_Number'];
                 if ($num($w['Duration']) > 0) $F['lead'] = [$num($w['Duration']), 'actual', $ref];
@@ -2760,11 +2764,11 @@ class ProjectsmainController extends Controller
             if (!$F['credit'] && $r['t_credit'] !== null && (int)$r['t_credit'] >= 0 && $r['t_credit'] !== '') $F['credit'] = [(int)$r['t_credit'], 'typed', ''];
             $useN = $after($use, $a0);
             $items[] = ['id' => $rid, 'name' => $r['name'], 'kind' => $kind, 'use' => $useN, 'T' => array_sum($useN), 'price' => $price, 'sh' => $sh,
-                        'daily' => ($price > 0 && $act > 0) ? $T / $price / $act : 0.0, 'act' => $act, 'F' => $F, 'orders' => $orders];
+                        'daily' => ($price > 0 && $act > 0) ? $T / $price / $act : 0.0, 'act' => $act, 'F' => $F, 'orders' => $orders, 'fac' => $fac];
         }
         foreach ($cost as $i => $cv) $base[$i] = $cv * (1.0 - $shareT) + $fixed[$i];
         // Payments of one resource for credit $c and lot $L (goods: quantity; sub-contractor: bill days).
-        $pay = function($it, $c, $L) use ($S, $E, $n, $at) {
+        $pay0 = function($it, $c, $L) use ($S, $E, $n, $at) {
             $p = array_fill(0, $n, 0.0); $T = $it['T']; $use = $it['use'];
             if ($T <= 0) return $p;
             $timeOf = function($x) use ($use, $S, $E, $n) {   // day on which $x of value has been used
@@ -2789,6 +2793,11 @@ class ProjectsmainController extends Controller
             }
             $B = max(1, (int)$L ?: 15); $t = $S[0]; foreach ($use as $i => $u) if ($u > 0) { $t = $S[$i]; break; } $prevV = 0.0;   // sub-contractor bills, from where its new work starts
             while ($prevV < $T - 0.005 && $t < $E[$n - 1] + 400) { $t += $B; $v = min($T, $usedBy($t)); if ($v > $prevV) { $p[$at($t + $c)] += $v - $prevV; $prevV = $v; } }
+            return $p;
+        };
+        $pay = function($it, $c, $L) use ($pay0) {   // still to be ordered: at the latest PO / WO rate
+            $p = $pay0($it, $c, $L); $fc = $it['fac'] ?? 1.0;
+            if (abs($fc - 1.0) > 1e-9) foreach ($p as $k => $v) $p[$k] = $v * $fc;
             return $p;
         };
         // Options for the free fields.
