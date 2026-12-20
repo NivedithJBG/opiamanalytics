@@ -1000,6 +1000,14 @@ function _cfShowResourcesPopup(d){
     var NC = 13;
     // Lead time / lot size / credit period (user 2026-12-19): colour = where the value comes from.
     var TCOL = { actual: '#1e8449', typed: '#1565c0' };
+    // Rate (user 2026-12-20): entered here, used for the PO / WO and the cash flow; estimate rate in the tooltip.
+    function rateCell(r){
+        var t = r.terms || {}, typed = t.rate && +t.rate[0] > 0, er = r.est_rate != null ? +r.est_rate : +r.rate;
+        var tip = 'Estimate rate: ' + n2(er) + (typed ? '&#10;Entered rate: ' + n2(r.rate) + ' (difference ' + n2(r.rate - er) + ')' : '&#10;Not changed - estimate rate');
+        if (t.kind === 'support' || (!r.terms && r.type === 'Support Resources')) return '<td title="' + tip + '">' + n2(r.rate) + '</td>';
+        return '<td style="padding:2px 4px;"><input type="text" inputmode="decimal" class="cf-term" data-rid="' + r.resource_id + '" data-f="rate" data-v="' + (typed ? +t.rate[0] : er) + '" value="' + (typed ? +t.rate[0] : er) + '" data-est="' + er + '" title="' + tip + '"'
+            + ' style="width:86px;text-align:right;border:1px solid #c8d0e0;border-radius:3px;padding:2px 4px;font:700 12px Nunito,Arial,sans-serif;color:' + (typed ? TCOL.typed : '#333') + ' !important;-webkit-text-fill-color:' + (typed ? TCOL.typed : '#333') + ';background:#fff;"></td>';
+    }
     function termCell(r, f){
         var t = r.terms || { kind: r.type === 'Support Resources' ? 'support' : 'other', orders: [] };   // every resource editable (user 2026-12-19)
         if (t.kind === 'support') return '<td style="background:#eceff3;color:#9aa3b2;" title="Support Resources: no entry - paid as incurred, the Cost in cycle goes into the cash flow as it is">-</td>';   // user 2026-12-20
@@ -1027,7 +1035,7 @@ function _cfShowResourcesPopup(d){
         window._cfResRows.push(r);
         rows += '<tr class="cf-res-row" data-i="' + (no - 1) + '" style="cursor:pointer;" title="Click for the Lead Time / Lot Size / Credit Period dials"><td>' + no + '</td><td style="text-align:left;"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span class="cf-res-name" data-i="' + (no - 1) + '" style="cursor:default;border-bottom:1px dotted #8a97ad;">' + esc(r.name) + '</span>'
             + '<button type="button" class="cf-res-order" data-i="' + (no - 1) + '"' + (r.order_pending ? ' title="Order pending' + (r.order_by ? ' - to be placed by ' + esc(r.order_by) : '') + '"' : '') + ' style="flex:none;background:' + (r.order_pending ? '#1e88e5' : '#3d6a8f') + ';color:#fff;border:none;border-radius:12px;padding:2px 12px;font-size:11px;font-weight:700;cursor:pointer;">Order</button></div></td><td>' + esc(r.unit) + '</td>'
-            + '<td>' + n2(r.est_qty) + '</td><td>' + n2(r.cycle_qty) + '</td><td>' + n2(r.rate) + '</td>'
+            + '<td>' + n2(r.est_qty) + '</td><td>' + n2(r.cycle_qty) + '</td>' + rateCell(r)
             + '<td style="font-weight:700;">' + n2(r.cost) + '</td>'
             + termCell(r, 'lead') + termCell(r, 'lot') + termCell(r, 'credit')
             + '<td>' + n2(r.purchased) + '</td><td>' + n2(r.used) + '</td><td>' + n2(r.remaining) + '</td></tr>';
@@ -1046,7 +1054,7 @@ function _cfShowResourcesPopup(d){
         + '<thead><tr>' + h('#') + '<th style="background:#4a4f57;color:#fff;padding:6px 8px;font-weight:700;text-align:left;">Resource</th>' + h('Unit')
         + h('E. Quantity', 'Estimated quantity for the activities: consumption per unit x activity quantity')
         + h('Cycle Qnty', 'Quantity required in this cycle: E. Quantity x activity days in the cycle / activity duration')
-        + h('Rate') + h('Cost in cycle', 'Cycle Qnty x Rate')
+        + h('Rate', 'Rate for the orders and the cash flow - enter the actual rate (estimate rate in the tooltip)') + h('Cost in cycle', 'Cycle Qnty x Rate')
         + h('Lead Time', 'Days from order to delivery') + h('Lot Size', 'Quantity per order / bill (empty = the cycle quantity)') + h('Credit Period', 'Days after delivery / bill that the payment is made')
         + h('Purchased', 'GRN quantity received for the project') + h('Used', 'Average consumption x quantity executed') + h('Remaining', 'Purchased - Used')
         + '</tr></thead>'
@@ -1123,12 +1131,13 @@ function _cfShowRaisePo(r){
     $('#cf-po-shipto').val($('#cf-shared-name').text() || '');
     $('#cf-po-res').val(r.name || ''); $('#cf-po-unit').val(r.unit || '');
     var _pd = new Date(); $('#cf-po-date').val(_pd.getFullYear() + '-' + ('0' + (_pd.getMonth() + 1)).slice(-2) + '-' + ('0' + _pd.getDate()).slice(-2));
-    $('#cf-po-qty').val(Math.round((+(r.lot_qty || r.cycle_qty) || 0) * 1000) / 1000); $('#cf-po-rate').val(r.approved_rate > 0 ? r.approved_rate : (+r.rate || 0));
-    if (r.approved_rate > 0) $('#cf-po-rate').attr('title', 'Approved rate ' + r.approved_rate + ' - can be lowered, not raised').closest('div').find('label').append(' <span style="font-weight:400;color:#8a97ad;">(max ' + (+r.approved_rate).toLocaleString('en-IN', { minimumFractionDigits: 2 }) + ')</span>');
+    $('#cf-po-qty').val(Math.round((+(r.lot_qty || r.cycle_qty) || 0) * 1000) / 1000); $('#cf-po-rate').val(+r.rate || 0);
+    if (r.approved_rate > 0) $('#cf-po-rate').closest('div').find('label').append(' <span style="font-weight:400;color:#8a97ad;" title="Approved indent rate - indicative only">(indent ' + (+r.approved_rate).toLocaleString('en-IN', { minimumFractionDigits: 2 }) + ')</span>');
     function poAmt(){ var a = (+String($('#cf-po-qty').val()).replace(/,/g, '') || 0) * (+String($('#cf-po-rate').val()).replace(/,/g, '') || 0);
         $('#cf-po-amt').val(a.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); }
     // Lot size, lead time and credit period from Project Resources - not editable here (user 2026-12-20)
     var lockT = 'From Project Resources - change it there';
+    if (r.lot_qty || r.lead_days != null) $('#cf-po-rate').prop('readonly', true).attr('title', 'Rate. ' + lockT).css('background', '#eef1f5');
     if (r.lot_qty) $('#cf-po-qty').prop('readonly', true).attr('title', 'Lot Size. ' + lockT).css('background', '#eef1f5');
     if (r.lead_days != null) $('#cf-po-lead').val(r.lead_days + ' days').prop('readonly', true).attr('title', lockT).css('background', '#eef1f5');
     if (r.credit_days != null) $('#cf-po-credit').val(r.credit_days).prop('readonly', true).attr('title', lockT).css('background', '#eef1f5');
@@ -1156,7 +1165,7 @@ function _cfShowRaisePo(r){
             if (!$('#cf-po-vendor').val()) { alert('Please select a vendor.'); return; }
             var poQty = +$('#cf-po-qty').val() || 0, poRate = +$('#cf-po-rate').val() || 0;
             if (!(poQty > 0) || !(poRate > 0)) { alert('Quantity and rate are needed to raise the PO.'); return; }
-            if (r.approved_rate > 0 && Math.round(poRate * 100) > Math.round(r.approved_rate * 100)) { alert('Rate cannot be more than the approved rate of ' + (+r.approved_rate).toLocaleString('en-IN', { minimumFractionDigits: 2 }) + '.'); $('#cf-po-rate').focus(); return; }
+            // approved indent rate is indicative only (user 2026-12-20) - no cap
             var terms = []; $('.cf-po-term').each(function(){ var x = $(this).val().trim(); if (x) terms.push(x); });
             var $b = $(this).prop('disabled', true).text('Processing...');
             $.ajax({ type: 'POST', url: '../procurement/raisepobulk', dataType: 'json',
@@ -1238,6 +1247,7 @@ function _cfShowRaiseWo(r){
         if (r.lead_days != null) $('#cf-wo-dur').val(r.lead_days + ' days').prop('readonly', true).attr('title', 'Lead Time. ' + lk).css(g).closest('div').find('label').text('Lead Time');
         if (r.credit_days != null) $('#cf-wo-credit').val(r.credit_days).prop('readonly', true).attr('title', lk).css(g); })();
     $('#cf-wo-rate').val(+r.rate || 0);
+    if (r.lot_qty) $('#cf-wo-rate').prop('readonly', true).attr('title', 'Rate. From Project Resources - change it there').css('background', '#eef1f5');   // user 2026-12-20
     var woNum = function(id){ return +String($(id).val()).replace(/,/g, '') || 0; };
     function woAmt(){ $('#cf-wo-amt').val((woNum('#cf-wo-qty') * woNum('#cf-wo-rate')).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); }
     woAmt();
@@ -1348,7 +1358,7 @@ function _cfShowResDials(d, r){
     }
     var none = d.kind === 'subcon' ? 'No work order yet.' : d.kind === 'goods' ? 'No PO yet.' : 'No orders for this resource type yet.';
     var proc = P.qty > 0;
-    var top = panel('Average Unit Price', { t: P.est_price > 0 ? +P.est_price : null, a: proc ? +P.price : null, lowGood: true, u: '', dp: 2, lo: 'Low', hi: 'High', tl: 'Estimate', al: 'Weighted average' }, P.rows, none)
+    var top = panel('Average Unit Price', { t: P.est_price > 0 ? +P.est_price : null, a: proc ? +P.price : null, lowGood: true, u: '', dp: 2, lo: 'Low', hi: 'High', tl: 'Estimate', al: P.basis === 'received' ? 'Weighted avg (received)' : 'Weighted avg (ordered)' }, P.rows, none)
         + panel('Procured Quantity', { full: P.est_qty > 0 ? +P.est_qty : 0, a: proc ? +P.qty : null, u: unit ? ' ' + unit : '', lo: '0', hi: 'Estimate', tl: 'Estimated quantity', al: 'Procured' }, P.rows, none)
         + panel('Cost', { t: proc && P.est_cost > 0 ? +P.est_cost : null, a: proc ? +P.amount : null, lowGood: true, u: '', dp: 0, lo: 'Saving', hi: 'Overrun', tl: 'Estimate for qty procured', al: 'Actual (avg price x qty)' },
             proc ? ['Estimate: ' + fmt(P.qty) + ' x ' + fmt(P.est_price, 2) + ' = ' + fmt(P.est_cost, 2), 'Actual: ' + fmt(P.qty) + ' x ' + fmt(P.price, 2) + ' = ' + fmt(P.amount, 2)] : [], none);

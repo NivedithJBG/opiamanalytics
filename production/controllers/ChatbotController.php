@@ -174,7 +174,7 @@ class ChatbotController extends Controller
 
         // Resources per WBS id with GRN weighted avg and store indent data
         $resRows = $db->createCommand(
-            "SELECT pern.activity_id, pern.pricing_resourceid, pern.resourcetype_Id AS type_id,
+            "SELECT pern.activity_id, pern.pricing_resourceid, COALESCE((SELECT CASE WHEN LOWER(rt_.Name) REGEXP 'sub.?contract' THEN 4 WHEN LOWER(rt_.Name) LIKE 'material%' OR LOWER(rt_.Name) LIKE 'investment%' THEN 2 WHEN LOWER(rt_.Name) LIKE 'consumable%' THEN 6 WHEN LOWER(rt_.Name) LIKE 'purchased input%' THEN 7 WHEN LOWER(rt_.Name) LIKE 'tool%' THEN 8 END FROM resourcetype rt_ WHERE rt_.ResourceType_Id = pern.resourcetype_Id), pern.resourcetype_Id) AS type_id,
                     pern.rate, pern.quantity AS res_qty, pern.task_ids, pern.resource_Id,
                     COALESCE(pern.display_name, r.Name, rt.Name) AS resource_name,
                     COALESCE(r.Unit, '') AS resource_unit,
@@ -370,7 +370,7 @@ class ChatbotController extends Controller
                     COALESCE(pern.display_name, r.Name, rt.Name) AS resource_name,
                     COALESCE(rt.Name, '') AS type_name,
                     pern.rate, pern.quantity AS res_qty,
-                    pern.resourcetype_Id AS type_id,
+                    COALESCE((SELECT CASE WHEN LOWER(rt_.Name) REGEXP 'sub.?contract' THEN 4 WHEN LOWER(rt_.Name) LIKE 'material%' OR LOWER(rt_.Name) LIKE 'investment%' THEN 2 WHEN LOWER(rt_.Name) LIKE 'consumable%' THEN 6 WHEN LOWER(rt_.Name) LIKE 'purchased input%' THEN 7 WHEN LOWER(rt_.Name) LIKE 'tool%' THEN 8 END FROM resourcetype rt_ WHERE rt_.ResourceType_Id = pern.resourcetype_Id), pern.resourcetype_Id) AS type_id,
                     COALESCE(r.Unit, '') AS unit,
                     grn_cost.actual_unit_cost, grn_cost.grn_qty,
                     si.stock_at_site, pern.task_ids

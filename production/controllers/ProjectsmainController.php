@@ -2623,6 +2623,9 @@ class ProjectsmainController extends Controller
         $db = Yii::$app->db;
         if (!$db->createCommand("SHOW COLUMNS FROM resource_parameters LIKE 'credit_period'")->queryOne())
             $db->createCommand("ALTER TABLE resource_parameters ADD COLUMN credit_period INT NULL")->execute();
+        // Rate entered in Project Resources (user 2026-12-20): the PO / WO rate and the cash-flow rate.
+        if (!$db->createCommand("SHOW COLUMNS FROM resource_parameters LIKE 'order_rate'")->queryOne())
+            $db->createCommand("ALTER TABLE resource_parameters ADD COLUMN order_rate DECIMAL(14,2) NULL")->execute();
     }
 
     private $cfTermsCache = [];
@@ -2657,7 +2660,7 @@ class ProjectsmainController extends Controller
         $rows = $tot > 0 ? $db->createCommand(
             "SELECT pern.resource_Id AS id, MAX(r.Name) AS name, MAX(rt.Name) AS type, SUM(pern.rate * pern.quantity * COALESCE(pe.activity_qty, 0)) AS amt,
                     SUM(pern.quantity * COALESCE(pe.activity_qty, 0)) AS qty, GROUP_CONCAT(DISTINCT pern.activity_id) AS acts,
-                    MAX(rp.lot_size) AS t_lot, MAX(rp.lead_time) AS t_lead, MAX(rp.credit_period) AS t_credit
+                    MAX(rp.lot_size) AS t_lot, MAX(rp.lead_time) AS t_lead, MAX(rp.credit_period) AS t_credit, MAX(rp.order_rate) AS t_rate
              FROM pricing_estimate_resources_new pern
              JOIN resourcetype rt ON rt.ResourceType_Id = pern.resourcetype_Id
              LEFT JOIN pricing_estimate_new pe ON pe.activity_Id = pern.activity_id AND pe.project_Id = pern.project_id AND pe.pricing_status = 0
@@ -2719,7 +2722,8 @@ class ProjectsmainController extends Controller
                 $out['terms'][(int)$r['id']] = ['kind' => $kind ?: ($tn === 'support resources' ? 'support' : 'other'),
                     'lead' => $num2($r['t_lead']) > 0 ? [$num2($r['t_lead']), 'typed', ''] : null,
                     'lot' => (float)$r['t_lot'] > 0 ? [(float)$r['t_lot'], 'typed', ''] : null,
-                    'credit' => $r['t_credit'] !== null && $r['t_credit'] !== '' ? [(int)$r['t_credit'], 'typed', ''] : null, 'orders' => []];
+                    'credit' => $r['t_credit'] !== null && $r['t_credit'] !== '' ? [(int)$r['t_credit'], 'typed', ''] : null,
+                    'rate' => (float)$r['t_rate'] > 0 ? [(float)$r['t_rate'], 'typed', ''] : null, 'orders' => []];
                 continue;
             }
             $sh = $amt / $tot; $use = []; $T = 0.0;
@@ -2757,6 +2761,9 @@ class ProjectsmainController extends Controller
                     $orders[] = 'WO ' . $w['WO_Number'] . ': ' . number_format($w['value'] / 100000, 2) . ' L (estimate ' . number_format($w['cov'] / 100000, 2) . ' L), ' . ($w['payment_cycle'] ?: '-') . ' bills, ' . ($w['credit_period'] !== null ? (int)$w['credit_period'] . ' days credit' : 'no credit entered');
                 }
             }
+            // Still to be ordered (user 2026-12-20): at the rate entered in Project Resources, else the estimate rate.
+            $fac = (float)$r['t_rate'] > 0 && $price > 0 ? (float)$r['t_rate'] / $price : 1.0;
+            $F['rate'] = (float)$r['t_rate'] > 0 ? [(float)$r['t_rate'], 'typed', ''] : null;
             if (!$F['lead'] && $num($r['t_lead']) > 0) $F['lead'] = [$num($r['t_lead']), 'typed', ''];
             if (!$F['lot'] && (float)$r['t_lot'] > 0) $F['lot'] = [(float)$r['t_lot'], 'typed', ''];
             if (!$F['credit'] && $r['t_credit'] !== null && (int)$r['t_credit'] >= 0 && $r['t_credit'] !== '') $F['credit'] = [(int)$r['t_credit'], 'typed', ''];
@@ -2806,7 +2813,7 @@ class ProjectsmainController extends Controller
             $F = $it['F'];
             $p = $pay($it, $F['credit'] ? $F['credit'][0] : 0, $F['lot'] ? $F['lot'][0] : 0);
             foreach ($p as $k => $v) $P[$k] += $v;
-            $out['terms'][$it['id']] = ['kind' => $it['kind'], 'lead' => $F['lead'], 'lot' => $F['lot'], 'credit' => $F['credit'], 'orders' => $it['orders']];
+            $out['terms'][$it['id']] = ['kind' => $it['kind'], 'lead' => $F['lead'], 'lot' => $F['lot'], 'credit' => $F['credit'], 'rate' => $F['rate'] ?? null, 'orders' => $it['orders']];
         }
         $out['paid'] = $P;
         return $out;
@@ -2822,12 +2829,12 @@ class ProjectsmainController extends Controller
         // Save button (user 2026-12-19): all changed values in one go - items = [{resource_id, field, value}].
         $items = json_decode((string)($_POST['items'] ?? ''), true);
         if (!is_array($items)) $items = [['resource_id' => $_POST['resource_id'] ?? 0, 'field' => $_POST['field'] ?? '', 'value' => $_POST['value'] ?? '']];
-        $cols = ['lead' => 'lead_time', 'lot' => 'lot_size', 'credit' => 'credit_period']; $set = [];
+        $cols = ['lead' => 'lead_time', 'lot' => 'lot_size', 'credit' => 'credit_period', 'rate' => 'order_rate']; $set = [];
         foreach ($items as $it) {
             $rid = (int)($it['resource_id'] ?? 0); $col = $cols[(string)($it['field'] ?? '')] ?? null; $v = trim((string)($it['value'] ?? ''));
             if (!$rid || !$col) continue;
             if ($v !== '' && (!is_numeric($v) || (float)$v < 0)) return ['error' => 'Yes', 'errortext' => 'Enter numbers only (or leave a box empty).'];
-            $set[$rid][$col] = $v === '' ? ($col === 'lot_size' ? 0 : ($col === 'lead_time' ? '' : null)) : ($col === 'credit_period' ? (int)$v : ($col === 'lead_time' ? (string)(float)$v : (float)$v));
+            $set[$rid][$col] = $v === '' ? ($col === 'lot_size' ? 0 : ($col === 'lead_time' ? '' : null)) : ($col === 'credit_period' ? (int)$v : ($col === 'lead_time' ? (string)(float)$v : ($col === 'order_rate' ? round((float)$v, 2) : (float)$v)));
         }
         if (!$set) return ['error' => 'Yes', 'errortext' => 'Nothing to save.'];
         foreach ($set as $rid => $vals) {
@@ -2912,8 +2919,17 @@ class ProjectsmainController extends Controller
                 $pRows[] = 'WO ' . $w['WO_Number'] . ': ' . round($q, 2) . ' @ ' . number_format($a / $q, 2) . ' = ' . number_format($a, 2);
             }
         }
-        $proc = ['est_qty' => round($eQ, 4), 'est_price' => round($eP, 2), 'qty' => round($pQ, 4), 'amount' => round($pA, 2),
-                 'price' => $pQ > 0 ? round($pA / $pQ, 2) : null, 'est_cost' => round($pQ * $eP, 2), 'rows' => $pRows];
+        $avgP = $pQ > 0 ? $pA / $pQ : null; $basis = 'ordered';
+        if ($kind === 'goods') {   // same as the estimate's Actual Rate: weighted on the quantity received (user 2026-12-20)
+            $gr = $db->createCommand(
+                "SELECT SUM(CAST(g.GRN_Quantity AS DECIMAL(15,4)) * por.rate) AS a, SUM(CAST(g.GRN_Quantity AS DECIMAL(15,4))) AS q
+                 FROM goods_received_note g JOIN purchase_order_resources por ON por.order_id = g.GRN_Purchase_Order AND por.resource_id = g.GRN_Item AND por.delete_status = 0
+                 JOIN purchase_orders po ON po.order_id = g.GRN_Purchase_Order AND po.delete_status = 0
+                 WHERE po.project_id = :p AND g.GRN_Item = :r AND COALESCE(g.delete_status, 0) = 0", [':p' => $pid, ':r' => $rid])->queryOne();
+            if ((float)($gr['q'] ?? 0) > 0) { $avgP = (float)$gr['a'] / (float)$gr['q']; $basis = 'received'; }
+        }
+        $proc = ['est_qty' => round($eQ, 4), 'est_price' => round($eP, 2), 'qty' => round($pQ, 4), 'amount' => round($avgP !== null ? $avgP * $pQ : 0, 2), 'basis' => $basis,
+                 'price' => $avgP !== null ? round($avgP, 2) : null, 'est_cost' => round($pQ * $eP, 2), 'rows' => $pRows];
         if ($kind === 'goods') {
             $pos = $db->createCommand(
                 "SELECT po.order_id, po.ordernumber, po.orderdate, po.creditperiod, SUM(por.qnty) AS qty,
@@ -5668,12 +5684,15 @@ class ProjectsmainController extends Controller
             }
             $pd = $pend[$r['resource_id']] ?? null;
             $purchased = $grn[$r['resource_id']] ?? 0.0;
+            $er = $r['rate'];   // estimate rate
+            if (!empty($TM[$r['resource_id']]['rate'])) { $r['rate'] = (float)$TM[$r['resource_id']]['rate'][0]; $r['cost'] = $r['cycle_qty'] * $r['rate']; }
             $rows[] = $r + [
                 'order_pending' => (bool)$pd, 'order_by' => $pd ? $pd['username'] : null, 'can_order' => $pd && (int)$pd['approver_id'] === $me,
                 'lot_size' => isset($TM[$r['resource_id']]['lot']) ? $TM[$r['resource_id']]['lot'][0] : null,
                 'lead_time' => isset($TM[$r['resource_id']]['lead']) ? $TM[$r['resource_id']]['lead'][0] : null,
                 'credit_period' => isset($TM[$r['resource_id']]['credit']) ? $TM[$r['resource_id']]['credit'][0] : null,
                 'terms' => $TM[$r['resource_id']] ?? null,
+                'est_rate' => $r['rate'],
                 'purchased' => $purchased,
                 'remaining' => $purchased - $r['used'],
             ];
@@ -8946,7 +8965,7 @@ class ProjectsmainController extends Controller
 
         // All resources per WBS id — activity-specific store_indents for correct stock
         $resRows = $db->createCommand(
-            "SELECT pern.activity_id, pern.pricing_resourceid, pern.resourcetype_Id AS type_id,
+            "SELECT pern.activity_id, pern.pricing_resourceid, COALESCE((SELECT CASE WHEN LOWER(rt_.Name) REGEXP 'sub.?contract' THEN 4 WHEN LOWER(rt_.Name) LIKE 'material%' OR LOWER(rt_.Name) LIKE 'investment%' THEN 2 WHEN LOWER(rt_.Name) LIKE 'consumable%' THEN 6 WHEN LOWER(rt_.Name) LIKE 'purchased input%' THEN 7 WHEN LOWER(rt_.Name) LIKE 'tool%' THEN 8 END FROM resourcetype rt_ WHERE rt_.ResourceType_Id = pern.resourcetype_Id), pern.resourcetype_Id) AS type_id,
                     pern.rate, pern.quantity AS res_qty, pern.task_ids, pern.resource_Id,
                     grn.actual_unit_cost, grn.grn_qty,
                     si.stock_at_site
@@ -9393,6 +9412,7 @@ class ProjectsmainController extends Controller
                 $tn = strtolower(trim((string)$r['type_name']));
                 if (preg_match('/sub\W*contract/', $tn))      $typeId = 4;
                 elseif (strpos($tn, 'material') === 0)          $typeId = 2;
+                elseif (strpos($tn, 'investment') === 0)        $typeId = 2;   // procured like materials (user 2026-12-20)
                 elseif (strpos($tn, 'consumable') === 0)        $typeId = 6;
                 elseif (strpos($tn, 'purchased input') === 0)   $typeId = 7;
                 elseif (strpos($tn, 'tool') === 0)              $typeId = 8;

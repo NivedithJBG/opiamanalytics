@@ -376,7 +376,7 @@ class ProcurementController extends Controller
 
         // Raised against approved indents (2026-12-17): the rate may be lowered, never above the approved rate.
         $indIds = array_filter(array_map('intval', explode(',', (string)($_POST['indent_ids'] ?? ''))));
-        if ($indIds) {
+        if (false && $indIds) {   // approved indent rate is only indicative (user 2026-12-20) - no cap
             \app\controllers\StorekeeperController::ensureIndentApproval();
             $cap = $db->createCommand('SELECT MIN(approved_rate) FROM store_indents WHERE approved_rate > 0 AND id IN (' . implode(',', $indIds) . ')')->queryScalar();
             if ($cap !== null && $cap !== false) foreach ($resources as $res)
