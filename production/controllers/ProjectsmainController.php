@@ -5692,7 +5692,7 @@ class ProjectsmainController extends Controller
                 'lead_time' => isset($TM[$r['resource_id']]['lead']) ? $TM[$r['resource_id']]['lead'][0] : null,
                 'credit_period' => isset($TM[$r['resource_id']]['credit']) ? $TM[$r['resource_id']]['credit'][0] : null,
                 'terms' => $TM[$r['resource_id']] ?? null,
-                'est_rate' => $r['rate'],
+                'est_rate' => $er,
                 'purchased' => $purchased,
                 'remaining' => $purchased - $r['used'],
             ];
