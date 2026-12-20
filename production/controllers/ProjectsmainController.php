@@ -5698,6 +5698,7 @@ class ProjectsmainController extends Controller
             $pd = $pend[$r['resource_id']] ?? null;
             $purchased = $grn[$r['resource_id']] ?? 0.0;
             $er = $r['rate'];   // estimate rate
+            $ec = $r['cost'];   // cost in the cycle at the estimate rates
             if (!empty($TM[$r['resource_id']]['rate'])) { $r['rate'] = (float)$TM[$r['resource_id']]['rate'][0]; $r['cost'] = $r['cycle_qty'] * $r['rate']; }
             $rows[] = $r + [
                 'order_pending' => (bool)$pd, 'order_by' => $pd ? $pd['username'] : null, 'can_order' => $pd && (int)$pd['approver_id'] === $me,
@@ -5706,6 +5707,7 @@ class ProjectsmainController extends Controller
                 'credit_period' => isset($TM[$r['resource_id']]['credit']) ? $TM[$r['resource_id']]['credit'][0] : null,
                 'terms' => $TM[$r['resource_id']] ?? null,
                 'est_rate' => $er,
+                'est_cost' => $ec,
                 'avg_rate' => isset($avgR[$r['resource_id']]) ? round($avgR[$r['resource_id']][0], 2) : null,
                 'avg_basis' => $avgR[$r['resource_id']][1] ?? null,
                 'purchased' => $purchased,
@@ -5829,7 +5831,7 @@ class ProjectsmainController extends Controller
         $fmt0 = Yii::$app->response->format; $cr = $this->actionCfcycleresources(); Yii::$app->response->format = $fmt0;
         foreach ((array)($cr['resources'] ?? []) as $r) {
             $ri = (int)$r['resource_id']; $q = (float)$r['cycle_qty']; $er = (float)($r['est_rate'] ?? $r['rate']);
-            $t = $q * $er; $x = isset($AR[$ri]) ? $q * $AR[$ri][0] : $t;
+            $t = isset($r['est_cost']) ? (float)$r['est_cost'] : $q * $er; $x = isset($AR[$ri]) ? $q * $AR[$ri][0] : $t;
             if (isset($AR[$ri])) $nAct++;
             $cT += $t; $cA += $x;
             $items[] = ['resource_id' => $ri, 'name' => $r['name'], 'target' => round($t, 2), 'actual' => round($x, 2), 'source' => $AR[$ri][1] ?? 'estimate'];
