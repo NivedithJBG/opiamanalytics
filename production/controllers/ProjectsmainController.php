@@ -5724,6 +5724,7 @@ class ProjectsmainController extends Controller
     //     goods - weighted average PO rate on the quantity received (GRN), else on the POs issued;
     //     sub-contractors - work order value / estimate quantity the work orders cover;
     //     otherwise the rate entered in Project Resources; otherwise the estimate (target) value.
+    //     Support Resources - booked expenses projected over the scheduled days (Resource View), else the target.
     public function actionCfresourcesvalue()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
@@ -5776,11 +5777,28 @@ class ProjectsmainController extends Controller
                 $woV[$r2] = ($woV[$r2] ?? 0) + (float)$w['Total'] * $v / $all; $woE[$r2] = ($woE[$r2] ?? 0) + $cov;
             }
         }
+        // Support Resources (user 2026-12-20): once expenses are booked to the resource's account head, the
+        // actual is the Resource View's actual - the booked rate projected over the scheduled days.
+        $supAct = [];
+        $booked = $db->createCommand(
+            "SELECT DISTINCT r.Resource_Id FROM resources r JOIN (
+                 SELECT account_id FROM voucher WHERE project_id = :p1 AND delete_status = 0
+                 UNION ALL SELECT debitacnt FROM journalvoucher WHERE project_id = :p2 AND delete_status = 0) t ON t.account_id = r.Resource_Acc_Id
+             WHERE r.Resource_Acc_Id > 0", [':p1' => $pid, ':p2' => $pid])->queryColumn();
+        $booked = array_flip(array_map('intval', $booked));
+        if ($booked) {
+            $op = $_POST; $_POST = ['projectid' => $pid];
+            $rvd = json_decode((new \app\controllers\EstimatereportController('estimatereport', Yii::$app))->actionGet(), true) ?: [];
+            $_POST = $op; Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+            foreach ((array)($rvd['resource_view'] ?? []) as $sec) foreach ((array)($sec['items'] ?? []) as $it)
+                if (!empty($it['resource_id']) && isset($booked[(int)$it['resource_id']])) $supAct[(int)$it['resource_id']] = ($supAct[(int)$it['resource_id']] ?? 0) + (float)$it['a_amount'];
+        }
         $target = 0.0; $actual = 0.0; $nAct = 0; $items = [];
         foreach ($res as $rid => $r) {
             $ev = (float)$r['est_val']; $eq = (float)$r['est_qty']; $target += $ev;
             $tn = strtolower(trim((string)$r['type'])); $av = $ev; $src = 'estimate';
-            if (isset($rate[$rid]) && $eq > 0) { $av = $eq * $rate[$rid][0]; $src = $rate[$rid][1]; }
+            if ($tn === 'support resources') { if (isset($supAct[$rid])) { $av = $supAct[$rid]; $src = 'booked'; } }
+            elseif (isset($rate[$rid]) && $eq > 0) { $av = $eq * $rate[$rid][0]; $src = $rate[$rid][1]; }
             elseif (!empty($woE[$rid]) && $ev > 0) { $av = $ev * $woV[$rid] / $woE[$rid]; $src = 'WO'; }
             elseif ((float)$r['entered'] > 0 && $eq > 0 && $tn !== 'support resources') { $av = $eq * (float)$r['entered']; $src = 'entered rate'; }
             if ($src !== 'estimate') $nAct++;

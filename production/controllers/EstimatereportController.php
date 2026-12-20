@@ -212,7 +212,7 @@ class EstimatereportController extends Controller
                 $mult = $r['sched_id'] ? $workDoneQty : ($ohActDays ?: $qty);
                 foreach (($cd['items'] ?? []) as $it) {
                     $k = $rvKey($it['resource_id'] ?? 0, $it['name'] ?? '');
-                    if (!isset($rv[$k])) $rv[$k] = ['name' => $it['name'] ?? '', 'unit' => $it['unit'] ?? '', 'type' => ($it['type_name'] ?? '') ?: 'Other', 'tsort' => 999,
+                    if (!isset($rv[$k])) $rv[$k] = ['resource_id' => (int)($it['resource_id'] ?? 0), 'name' => $it['name'] ?? '', 'unit' => $it['unit'] ?? '', 'type' => ($it['type_name'] ?? '') ?: 'Other', 'tsort' => 999,
                                                      'quantity' => 0.0, 'amount' => 0.0, 'work_done_qty' => 0.0, 'a_amount' => 0.0];
                     $estUC = (float)($it['rate'] ?? 0);
                     $hasAct = isset($it['actual_unit_cost']) && $it['actual_unit_cost'] !== null;
