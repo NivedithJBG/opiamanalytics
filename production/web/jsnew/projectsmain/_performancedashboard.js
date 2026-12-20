@@ -751,6 +751,15 @@ function _cfResourceBarHtml(est, purch, used, stock){
         + '</div>';
 }
 
+// Project Resources bar (user 2026-12-20), like Project Duration: target (right) = total resource cost at the
+// estimate rates; actual (left) = actual rates where there are any (PO / GRN / work order / entered rate),
+// the target value for the rest. Crores.
+function _cfResourceTotalBar(t, a, n){
+    var cr = function(v){ return (+v).toFixed(2) + ' Cr'; };
+    var tc = t / 10000000, ac = Math.abs(a - t) < 1000 ? tc : a / 10000000, g = ac - tc;
+    return _cfDurationBarHtml(tc, ac, 'Target: ' + cr(tc), 'Actual: ' + cr(ac) + (n ? '' : ' (estimate)'), (g > 0 ? '+' : '') + cr(g === 0 ? 0 : g), cr);
+}
+
 // Dial plus its labels row, used by all three VALUE DRIVERS panels.
 function _cfValueDialHtml(target, actual, centerLabel, targetLabel, actualLabel, tipLabel){
     return _cfDurationDialSvg(target, actual, centerLabel, tipLabel)
@@ -772,12 +781,12 @@ function renderCfValueDrivers(){
         procEl.style.flexDirection = 'column';
         procEl.style.justifyContent = 'center';
         procEl.style.flex = '1 1 auto';
-        procEl.innerHTML = _cfResourceBarHtml(0, 0, 0, 0);
+        procEl.innerHTML = _cfResourceTotalBar(0, 0, 0);
         _cfQueueAjax({
             type: 'POST', url: '../projectsmain/cfresourcesvalue', dataType: 'json',
             success: function(d){
                 if (gen !== _cfLoadGen || !d || d.error !== 'No') return;
-                procEl.innerHTML = _cfResourceBarHtml(+d.estimated / 100000, +d.purchased / 100000, +d.used / 100000, +d.stock / 100000);
+                procEl.innerHTML = _cfResourceTotalBar(+d.target || 0, +d.actual || 0, +d.with_actual || 0);
             }
         });
     }

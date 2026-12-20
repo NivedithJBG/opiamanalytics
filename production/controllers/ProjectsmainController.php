@@ -5718,70 +5718,76 @@ class ProjectsmainController extends Controller
         return ['error' => 'No', 'current_cycle' => $w['current_cycle'] ?? 0, 'cycle' => $cyc, 'resources' => $rows];
     }
 
-    // Cashflow, VALUE DRIVERS: Project Resources panel (bar).
-    //   Estimated = value of every resource allocated in the project
-    //               (rate x quantity per unit x activity quantity, project allocation)
-    //   Used      = used quantity (Cost Dashboard consumption x quantity executed) x rate
-    //   Purchased = GRN quantity x rate for goods (materials, consumables, purchased
-    //               inputs, tools); for services (labour, sub-contractors, equipment)
-    //               what is used is what is bought, so purchased = used
-    //   Stock     = purchased - used (goods lying at site)
-    // Values are at each resource's allocated rate, so the three are comparable.
+    // Cashflow, VALUE DRIVERS: Project Resources bar (user 2026-12-20).
+    //   Target = total resource cost of the project at the estimate rates.
+    //   Actual = each resource's estimated quantity at its actual rate where there is one, else its target:
+    //     goods - weighted average PO rate on the quantity received (GRN), else on the POs issued;
+    //     sub-contractors - work order value / estimate quantity the work orders cover;
+    //     otherwise the rate entered in Project Resources; otherwise the estimate (target) value.
     public function actionCfresourcesvalue()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
         $pid = $this->_cfPid();
         if (!$pid) return ['error' => 'No project selected'];
+        self::ensureResourceTerms();
         $db = Yii::$app->db;
-        // Allocated value and average rate per resource across the project's activities.
         $res = [];
         foreach ($db->createCommand(
-            "SELECT pern.resource_Id AS rid, COALESCE(NULLIF(pern.resourcetype_Id, 0), r.ResourceType_Id) AS type_id,
+            "SELECT pern.resource_Id AS rid, MAX(rt.Name) AS type, MAX(rp.order_rate) AS entered,
                     SUM(pern.rate * pern.quantity * COALESCE(pe.activity_qty, 0)) AS est_val,
                     SUM(pern.quantity * COALESCE(pe.activity_qty, 0)) AS est_qty
              FROM pricing_estimate_resources_new pern
-             LEFT JOIN resources r ON r.Resource_Id = pern.resource_Id
+             LEFT JOIN resourcetype rt ON rt.ResourceType_Id = pern.resourcetype_Id
+             LEFT JOIN resource_parameters rp ON rp.project_id = pern.project_id AND rp.resource_id = pern.resource_Id
              LEFT JOIN pricing_estimate_new pe ON pe.activity_Id = pern.activity_id AND pe.project_Id = pern.project_id AND pe.pricing_status = 0
              WHERE pern.project_id = :p AND pern.pricing_status = 0
-             GROUP BY pern.resource_Id, type_id", [':p' => $pid]
-        )->queryAll() as $r) {
-            $q = (float)$r['est_qty'];
-            $res[(int)$r['rid']] = ['type' => (int)$r['type_id'], 'est' => (float)$r['est_val'], 'rate' => $q > 0 ? (float)$r['est_val'] / $q : 0.0, 'used' => 0.0, 'grn' => 0.0];
-        }
-        // Used quantity per resource: the Cost Dashboard's consumption x quantity executed.
-        $origPost = $_POST;
-        foreach ($db->createCommand("SELECT id FROM scheduleactivities WHERE projectId = :p AND status = 0", [':p' => $pid])->queryColumn() as $sid) {
-            $_POST = ['actid' => (int)$sid];
-            $cd = json_decode($this->actionCostdashboardactivity(), true) ?: [];
-            $done = (float)($cd['last_report_qty'] ?? 0);
-            if ($done <= 0) continue;
-            foreach (($cd['items'] ?? []) as $it) {
-                $rid = (int)($it['resource_id'] ?? 0);
-                if (isset($res[$rid])) $res[$rid]['used'] += (float)($it['actual_consumption'] ?? 0) * $done;
-            }
-        }
-        $_POST = $origPost;
-        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+             GROUP BY pern.resource_Id", [':p' => $pid])->queryAll() as $r)
+            $res[(int)$r['rid']] = $r;
+        // Goods: received basis, else ordered basis.
+        $rate = [];
         foreach ($db->createCommand(
-            "SELECT g.GRN_Item AS rid, SUM(CAST(g.GRN_Quantity AS DECIMAL(15,4))) AS qty
-             FROM goods_received_note g JOIN purchase_orders po ON po.order_id = g.GRN_Purchase_Order
-             WHERE po.project_id = :p AND po.delete_status = 0 GROUP BY g.GRN_Item", [':p' => $pid]
-        )->queryAll() as $g) if (isset($res[(int)$g['rid']])) $res[(int)$g['rid']]['grn'] = (float)$g['qty'];
-        $goods = [2, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 24];   // received on a GRN (materials, purchased inputs, consumables, tools, investments)
-        $est = 0.0; $used = 0.0; $purch = 0.0; $stock = 0.0;
-        foreach ($res as $r) {
-            $est += $r['est'];
-            $u = $r['used'] * $r['rate'];
-            $used += $u;
-            if (in_array($r['type'], $goods, true)) {
-                $p = $r['grn'] * $r['rate'];
-                $purch += $p;
-                $stock += max(0, $p - $u);
-            } else {
-                $purch += $u;
+            "SELECT por.resource_id AS rid, SUM(por.amount) AS a, SUM(por.qnty) AS q FROM purchase_order_resources por JOIN purchase_orders po ON po.order_id = por.order_id
+             WHERE po.project_id = :p AND po.delete_status = 0 AND por.delete_status = 0 GROUP BY por.resource_id", [':p' => $pid])->queryAll() as $x)
+            if ((float)$x['q'] > 0 && (float)$x['a'] > 0) $rate[(int)$x['rid']] = [(float)$x['a'] / (float)$x['q'], 'PO'];
+        foreach ($db->createCommand(
+            "SELECT g.GRN_Item AS rid, SUM(CAST(g.GRN_Quantity AS DECIMAL(15,4)) * por.rate) AS a, SUM(CAST(g.GRN_Quantity AS DECIMAL(15,4))) AS q
+             FROM goods_received_note g JOIN purchase_order_resources por ON por.order_id = g.GRN_Purchase_Order AND por.resource_id = g.GRN_Item AND por.delete_status = 0
+             JOIN purchase_orders po ON po.order_id = g.GRN_Purchase_Order AND po.delete_status = 0
+             WHERE po.project_id = :p AND COALESCE(g.delete_status, 0) = 0 GROUP BY g.GRN_Item", [':p' => $pid])->queryAll() as $x)
+            if ((float)$x['q'] > 0 && (float)$x['a'] > 0) $rate[(int)$x['rid']] = [(float)$x['a'] / (float)$x['q'], 'GRN'];
+        // Sub-contractors: each work order's value shared by its activities' sub-contractors in estimate proportion.
+        $amt = []; $woV = []; $woE = [];
+        foreach ($db->createCommand(
+            "SELECT pern.activity_id, pern.resource_Id AS rid, SUM(pern.rate * pern.quantity * COALESCE(pe.activity_qty, 0)) AS amt
+             FROM pricing_estimate_resources_new pern JOIN resourcetype rt ON rt.ResourceType_Id = pern.resourcetype_Id AND LOWER(rt.Name) LIKE '%contractor%'
+             LEFT JOIN pricing_estimate_new pe ON pe.activity_Id = pern.activity_id AND pe.project_Id = pern.project_id AND pe.pricing_status = 0
+             WHERE pern.project_id = :p AND pern.pricing_status = 0 GROUP BY pern.activity_id, pern.resource_Id", [':p' => $pid])->queryAll() as $x)
+            $amt[(int)$x['activity_id']][(int)$x['rid']] = (float)$x['amt'];
+        foreach ($db->createCommand("SELECT WO_Subject, Total FROM work_order WHERE Project_Id = :p", [':p' => $pid])->queryAll() as $w) {
+            $est = []; $all = 0.0; $aq = 0.0;
+            foreach ((array)json_decode((string)$w['WO_Subject'], true) as $ac) {
+                foreach (($amt[(int)($ac['activity_id'] ?? 0)] ?? []) as $r2 => $v) { $est[$r2] = ($est[$r2] ?? 0) + $v; $all += $v; }
+                foreach ((array)($ac['tasks'] ?? []) as $tk) $aq += (float)($tk['approx_qty'] ?? 0);
+            }
+            if ($all <= 0 || (float)$w['Total'] <= 0) continue;
+            foreach ($est as $r2 => $v) {
+                $r0 = $res[$r2] ?? null; $pr = $r0 && (float)$r0['est_qty'] > 0 ? (float)$r0['est_val'] / (float)$r0['est_qty'] : 0;
+                $cov = (count($est) === 1 && $aq > 0 && $pr > 0) ? min($v, $aq * $pr) : $v;   // a WO for one sub-contractor covers its own quantity
+                $woV[$r2] = ($woV[$r2] ?? 0) + (float)$w['Total'] * $v / $all; $woE[$r2] = ($woE[$r2] ?? 0) + $cov;
             }
         }
-        return ['error' => 'No', 'estimated' => round($est, 2), 'purchased' => round($purch, 2), 'used' => round($used, 2), 'stock' => round($stock, 2)];
+        $target = 0.0; $actual = 0.0; $nAct = 0; $items = [];
+        foreach ($res as $rid => $r) {
+            $ev = (float)$r['est_val']; $eq = (float)$r['est_qty']; $target += $ev;
+            $tn = strtolower(trim((string)$r['type'])); $av = $ev; $src = 'estimate';
+            if (isset($rate[$rid]) && $eq > 0) { $av = $eq * $rate[$rid][0]; $src = $rate[$rid][1]; }
+            elseif (!empty($woE[$rid]) && $ev > 0) { $av = $ev * $woV[$rid] / $woE[$rid]; $src = 'WO'; }
+            elseif ((float)$r['entered'] > 0 && $eq > 0 && $tn !== 'support resources') { $av = $eq * (float)$r['entered']; $src = 'entered rate'; }
+            if ($src !== 'estimate') $nAct++;
+            $actual += $av;
+            $items[] = ['resource_id' => $rid, 'type' => $r['type'], 'target' => round($ev, 2), 'actual' => round($av, 2), 'source' => $src];
+        }
+        return ['error' => 'No', 'target' => round($target, 2), 'actual' => round($actual, 2), 'with_actual' => $nAct, 'resources' => count($res), 'items' => $items];
     }
 
     // Work In Progress popup: the account heads making up the current WIP — each
