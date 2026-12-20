@@ -806,7 +806,7 @@ function renderCfValueDrivers(){
             var el = 0, sd = d.b_start_date && d.b_start_date > '1990' ? new Date(d.b_start_date + 'T00:00:00') : null, now = new Date(); now.setHours(0, 0, 0, 0);
             if (sd) el = Math.max(0, Math.round((now - sd) / 86400000));
             durEl.innerHTML = _cfDurationBarHtml(t, a, 'Target: ' + t + ' d', 'Actual: ' + a + ' d', (a - t >= 0 ? '+' : '') + (a - t) + ' d')
-                + '<div style="font-family:Barlow Condensed,Arial;font-size:13px;color:#1a2540;padding:4px 8px 0;width:100%;box-sizing:border-box;" title="Today - project start date' + (sd ? ' (' + _cfDMonY(d.b_start_date) + ')' : '') + '">Elapsed: <b>' + el + ' d</b> <span style="color:#5a6e8c;">as of ' + _cfDMonY(now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2)) + (sd && el === 0 && sd > now ? ' (starts ' + _cfDMonY(d.b_start_date) + ')' : '') + '</span></div>';
+                + '<div style="font-family:Barlow Condensed,Arial;font-size:13px;color:#1a2540;font-weight:700;padding:4px 8px 0;width:100%;box-sizing:border-box;">Elapsed: ' + el + ' d</div>';
         }
     });
     // Queued right after Project Duration (it takes about 0.1 s on the server;
