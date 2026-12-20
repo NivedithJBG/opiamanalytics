@@ -1003,7 +1003,8 @@ function _cfShowResourcesPopup(d){
     // Rate (user 2026-12-20): entered here, used for the PO / WO and the cash flow; estimate rate in the tooltip.
     function rateCell(r){
         var t = r.terms || {}, typed = t.rate && +t.rate[0] > 0, er = r.est_rate != null ? +r.est_rate : +r.rate;
-        var tip = 'Estimate rate: ' + n2(er) + (typed ? '&#10;Entered rate: ' + n2(r.rate) + ' (difference ' + n2(r.rate - er) + ')' : '&#10;Not changed - estimate rate');
+        var tip = 'Estimate rate: ' + n2(er) + '&#10;Average actual rate: ' + (r.avg_rate != null ? n2(r.avg_rate) + (r.avg_basis === 'received' ? ' (on quantity received)' : ' (on POs issued, nothing received yet)') : 'no orders yet')
+            + (typed ? '&#10;Entered rate: ' + n2(r.rate) : '&#10;Entered rate: not changed - estimate rate');
         if (t.kind === 'support' || (!r.terms && r.type === 'Support Resources')) return '<td title="' + tip + '">' + n2(r.rate) + '</td>';
         return '<td style="padding:2px 4px;"><input type="text" inputmode="decimal" class="cf-term" data-rid="' + r.resource_id + '" data-f="rate" data-v="' + (typed ? +t.rate[0] : er) + '" value="' + (typed ? +t.rate[0] : er) + '" data-est="' + er + '" title="' + tip + '"'
             + ' style="width:86px;text-align:right;border:1px solid #c8d0e0;border-radius:3px;padding:2px 4px;font:700 12px Nunito,Arial,sans-serif;color:' + (typed ? TCOL.typed : '#333') + ' !important;-webkit-text-fill-color:' + (typed ? TCOL.typed : '#333') + ';background:#fff;"></td>';
@@ -1132,7 +1133,7 @@ function _cfShowRaisePo(r){
     $('#cf-po-res').val(r.name || ''); $('#cf-po-unit').val(r.unit || '');
     var _pd = new Date(); $('#cf-po-date').val(_pd.getFullYear() + '-' + ('0' + (_pd.getMonth() + 1)).slice(-2) + '-' + ('0' + _pd.getDate()).slice(-2));
     $('#cf-po-qty').val(Math.round((+(r.lot_qty || r.cycle_qty) || 0) * 1000) / 1000); $('#cf-po-rate').val(+r.rate || 0);
-    if (r.approved_rate > 0) $('#cf-po-rate').closest('div').find('label').append(' <span style="font-weight:400;color:#8a97ad;" title="Approved indent rate - indicative only">(indent ' + (+r.approved_rate).toLocaleString('en-IN', { minimumFractionDigits: 2 }) + ')</span>');
+    // approved indent rate not shown (user 2026-12-20)
     function poAmt(){ var a = (+String($('#cf-po-qty').val()).replace(/,/g, '') || 0) * (+String($('#cf-po-rate').val()).replace(/,/g, '') || 0);
         $('#cf-po-amt').val(a.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); }
     // Lot size, lead time and credit period from Project Resources - not editable here (user 2026-12-20)

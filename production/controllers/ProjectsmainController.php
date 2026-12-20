@@ -5670,6 +5670,19 @@ class ProjectsmainController extends Controller
                  WHERE si.project_id = :pid AND si.approved_by IS NOT NULL AND si.ordered_at IS NULL AND si.resource_id IN ($in)
                  GROUP BY si.resource_id, si.approver_id, u.username", [':pid' => $pid])->queryAll() as $p) $pend[(int)$p['resource_id']] = $p;
         }
+        $avgR = [];
+        if ($ids) {
+            foreach ($db->createCommand(
+                "SELECT por.resource_id, SUM(por.amount) AS a, SUM(por.qnty) AS q FROM purchase_order_resources por JOIN purchase_orders po ON po.order_id = por.order_id
+                 WHERE po.project_id = :pid AND po.delete_status = 0 AND por.delete_status = 0 AND por.resource_id IN ($in) GROUP BY por.resource_id", [':pid' => $pid])->queryAll() as $x)
+                if ((float)$x['q'] > 0) $avgR[(int)$x['resource_id']] = [(float)$x['a'] / (float)$x['q'], 'ordered'];
+            foreach ($db->createCommand(
+                "SELECT g.GRN_Item AS rid, SUM(CAST(g.GRN_Quantity AS DECIMAL(15,4)) * por.rate) AS a, SUM(CAST(g.GRN_Quantity AS DECIMAL(15,4))) AS q
+                 FROM goods_received_note g JOIN purchase_order_resources por ON por.order_id = g.GRN_Purchase_Order AND por.resource_id = g.GRN_Item AND por.delete_status = 0
+                 JOIN purchase_orders po ON po.order_id = g.GRN_Purchase_Order AND po.delete_status = 0
+                 WHERE po.project_id = :pid AND COALESCE(g.delete_status, 0) = 0 AND g.GRN_Item IN ($in) GROUP BY g.GRN_Item", [':pid' => $pid])->queryAll() as $x)
+                if ((float)$x['q'] > 0) $avgR[(int)$x['rid']] = [(float)$x['a'] / (float)$x['q'], 'received'];
+        }
         $me = (int)Yii::$app->user->Id;
         // Lead time / lot size / credit period: actual or typed (_cfTermsModel).
         $fmt0 = Yii::$app->response->format; $this->actionCfbankprojection(); Yii::$app->response->format = $fmt0;
@@ -5693,6 +5706,8 @@ class ProjectsmainController extends Controller
                 'credit_period' => isset($TM[$r['resource_id']]['credit']) ? $TM[$r['resource_id']]['credit'][0] : null,
                 'terms' => $TM[$r['resource_id']] ?? null,
                 'est_rate' => $er,
+                'avg_rate' => isset($avgR[$r['resource_id']]) ? round($avgR[$r['resource_id']][0], 2) : null,
+                'avg_basis' => $avgR[$r['resource_id']][1] ?? null,
                 'purchased' => $purchased,
                 'remaining' => $purchased - $r['used'],
             ];
