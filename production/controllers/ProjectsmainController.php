@@ -2689,6 +2689,7 @@ class ProjectsmainController extends Controller
              LEFT JOIN pricing_estimate_new pe ON pe.activity_Id = pern.activity_id AND pe.project_Id = pern.project_id AND pe.pricing_status = 0
              WHERE pern.project_id = :p AND pern.pricing_status = 0 GROUP BY pern.activity_id, pern.resource_Id", [':p' => $pid])->queryAll() as $x)
             $actAmt[(int)$x['activity_id']][(int)$x['rid']] = (float)$x['amt'];
+        $priceOf = []; foreach ($rows as $r0) if ((float)$r0['qty'] > 0) $priceOf[(int)$r0['id']] = (float)$r0['amt'] / (float)$r0['qty'];
         $wos = [];
         foreach ($db->createCommand("SELECT WO_Id, WO_Number, Duration, payment_cycle, credit_period, WO_Subject, Total, start_date, Date_requested FROM work_order WHERE Project_Id = :p ORDER BY Date_requested, WO_Id", [':p' => $pid])->queryAll() as $x) {
             // A WO covers the estimate value of its activities' sub-contract work (cov) and costs its own
@@ -2698,6 +2699,9 @@ class ProjectsmainController extends Controller
                 $aid = (int)($ac['activity_id'] ?? 0);
                 foreach (($actAmt[$aid] ?? []) as $rid => $v) { $est[$rid] = ($est[$rid] ?? 0) + $v; $all += $v; }
             }
+            // A WO raised from Project Resources for one sub-contractor covers its own quantity (the lot size, user 2026-12-20).
+            $aq = 0.0; foreach ((array)json_decode((string)$x['WO_Subject'], true) as $ac) foreach ((array)($ac['tasks'] ?? []) as $tk) $aq += (float)($tk['approx_qty'] ?? 0);
+            if ($all > 0 && count($est) === 1 && $aq > 0) { $rid = key($est); $pr = $priceOf[$rid] ?? 0; if ($pr > 0) { $wos[$rid][] = $x + ['cov' => min($est[$rid], $aq * $pr), 'value' => (float)$x['Total']]; continue; } }
             if ($all > 0) foreach ($est as $rid => $v) $wos[$rid][] = $x + ['cov' => $v, 'value' => (float)$x['Total'] * $v / $all];
         }
         $fixed = array_fill(0, $n, 0.0);
@@ -2708,7 +2712,7 @@ class ProjectsmainController extends Controller
         $base = array_fill(0, $n, 0.0); $items = []; $shareT = 0.0;
         foreach ($rows as $r) {
             $tn = strtolower(trim((string)$r['type']));
-            $kind = in_array($tn, ['materials', 'purchased inputs', 'consumables', 'investments'], true) ? 'goods' : (strpos($tn, 'contractor') !== false ? 'subcon' : '');
+            $kind = in_array($tn, ['materials', 'purchased inputs', 'consumables', 'investments'], true) ? 'goods' : (strpos($tn, 'contractor') !== false ? 'subcon' : ($tn === 'direct labour' ? 'labour' : ''));
             $amt = (float)$r['amt']; $qty = (float)$r['qty'];
             if (!$kind || $amt <= 0) {   // other types (user 2026-12-19): typed values shown and editable, paid as incurred
                 $num2 = function($v) { return preg_match('/(\d+(\.\d+)?)/', (string)$v, $m) ? (float)$m[1] : 0.0; };
@@ -2740,9 +2744,6 @@ class ProjectsmainController extends Controller
                     $fac = $rate / $price;
                     $orders[] = 'PO ' . $p['ordernumber'] . ': ' . round((float)$p['qty'], 2) . ' ordered @ ' . round($rate, 2) . ', ' . round((float)$p['recd'], 2) . ' received, ' . (int)$p['creditperiod'] . ' days credit';
                 }
-                $p = end($pos[$rid]); $ref = 'PO ' . $p['ordernumber'];
-                if ($num($p['Period']) > 0) $F['lead'] = [$num($p['Period']), 'actual', $ref];
-                if ((int)$p['creditperiod'] > 0) $F['credit'] = [(int)$p['creditperiod'], 'actual', $ref];
             }
             if ($kind === 'subcon' && !empty($wos[$rid])) {
                 foreach ($wos[$rid] as $w) {
@@ -2755,9 +2756,6 @@ class ProjectsmainController extends Controller
                     }
                     $orders[] = 'WO ' . $w['WO_Number'] . ': ' . number_format($w['value'] / 100000, 2) . ' L (estimate ' . number_format($w['cov'] / 100000, 2) . ' L), ' . ($w['payment_cycle'] ?: '-') . ' bills, ' . ($w['credit_period'] !== null ? (int)$w['credit_period'] . ' days credit' : 'no credit entered');
                 }
-                $w = end($wos[$rid]); $ref = 'WO ' . $w['WO_Number'];
-                if ($num($w['Duration']) > 0) $F['lead'] = [$num($w['Duration']), 'actual', $ref];
-                if ($w['credit_period'] !== null && $w['credit_period'] !== '') $F['credit'] = [(int)$w['credit_period'], 'actual', $ref];
             }
             if (!$F['lead'] && $num($r['t_lead']) > 0) $F['lead'] = [$num($r['t_lead']), 'typed', ''];
             if (!$F['lot'] && (float)$r['t_lot'] > 0) $F['lot'] = [(float)$r['t_lot'], 'typed', ''];

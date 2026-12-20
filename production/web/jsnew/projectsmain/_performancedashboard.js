@@ -1054,7 +1054,7 @@ function _cfShowResourcesPopup(d){
         + '<tfoot><tr><td colspan="6" style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">Total</td><td style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">' + n2(total) + '</td><td colspan="' + (NC - 7) + '" style="border-top:2px solid #4a4f57;"></td></tr></tfoot>'
         + '</table></div>'
         + '<div style="flex:none;padding:6px 12px 8px;font-size:11px;color:#5a6e8c;display:flex;gap:14px;align-items:center;"><b style="color:#081142;">Lead Time / Lot Size / Credit Period:</b>'
-        + '<span><b style="color:' + TCOL.actual + ';">&#9632; Actual</b> (PO / work order)</span><span><b style="color:' + TCOL.typed + ';">&#9632; Typed</b></span>'
+        + '<span>Enter all three before ordering - the PO / work order is raised with these values</span>'
         + '<span style="margin-left:auto;"><button type="button" id="cf-rescycle-save" disabled title="Save the changed values and re-work the cash flow" style="background:#2ba899;color:#fff;border:none;border-radius:14px;padding:5px 22px;min-width:80px;font-size:12px;font-weight:700;cursor:pointer;opacity:.45;">Save</button></span></div>'
         + '</div>';
     $('body').append(html);
@@ -1123,10 +1123,15 @@ function _cfShowRaisePo(r){
     $('#cf-po-shipto').val($('#cf-shared-name').text() || '');
     $('#cf-po-res').val(r.name || ''); $('#cf-po-unit').val(r.unit || '');
     var _pd = new Date(); $('#cf-po-date').val(_pd.getFullYear() + '-' + ('0' + (_pd.getMonth() + 1)).slice(-2) + '-' + ('0' + _pd.getDate()).slice(-2));
-    $('#cf-po-qty').val(Math.round((+r.cycle_qty || 0) * 1000) / 1000); $('#cf-po-rate').val(r.approved_rate > 0 ? r.approved_rate : (+r.rate || 0));
+    $('#cf-po-qty').val(Math.round((+(r.lot_qty || r.cycle_qty) || 0) * 1000) / 1000); $('#cf-po-rate').val(r.approved_rate > 0 ? r.approved_rate : (+r.rate || 0));
     if (r.approved_rate > 0) $('#cf-po-rate').attr('title', 'Approved rate ' + r.approved_rate + ' - can be lowered, not raised').closest('div').find('label').append(' <span style="font-weight:400;color:#8a97ad;">(max ' + (+r.approved_rate).toLocaleString('en-IN', { minimumFractionDigits: 2 }) + ')</span>');
     function poAmt(){ var a = (+String($('#cf-po-qty').val()).replace(/,/g, '') || 0) * (+String($('#cf-po-rate').val()).replace(/,/g, '') || 0);
         $('#cf-po-amt').val(a.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); }
+    // Lot size, lead time and credit period from Project Resources - not editable here (user 2026-12-20)
+    var lockT = 'From Project Resources - change it there';
+    if (r.lot_qty) $('#cf-po-qty').prop('readonly', true).attr('title', 'Lot Size. ' + lockT).css('background', '#eef1f5');
+    if (r.lead_days != null) $('#cf-po-lead').val(r.lead_days + ' days').prop('readonly', true).attr('title', lockT).css('background', '#eef1f5');
+    if (r.credit_days != null) $('#cf-po-credit').val(r.credit_days).prop('readonly', true).attr('title', lockT).css('background', '#eef1f5');
     poAmt();
     $(win).on('input', '#cf-po-qty, #cf-po-rate', function(){ this.value = this.value.replace(/[^0-9.]/g, ''); poAmt(); });
     $.when(
@@ -1140,9 +1145,6 @@ function _cfShowRaisePo(r){
         if (s.error === 'No' && s.data) {
             var d = s.data;
             if (d.vendor_id) $('#cf-po-vendor').val(d.vendor_id);
-            if (d.credit_period) $('#cf-po-credit').val(d.credit_period);
-            else if (r.terms && r.terms.credit) $('#cf-po-credit').val(r.terms.credit[0]);   // Project Resources value
-            if (d.lead_time) $('#cf-po-lead').val(d.lead_time);
             if (d.ship_to && d.ship_to.trim()) $('#cf-po-shipto').val(d.ship_to.trim());
             try { var t = JSON.parse(d.terms || '[]'); if (t && t.length) $('#cf-po-terms').html(t.map(_cfTermRow).join('')); } catch (e) {}
         }
@@ -1221,7 +1223,6 @@ function _cfShowRaiseWo(r){
         + '<button type="button" id="cf-wo-save" style="background:#072c47;color:#fff;border:none;border-radius:20px;padding:6px 24px;font-size:13px;font-weight:600;cursor:pointer;">Raise WO</button>';
     var win = _cfOrderPopupShell('cf-po-popup', 'Raise Work Order', body, foot);
     // Start from the Project Resources values (typed / earlier orders) - change to what is agreed.
-    if (r.terms && r.terms.credit) $('#cf-wo-credit').val(r.terms.credit[0]);
     win.style.width = '540px';
     // Unit, quantity (this cycle) and rate of the resource; Amount = Qnty x Rate.
     var _wd = new Date(); $('#cf-wo-date').val(_wd.getFullYear() + '-' + ('0' + (_wd.getMonth() + 1)).slice(-2) + '-' + ('0' + _wd.getDate()).slice(-2));
@@ -1231,7 +1232,12 @@ function _cfShowRaiseWo(r){
     $(win).on('input', '#cf-wo-act', function(){ woGrow(this); });
     woGrow(document.getElementById('cf-wo-act'));
     $('#cf-wo-unit').val(r.unit || '');
-    $('#cf-wo-qty').val(Math.round((+r.cycle_qty || 0) * 1000) / 1000); $('#cf-wo-rate').val(+r.rate || 0);
+    $('#cf-wo-qty').val(Math.round((+(r.lot_qty || r.cycle_qty) || 0) * 1000) / 1000);
+    (function(){ var lk = 'From Project Resources - change it there', g = { background: '#eef1f5' };   // user 2026-12-20
+        if (r.lot_qty) $('#cf-wo-qty').prop('readonly', true).attr('title', 'Lot Size. ' + lk).css(g);
+        if (r.lead_days != null) $('#cf-wo-dur').val(r.lead_days + ' days').prop('readonly', true).attr('title', 'Lead Time. ' + lk).css(g).closest('div').find('label').text('Lead Time');
+        if (r.credit_days != null) $('#cf-wo-credit').val(r.credit_days).prop('readonly', true).attr('title', lk).css(g); })();
+    $('#cf-wo-rate').val(+r.rate || 0);
     var woNum = function(id){ return +String($(id).val()).replace(/,/g, '') || 0; };
     function woAmt(){ $('#cf-wo-amt').val((woNum('#cf-wo-qty') * woNum('#cf-wo-rate')).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })); }
     woAmt();
@@ -1377,6 +1383,14 @@ $(document).on('click', '.cf-res-order', function(e){
     e.stopPropagation();
     var r = (window._cfResRows || [])[+$(this).data('i')];
     if (!r) return;
+    var isOrd = CF_PO_TYPES.indexOf(r.type) !== -1 || /sub\W*contract/i.test(r.type || '');
+    if (isOrd) {   // user 2026-12-20: lead time, lot size and credit period are entered (and saved) before ordering
+        var tt = r.terms || {}, ok = tt.lead && +tt.lead[0] > 0 && tt.lot && +tt.lot[0] > 0 && tt.credit && tt.credit[0] !== null;
+        var dirty = $('#cf-rescycle-win .cf-term[data-rid="' + r.resource_id + '"]').filter(function(){ return _cfTermNorm(this.value) !== _cfTermNorm(this.getAttribute('data-v')); }).length;
+        if (dirty) { alert('Save the Lead Time, Lot Size and Credit Period of ' + r.name + ' before ordering.'); return; }
+        if (!ok) { alert('Enter the Lead Time, Lot Size and Credit Period of ' + r.name + ' and Save before ordering.'); return; }
+        r = $.extend({}, r, { lot_qty: +tt.lot[0], lead_days: +tt.lead[0], credit_days: +tt.credit[0] });
+    }
     if (CF_PO_TYPES.indexOf(r.type) !== -1) {
         var $btn = $(this);
         // Approved indents first (user 2026-12-14): the PO is raised against them.
