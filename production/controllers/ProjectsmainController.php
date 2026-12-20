@@ -5718,9 +5718,9 @@ class ProjectsmainController extends Controller
         return ['error' => 'No', 'current_cycle' => $w['current_cycle'] ?? 0, 'cycle' => $cyc, 'resources' => $rows];
     }
 
-    // Cashflow, VALUE DRIVERS: Project Resources bar (user 2026-12-20).
-    //   Target = total resource cost of the project at the estimate rates.
-    //   Actual = each resource's estimated quantity at its actual rate where there is one, else its target:
+    // Cashflow, VALUE DRIVERS: Project Resources bar (user 2026-12-20) - resource cost cumulated cycle-wise up to
+    // the current cycle (target at the estimate rates; actual at the actual rates where there are any).
+    //   Actual rate of a resource:
     //     goods - weighted average PO rate on the quantity received (GRN), else on the POs issued;
     //     sub-contractors - work order value / estimate quantity the work orders cover;
     //     otherwise the rate entered in Project Resources; otherwise the estimate (target) value.
@@ -5779,7 +5779,7 @@ class ProjectsmainController extends Controller
         }
         // Support Resources (user 2026-12-20): once expenses are booked to the resource's account head, the
         // actual is the Resource View's actual - the booked rate projected over the scheduled days.
-        $supAct = [];
+        $supAct = []; $supRate = [];
         $booked = $db->createCommand(
             "SELECT DISTINCT r.Resource_Id FROM resources r JOIN (
                  SELECT account_id FROM voucher WHERE project_id = :p1 AND delete_status = 0
@@ -5791,21 +5791,52 @@ class ProjectsmainController extends Controller
             $rvd = json_decode((new \app\controllers\EstimatereportController('estimatereport', Yii::$app))->actionGet(), true) ?: [];
             $_POST = $op; Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
             foreach ((array)($rvd['resource_view'] ?? []) as $sec) foreach ((array)($sec['items'] ?? []) as $it)
-                if (!empty($it['resource_id']) && isset($booked[(int)$it['resource_id']])) $supAct[(int)$it['resource_id']] = ($supAct[(int)$it['resource_id']] ?? 0) + (float)$it['a_amount'];
+                if (!empty($it['resource_id']) && isset($booked[(int)$it['resource_id']])) { $supAct[(int)$it['resource_id']] = ($supAct[(int)$it['resource_id']] ?? 0) + (float)$it['a_amount']; $supRate[(int)$it['resource_id']] = (float)$it['actual_rate']; }
         }
-        $target = 0.0; $actual = 0.0; $nAct = 0; $items = [];
+        // Actual rate per resource (null = none yet: the estimate rate is used).
+        $AR = [];
         foreach ($res as $rid => $r) {
-            $ev = (float)$r['est_val']; $eq = (float)$r['est_qty']; $target += $ev;
-            $tn = strtolower(trim((string)$r['type'])); $av = $ev; $src = 'estimate';
-            if ($tn === 'support resources') { if (isset($supAct[$rid])) { $av = $supAct[$rid]; $src = 'booked'; } }
-            elseif (isset($rate[$rid]) && $eq > 0) { $av = $eq * $rate[$rid][0]; $src = $rate[$rid][1]; }
-            elseif (!empty($woE[$rid]) && $ev > 0) { $av = $ev * $woV[$rid] / $woE[$rid]; $src = 'WO'; }
-            elseif ((float)$r['entered'] > 0 && $eq > 0 && $tn !== 'support resources') { $av = $eq * (float)$r['entered']; $src = 'entered rate'; }
-            if ($src !== 'estimate') $nAct++;
-            $actual += $av;
-            $items[] = ['resource_id' => $rid, 'type' => $r['type'], 'target' => round($ev, 2), 'actual' => round($av, 2), 'source' => $src];
+            $tn = strtolower(trim((string)$r['type'])); $eq = (float)$r['est_qty']; $ev = (float)$r['est_val'];
+            if ($tn === 'support resources') { if (isset($supRate[$rid])) $AR[$rid] = [$supRate[$rid], 'booked']; }
+            elseif (isset($rate[$rid])) $AR[$rid] = $rate[$rid];
+            elseif (!empty($woE[$rid]) && $ev > 0 && $eq > 0) $AR[$rid] = [$ev / $eq * $woV[$rid] / $woE[$rid], 'WO'];
+            elseif ((float)$r['entered'] > 0) $AR[$rid] = [(float)$r['entered'], 'entered rate'];
         }
-        return ['error' => 'No', 'target' => round($target, 2), 'actual' => round($actual, 2), 'with_actual' => $nAct, 'resources' => count($res), 'items' => $items];
+        // Cycle-wise and cumulative up to the current cycle (user 2026-12-20):
+        //  completed cycles (up to the last client receipt): work done in them - target = done x planned
+        //  consumption x estimate rate, actual = done x actual consumption x actual rate;
+        //  current cycle: its quantity (Project Resources popup) - target at the estimate rate, actual at the actual rate.
+        $pT = 0.0; $pA = 0.0;
+        $rc = self::cfClientReceipts($pid);
+        $cut = $rc ? substr($rc[count($rc) - 1]['date'], 0, 10) : null;
+        if ($cut) {
+            $done = $db->createCommand(
+                "SELECT l.activity_id, SUM(l.currentqty) AS q FROM schedule_progress_report_log l JOIN scheduleactivities s ON s.id = l.activity_id
+                 WHERE s.projectId = :p AND l.report_date <= :c AND l.currentqty > 0 GROUP BY l.activity_id", [':p' => $pid, ':c' => $cut])->queryAll(\PDO::FETCH_KEY_PAIR);
+            $op = $_POST;
+            foreach ($done as $sid => $q) {
+                $_POST = ['actid' => (int)$sid];
+                $cd = json_decode($this->actionCostdashboardactivity(), true) ?: [];
+                foreach (($cd['items'] ?? []) as $it) {
+                    $er = (float)$it['rate']; $ri = (int)($it['resource_id'] ?? 0);
+                    $pT += (float)$q * (float)($it['planned_consumption'] ?? 0) * $er;
+                    $pA += (float)$q * (float)($it['actual_consumption'] ?? $it['planned_consumption'] ?? 0) * (isset($AR[$ri]) ? $AR[$ri][0] : $er);
+                }
+            }
+            $_POST = $op; Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        }
+        $cT = 0.0; $cA = 0.0; $nAct = 0; $items = [];
+        $fmt0 = Yii::$app->response->format; $cr = $this->actionCfcycleresources(); Yii::$app->response->format = $fmt0;
+        foreach ((array)($cr['resources'] ?? []) as $r) {
+            $ri = (int)$r['resource_id']; $q = (float)$r['cycle_qty']; $er = (float)($r['est_rate'] ?? $r['rate']);
+            $t = $q * $er; $x = isset($AR[$ri]) ? $q * $AR[$ri][0] : $t;
+            if (isset($AR[$ri])) $nAct++;
+            $cT += $t; $cA += $x;
+            $items[] = ['resource_id' => $ri, 'name' => $r['name'], 'target' => round($t, 2), 'actual' => round($x, 2), 'source' => $AR[$ri][1] ?? 'estimate'];
+        }
+        return ['error' => 'No', 'current_cycle' => (int)($cr['current_cycle'] ?? 0), 'completed_cycles' => count($rc),
+                'target' => round($pT + $cT, 2), 'actual' => round($pA + $cA, 2), 'with_actual' => $nAct,
+                'completed_target' => round($pT, 2), 'completed_actual' => round($pA, 2), 'current_target' => round($cT, 2), 'current_actual' => round($cA, 2), 'items' => $items];
     }
 
     // Work In Progress popup: the account heads making up the current WIP — each

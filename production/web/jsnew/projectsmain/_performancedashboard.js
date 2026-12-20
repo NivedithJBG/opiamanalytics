@@ -754,10 +754,12 @@ function _cfResourceBarHtml(est, purch, used, stock){
 // Project Resources bar (user 2026-12-20), like Project Duration: target (right) = total resource cost at the
 // estimate rates; actual (left) = actual rates where there are any (PO / GRN / work order / entered rate),
 // the target value for the rest. Crores.
-function _cfResourceTotalBar(t, a, n){
-    var cr = function(v){ return (+v).toFixed(2) + ' Cr'; };
-    var tc = t / 10000000, ac = Math.abs(a - t) < 1000 ? tc : a / 10000000, g = ac - tc;
-    return _cfDurationBarHtml(tc, ac, 'Target: ' + cr(tc), 'Actual: ' + cr(ac) + (n ? '' : ' (estimate)'), (g > 0 ? '+' : '') + cr(g === 0 ? 0 : g), cr);
+// Cumulated cycle-wise up to the current cycle (user 2026-12-20). Lakhs.
+function _cfResourceTotalBar(t, a, n, cyc){
+    var lk = function(v){ return (+v).toFixed(2) + ' L'; };
+    var tc = t / 100000, ac = Math.abs(a - t) < 1000 ? tc : a / 100000, g = ac - tc;
+    var upto = cyc ? ' (to cycle ' + cyc + ')' : '';
+    return _cfDurationBarHtml(tc, ac, 'Target' + upto + ': ' + lk(tc), 'Actual: ' + lk(ac) + (n ? '' : ' (estimate)'), (g > 0 ? '+' : '') + lk(g === 0 ? 0 : g), lk);
 }
 
 // Dial plus its labels row, used by all three VALUE DRIVERS panels.
@@ -781,12 +783,12 @@ function renderCfValueDrivers(){
         procEl.style.flexDirection = 'column';
         procEl.style.justifyContent = 'center';
         procEl.style.flex = '1 1 auto';
-        procEl.innerHTML = _cfResourceTotalBar(0, 0, 0);
+        procEl.innerHTML = _cfResourceTotalBar(0, 0, 0, 0);
         _cfQueueAjax({
             type: 'POST', url: '../projectsmain/cfresourcesvalue', dataType: 'json',
             success: function(d){
                 if (gen !== _cfLoadGen || !d || d.error !== 'No') return;
-                procEl.innerHTML = _cfResourceTotalBar(+d.target || 0, +d.actual || 0, +d.with_actual || 0);
+                procEl.innerHTML = _cfResourceTotalBar(+d.target || 0, +d.actual || 0, +d.with_actual || 0, +d.current_cycle || 0);
             }
         });
     }
