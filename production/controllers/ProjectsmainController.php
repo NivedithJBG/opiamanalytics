@@ -2708,11 +2708,11 @@ class ProjectsmainController extends Controller
         $base = array_fill(0, $n, 0.0); $items = []; $shareT = 0.0;
         foreach ($rows as $r) {
             $tn = strtolower(trim((string)$r['type']));
-            $kind = in_array($tn, ['materials', 'purchased inputs', 'consumables'], true) ? 'goods' : (strpos($tn, 'contractor') !== false ? 'subcon' : '');
+            $kind = in_array($tn, ['materials', 'purchased inputs', 'consumables', 'investments'], true) ? 'goods' : (strpos($tn, 'contractor') !== false ? 'subcon' : '');
             $amt = (float)$r['amt']; $qty = (float)$r['qty'];
             if (!$kind || $amt <= 0) {   // other types (user 2026-12-19): typed values shown and editable, paid as incurred
                 $num2 = function($v) { return preg_match('/(\d+(\.\d+)?)/', (string)$v, $m) ? (float)$m[1] : 0.0; };
-                $out['terms'][(int)$r['id']] = ['kind' => $kind ?: 'other',
+                $out['terms'][(int)$r['id']] = ['kind' => $kind ?: ($tn === 'support resources' ? 'support' : 'other'),
                     'lead' => $num2($r['t_lead']) > 0 ? [$num2($r['t_lead']), 'typed', ''] : null,
                     'lot' => (float)$r['t_lot'] > 0 ? [(float)$r['t_lot'], 'typed', ''] : null,
                     'credit' => $r['t_credit'] !== null && $r['t_credit'] !== '' ? [(int)$r['t_credit'], 'typed', ''] : null, 'orders' => []];
@@ -2861,7 +2861,7 @@ class ProjectsmainController extends Controller
              JOIN resourcetype rt ON rt.ResourceType_Id = pern.resourcetype_Id LEFT JOIN resources r ON r.Resource_Id = pern.resource_Id
              WHERE pern.project_id = :p AND pern.resource_Id = :r AND pern.pricing_status = 0", [':p' => $pid, ':r' => $rid])->queryOne();
         $tn = strtolower(trim((string)($res['type'] ?? '')));
-        $kind = in_array($tn, ['materials', 'purchased inputs', 'consumables'], true) ? 'goods' : (strpos($tn, 'contractor') !== false ? 'subcon' : '');
+        $kind = in_array($tn, ['materials', 'purchased inputs', 'consumables', 'investments'], true) ? 'goods' : (strpos($tn, 'contractor') !== false ? 'subcon' : '');
         $tp = $db->createCommand("SELECT lead_time, lot_size, credit_period FROM resource_parameters WHERE project_id = :p AND resource_id = :r", [':p' => $pid, ':r' => $rid])->queryOne() ?: [];
         $num = function($v) { return preg_match('/(\d+(\.\d+)?)/', (string)$v, $m) ? (float)$m[1] : 0.0; };
         $target = [
@@ -5735,7 +5735,7 @@ class ProjectsmainController extends Controller
              FROM goods_received_note g JOIN purchase_orders po ON po.order_id = g.GRN_Purchase_Order
              WHERE po.project_id = :p AND po.delete_status = 0 GROUP BY g.GRN_Item", [':p' => $pid]
         )->queryAll() as $g) if (isset($res[(int)$g['rid']])) $res[(int)$g['rid']]['grn'] = (float)$g['qty'];
-        $goods = [2, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18];   // received on a GRN (materials, purchased inputs, consumables, tools)
+        $goods = [2, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 24];   // received on a GRN (materials, purchased inputs, consumables, tools, investments)
         $est = 0.0; $used = 0.0; $purch = 0.0; $stock = 0.0;
         foreach ($res as $r) {
             $est += $r['est'];
@@ -6101,7 +6101,7 @@ class ProjectsmainController extends Controller
         $m = 0.0; $sc = 0.0; $tot = 0.0;
         foreach ($rows as $r) {
             $a = (float)$r['amt']; $tot += $a; $n = strtolower(trim($r['t']));
-            if (in_array($n, ['materials', 'purchased inputs', 'consumables'], true)) $m += $a;
+            if (in_array($n, ['materials', 'purchased inputs', 'consumables', 'investments'], true)) $m += $a;
             elseif (strpos($n, 'contractor') !== false) $sc += $a;
         }
         $ohDay = (float)$db->createCommand(
@@ -6116,7 +6116,7 @@ class ProjectsmainController extends Controller
                     COUNT(DISTINCT CASE WHEN COALESCE(rp.lead_time, r.lead_time) > 0 THEN pern.resource_Id END) AS lead,
                     COUNT(DISTINCT CASE WHEN rp.lot_size > 0 THEN pern.resource_Id END) AS lot
              FROM pricing_estimate_resources_new pern
-             JOIN resourcetype rt ON rt.ResourceType_Id = pern.resourcetype_Id AND LOWER(rt.Name) IN ('materials', 'purchased inputs', 'consumables')
+             JOIN resourcetype rt ON rt.ResourceType_Id = pern.resourcetype_Id AND LOWER(rt.Name) IN ('materials', 'purchased inputs', 'consumables', 'investments')
              LEFT JOIN resources r ON r.Resource_Id = pern.resource_Id
              LEFT JOIN resource_parameters rp ON rp.project_id = pern.project_id AND rp.resource_id = pern.resource_Id
              WHERE pern.project_id = :p AND pern.pricing_status = 0", [':p' => $pid])->queryOne();

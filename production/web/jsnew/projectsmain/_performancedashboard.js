@@ -1001,7 +1001,8 @@ function _cfShowResourcesPopup(d){
     // Lead time / lot size / credit period (user 2026-12-19): colour = where the value comes from.
     var TCOL = { actual: '#1e8449', typed: '#1565c0' };
     function termCell(r, f){
-        var t = r.terms || { kind: 'other', orders: [] };   // every resource editable (user 2026-12-19)
+        var t = r.terms || { kind: r.type === 'Support Resources' ? 'support' : 'other', orders: [] };   // every resource editable (user 2026-12-19)
+        if (t.kind === 'support') return '<td style="background:#eceff3;color:#9aa3b2;" title="Support Resources: no entry - paid as incurred, the Cost in cycle goes into the cash flow as it is">-</td>';   // user 2026-12-20
         var v = t[f], unit = f === 'lot' ? (t.lot_unit === 'days' ? ' days' : '') : ' days';
         var num = v ? (+v[0]).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '';
         var ord = (t.orders || []).length ? '&#10;Issued orders (each paid on its own terms):&#10;' + t.orders.map(esc).join('&#10;') + '&#10;These values apply to quantities not yet ordered.' : '';
@@ -1079,7 +1080,7 @@ function _cfShowResourcesPopup(d){
 // Order Management > Purchase Orders), one PO for that resource — quantity = this
 // cycle's quantity, rate = estimate rate, until the popup gets its own fields.
 // Other resource types: a placeholder popup for now.
-var CF_PO_TYPES = ['Materials', 'Consumables', 'Purchased Inputs'];
+var CF_PO_TYPES = ['Materials', 'Consumables', 'Purchased Inputs', 'Investments'];   // Investments procured like materials (user 2026-12-20)
 function _cfOrderPopupShell(id, title, body, foot){
     $('#' + id).remove();
     $('body').append('<div id="' + id + '" style="position:fixed;z-index:100700;width:460px;max-width:94vw;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:7px;box-shadow:0 6px 28px rgba(0,0,0,.35);overflow:hidden;font-family:Nunito,Arial,sans-serif;">'
