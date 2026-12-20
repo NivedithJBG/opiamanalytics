@@ -153,7 +153,7 @@ class EstimatereportController extends Controller
             $amount = $qty * $rate;
             foreach ($resByAct[(int)$r['activity_row_id']] ?? [] as $pr) {
                 $k = $rvKey($pr['rid'], $pr['name']);
-                if (!isset($rv[$k])) $rv[$k] = ['name' => $pr['name'], 'unit' => $pr['unit'], 'type' => $pr['tname'], 'tsort' => (int)$pr['tsort'],
+                if (!isset($rv[$k])) $rv[$k] = ['resource_id' => (int)$pr['rid'], 'name' => $pr['name'], 'unit' => $pr['unit'], 'type' => $pr['tname'], 'tsort' => (int)$pr['tsort'],
                                                  'quantity' => 0.0, 'amount' => 0.0, 'work_done_qty' => 0.0, 'a_amount' => 0.0];
                 $rv[$k]['quantity'] += (float)$pr['quantity'] * $qty;
                 $rv[$k]['amount']   += (float)$pr['rate'] * (float)$pr['quantity'] * $qty;
