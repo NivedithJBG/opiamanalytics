@@ -2878,6 +2878,44 @@ class ProjectsmainController extends Controller
             return [null, 'none'];
         };
         $A = ['lead' => [null, 'none', []], 'lot' => [null, 'none', []], 'credit' => [null, 'none', []]];
+        // Unit price / procured quantity / cost (user 2026-12-20).
+        //  Estimate: quantity and unit cost of the project estimate. Procured: goods = PO quantities and
+        //  amounts; sub-contractors = the estimate quantity covered by the work orders, at the WO value.
+        $est = $db->createCommand(
+            "SELECT SUM(pern.quantity * COALESCE(pe.activity_qty, 0)) AS q, SUM(pern.rate * pern.quantity * COALESCE(pe.activity_qty, 0)) AS a
+             FROM pricing_estimate_resources_new pern
+             LEFT JOIN pricing_estimate_new pe ON pe.activity_Id = pern.activity_id AND pe.project_Id = pern.project_id AND pe.pricing_status = 0
+             WHERE pern.project_id = :p AND pern.resource_Id = :r AND pern.pricing_status = 0", [':p' => $pid, ':r' => $rid])->queryOne();
+        $eQ = (float)($est['q'] ?? 0); $eP = $eQ > 0 ? (float)$est['a'] / $eQ : 0.0;
+        $pQ = 0.0; $pA = 0.0; $pRows = [];
+        if ($kind === 'goods') {
+            foreach ($db->createCommand(
+                "SELECT po.ordernumber, SUM(por.qnty) AS q, SUM(por.amount) AS a, MAX(por.rate) AS rate FROM purchase_order_resources por JOIN purchase_orders po ON po.order_id = por.order_id
+                 WHERE po.project_id = :p AND por.resource_id = :r AND po.delete_status = 0 AND por.delete_status = 0
+                 GROUP BY po.order_id, po.ordernumber ORDER BY po.orderdate, po.order_id", [':p' => $pid, ':r' => $rid])->queryAll() as $p) {
+                $q = (float)$p['q']; $a = (float)$p['a'] > 0 ? (float)$p['a'] : $q * (float)$p['rate'];
+                $pQ += $q; $pA += $a;
+                $pRows[] = 'PO ' . $p['ordernumber'] . ': ' . round($q, 2) . ' @ ' . number_format($q > 0 ? $a / $q : 0, 2) . ' = ' . number_format($a, 2);
+            }
+        } elseif ($kind === 'subcon' && $eP > 0) {
+            $amt = [];   // sub-contract estimate value per activity and resource
+            foreach ($db->createCommand(
+                "SELECT pern.activity_id, pern.resource_Id AS rid, SUM(pern.rate * pern.quantity * COALESCE(pe.activity_qty, 0)) AS amt
+                 FROM pricing_estimate_resources_new pern JOIN resourcetype rt ON rt.ResourceType_Id = pern.resourcetype_Id AND LOWER(rt.Name) LIKE '%contractor%'
+                 LEFT JOIN pricing_estimate_new pe ON pe.activity_Id = pern.activity_id AND pe.project_Id = pern.project_id AND pe.pricing_status = 0
+                 WHERE pern.project_id = :p AND pern.pricing_status = 0 GROUP BY pern.activity_id, pern.resource_Id", [':p' => $pid])->queryAll() as $x)
+                $amt[(int)$x['activity_id']][(int)$x['rid']] = (float)$x['amt'];
+            foreach ($db->createCommand("SELECT WO_Number, WO_Subject, Total FROM work_order WHERE Project_Id = :p ORDER BY Date_requested, WO_Id", [':p' => $pid])->queryAll() as $w) {
+                $mine = 0.0; $all = 0.0;
+                foreach ((array)json_decode((string)$w['WO_Subject'], true) as $ac) foreach (($amt[(int)($ac['activity_id'] ?? 0)] ?? []) as $r2 => $v) { $all += $v; if ($r2 === $rid) $mine += $v; }
+                if ($mine <= 0 || $all <= 0) continue;
+                $q = $mine / $eP; $a = (float)$w['Total'] * $mine / $all;
+                $pQ += $q; $pA += $a;
+                $pRows[] = 'WO ' . $w['WO_Number'] . ': ' . round($q, 2) . ' @ ' . number_format($a / $q, 2) . ' = ' . number_format($a, 2);
+            }
+        }
+        $proc = ['est_qty' => round($eQ, 4), 'est_price' => round($eP, 2), 'qty' => round($pQ, 4), 'amount' => round($pA, 2),
+                 'price' => $pQ > 0 ? round($pA / $pQ, 2) : null, 'est_cost' => round($pQ * $eP, 2), 'rows' => $pRows];
         if ($kind === 'goods') {
             $pos = $db->createCommand(
                 "SELECT po.order_id, po.ordernumber, po.orderdate, po.creditperiod, SUM(por.qnty) AS qty,
@@ -2948,7 +2986,7 @@ class ProjectsmainController extends Controller
         }
         $out = [];
         foreach ($A as $f => $a) $out[$f] = ['value' => $a[0], 'status' => $a[1], 'rows' => $a[2] ?? []];
-        return ['error' => 'No', 'name' => $res['name'] ?? '', 'unit' => $res['unit'] ?? '', 'kind' => $kind, 'target' => $target, 'actual' => $out];
+        return ['error' => 'No', 'name' => $res['name'] ?? '', 'unit' => $res['unit'] ?? '', 'kind' => $kind, 'target' => $target, 'actual' => $out, 'proc' => $proc];
     }
     public function actionCfbankprojection()
     {

@@ -1303,48 +1303,63 @@ $(document).on('click', '#cf-rescycle-win .cf-res-row', function(e){
 function _cfShowResDials(d, r){
     $('#cf-resdial-win').remove();
     var esc = function(v){ return $('<div>').text(v == null ? '' : String(v)).html(); };
-    var fmt = function(v){ return (+v).toLocaleString('en-IN', { maximumFractionDigits: 2 }); };
-    var unit = d.unit || r.unit || '';
-    // lowGood: a value below the target is good (lead time, lot size); credit period: higher is good.
-    var D = [
-        { f: 'lead',   title: 'Lead Time',     u: ' days', lowGood: true,  lo: 'Fast', hi: 'Slow' },
-        { f: 'lot',    title: 'Lot Size',      u: unit ? ' ' + unit : '', lowGood: true,  lo: 'Small', hi: 'Large' },
-        { f: 'credit', title: 'Credit Period', u: ' days', lowGood: false, lo: 'Short', hi: 'Long' }
-    ];
-    var GOOD = '#00695C', BAD = '#E65100', GREY = '#c5ccd8';
-    function gauge(t, a, st, x){
+    var fmt = function(v, dp){ return (+v).toLocaleString('en-IN', { minimumFractionDigits: dp || 0, maximumFractionDigits: dp == null ? 2 : dp }); };
+    var unit = d.unit || r.unit || '', P = d.proc || {}, GOOD = '#00695C', BAD = '#E65100', GREY = '#c5ccd8';
+    var T = function(x, y, sz, col, w, txt){ return '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-size="' + sz + '"' + (w ? ' font-weight="700"' : '') + ' fill="' + col + '" font-family="Barlow Condensed,Arial">' + txt + '</text>'; };
+    // g: {t: target (middle of the dial) or full: full-scale value, a: actual, st, lowGood, u, lo, hi, tl, al}
+    function gauge(g){
         var cx = 90, cy = 80, rr = 66, sw = 12;
-        var max = t != null && t > 0 ? t * 2 : (a > 0 ? a * 2 : 1);
-        var f = a == null ? null : Math.max(0, Math.min(1, a / max));
         function pt(fr){ var an = Math.PI * (1 - fr); return [(cx + rr * Math.cos(an)).toFixed(1), (cy - rr * Math.sin(an)).toFixed(1)]; }
-        function arc(f1, f2, col){ var p1 = pt(f1), p2 = pt(f2); return '<path d="M' + p1[0] + ',' + p1[1] + ' A' + rr + ',' + rr + ' 0 0,1 ' + p2[0] + ',' + p2[1] + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '"/>'; }
-        var hasT = t != null && t > 0;
-        var lc = hasT ? (x.lowGood ? GOOD : BAD) : GREY, rc = hasT ? (x.lowGood ? BAD : GOOD) : GREY;
-        var ac = a == null ? '#8a97ad' : st === 'pending' ? '#e67e00' : !hasT ? '#1a2540' : (a === t ? '#1a2540' : ((a < t) === x.lowGood ? '#27ae60' : '#e53935'));
-        var svg = '<svg width="100%" viewBox="0 -8 180 120" preserveAspectRatio="xMidYMin meet" style="display:block;width:100%;height:auto;">' + arc(0, 0.5, lc) + arc(0.5, 1, rc);
-        if (f != null) { var na = Math.PI * (1 - f), nr = rr - 12; svg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + nr * Math.cos(na)).toFixed(1) + '" y2="' + (cy - nr * Math.sin(na)).toFixed(1) + '" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>'; }
+        function arc(f1, f2, col){ if (f2 <= f1) return ''; var p1 = pt(f1), p2 = pt(f2); return '<path d="M' + p1[0] + ',' + p1[1] + ' A' + rr + ',' + rr + ' 0 0,1 ' + p2[0] + ',' + p2[1] + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '"/>'; }
+        var a = g.a, hasT, max, ac, svg = '<svg width="100%" viewBox="0 -8 180 120" preserveAspectRatio="xMidYMin meet" style="display:block;width:100%;height:auto;">';
+        if (g.full != null) {   // full dial = g.full; filled up to the actual
+            hasT = g.full > 0; max = hasT ? g.full : (a > 0 ? a : 1);
+            var ff = a == null ? 0 : Math.min(1, a / max);
+            ac = a == null ? '#8a97ad' : a > max ? '#e53935' : '#1a2540';
+            svg += arc(0, 1, GREY) + arc(0, ff, a > max ? '#e53935' : '#1e88e5');
+        } else {
+            hasT = g.t != null && g.t > 0; max = hasT ? g.t * 2 : (a > 0 ? a * 2 : 1);
+            ac = a == null ? '#8a97ad' : g.st === 'pending' ? '#e67e00' : !hasT ? '#1a2540' : (Math.abs(a - g.t) < 1e-9 ? '#1a2540' : ((a < g.t) === g.lowGood ? '#27ae60' : '#e53935'));
+            svg += arc(0, 0.5, hasT ? (g.lowGood ? GOOD : BAD) : GREY) + arc(0.5, 1, hasT ? (g.lowGood ? BAD : GOOD) : GREY);
+        }
+        if (a != null) { var f = Math.max(0, Math.min(1, a / max)), na = Math.PI * (1 - f), nr = rr - 12; svg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + nr * Math.cos(na)).toFixed(1) + '" y2="' + (cy - nr * Math.sin(na)).toFixed(1) + '" stroke="#333" stroke-width="2.5" stroke-linecap="round"/>'; }
+        var tv = g.full != null ? g.full : g.t;
         svg += '<circle cx="' + cx + '" cy="' + cy + '" r="5" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2" fill="#dce3ef"/>'
-            + '<text x="90" y="54" text-anchor="middle" font-size="8" fill="#5a6e8c" font-family="Barlow Condensed,Arial">Target</text>'
-            + '<text x="90" y="65" text-anchor="middle" font-size="13" font-weight="700" fill="#1a2540" font-family="Barlow Condensed,Arial">' + (hasT ? esc(fmt(t) + x.u) : 'Not entered') + '</text>'
-            + '<text x="90" y="74" text-anchor="middle" font-size="8" fill="#5a6e8c" font-family="Barlow Condensed,Arial">' + (st === 'pending' ? 'Actual (so far)' : st === 'terms' ? 'Actual (PO terms)' : 'Actual') + '</text>'
-            + '<text x="90" y="85" text-anchor="middle" font-size="13" font-weight="700" fill="' + ac + '" font-family="Barlow Condensed,Arial">' + (a == null ? 'No actual yet' : esc(fmt(a) + x.u)) + '</text>'
-            + '<text x="6" y="100" font-size="9" fill="#555" font-family="Barlow Condensed,Arial">' + x.lo + '</text>'
-            + '<text x="174" y="100" text-anchor="end" font-size="9" fill="#555" font-family="Barlow Condensed,Arial">' + x.hi + '</text></svg>';
+            + T(90, 36, 8, '#5a6e8c', 0, g.tl || 'Target') + T(90, 47, 12, '#1a2540', 1, hasT ? esc(fmt(tv, g.dp) + g.u) : 'Not entered')
+            + T(90, 57, 8, '#5a6e8c', 0, g.al || (g.st === 'pending' ? 'Actual (so far)' : g.st === 'terms' ? 'Actual (PO terms)' : 'Actual'))
+            + T(90, 68, 12, ac, 1, a == null ? 'No actual yet' : esc(fmt(a, g.dp) + g.u))
+            + '<text x="6" y="100" font-size="9" fill="#555" font-family="Barlow Condensed,Arial">' + g.lo + '</text>'
+            + '<text x="174" y="100" text-anchor="end" font-size="9" fill="#555" font-family="Barlow Condensed,Arial">' + g.hi + '</text></svg>';
         return svg;
     }
-    var panels = D.map(function(x){
-        var A = (d.actual || {})[x.f] || {}, t = (d.target || {})[x.f], a = A.value == null ? null : +A.value;
-        var list = (A.rows || []).map(function(s){ return '<div style="padding:2px 0;border-top:1px dotted #e0e6f0;">' + esc(s) + '</div>'; }).join('');
+    function panel(title, g, rows, empty){
+        var list = (rows || []).map(function(x){ return '<div style="padding:2px 0;border-top:1px dotted #e0e6f0;">' + esc(x) + '</div>'; }).join('');
         return '<div style="background:#fff;border:1px solid #dde3ef;border-radius:5px;display:flex;flex-direction:column;min-width:0;overflow:hidden;">'
-            + '<div style="font-size:10px;font-weight:700;color:#e8efff;text-transform:uppercase;letter-spacing:.04em;padding:5px 8px;background:#1a2540;">' + x.title + '</div>'
-            + '<div style="padding:4px 6px 0;">' + gauge(t == null ? null : +t, a, A.status, x) + '</div>'
-            + '<div style="flex:1;min-height:0;overflow:auto;max-height:110px;padding:2px 8px 6px;font-size:10.5px;color:#465365;">' + (list || '<div style="color:#9aa3b2;padding:2px 0;">' + (x.f === 'credit' && d.kind === 'subcon' ? 'No work reported yet.' : d.kind === 'subcon' ? 'No work order / work reported yet.' : 'No PO / GRN yet.') + '</div>') + '</div></div>';
+            + '<div style="font-size:10px;font-weight:700;color:#e8efff;text-transform:uppercase;letter-spacing:.04em;padding:5px 8px;background:#1a2540;">' + title + '</div>'
+            + '<div style="padding:4px 6px 0;">' + gauge(g) + '</div>'
+            + '<div style="flex:1;min-height:0;overflow:auto;max-height:90px;padding:2px 8px 6px;font-size:10.5px;color:#465365;">' + (list || '<div style="color:#9aa3b2;padding:2px 0;">' + empty + '</div>') + '</div></div>';
+    }
+    var none = d.kind === 'subcon' ? 'No work order yet.' : d.kind === 'goods' ? 'No PO yet.' : 'No orders for this resource type yet.';
+    var proc = P.qty > 0;
+    var top = panel('Average Unit Price', { t: P.est_price > 0 ? +P.est_price : null, a: proc ? +P.price : null, lowGood: true, u: '', dp: 2, lo: 'Low', hi: 'High', tl: 'Estimate', al: 'Weighted average' }, P.rows, none)
+        + panel('Procured Quantity', { full: P.est_qty > 0 ? +P.est_qty : 0, a: proc ? +P.qty : null, u: unit ? ' ' + unit : '', lo: '0', hi: 'Estimate', tl: 'Estimated quantity', al: 'Procured' }, P.rows, none)
+        + panel('Cost', { t: proc && P.est_cost > 0 ? +P.est_cost : null, a: proc ? +P.amount : null, lowGood: true, u: '', dp: 0, lo: 'Saving', hi: 'Overrun', tl: 'Estimate for qty procured', al: 'Actual (avg price x qty)' },
+            proc ? ['Estimate: ' + fmt(P.qty) + ' x ' + fmt(P.est_price, 2) + ' = ' + fmt(P.est_cost, 2), 'Actual: ' + fmt(P.qty) + ' x ' + fmt(P.price, 2) + ' = ' + fmt(P.amount, 2)] : [], none);
+    var D = [
+        { f: 'lead',   title: 'Average Lead Time',     u: ' days', lowGood: true,  lo: 'Fast', hi: 'Slow' },
+        { f: 'lot',    title: 'Average Lot Size',      u: unit ? ' ' + unit : '', lowGood: true,  lo: 'Small', hi: 'Large' },
+        { f: 'credit', title: 'Average Credit Period', u: ' days', lowGood: false, lo: 'Short', hi: 'Long' }
+    ];
+    var bottom = D.map(function(x){
+        var A = (d.actual || {})[x.f] || {}, t = (d.target || {})[x.f];
+        return panel(x.title, { t: t == null ? null : +t, a: A.value == null ? null : +A.value, st: A.status, lowGood: x.lowGood, u: x.u, lo: x.lo, hi: x.hi }, A.rows,
+            x.f === 'credit' && d.kind === 'subcon' ? 'No work reported yet.' : d.kind === 'subcon' ? 'No work order / work reported yet.' : d.kind === 'goods' ? 'No PO / GRN yet.' : 'No orders for this resource type yet.');
     }).join('');
-    var html = '<div id="cf-resdial-win" style="position:fixed;z-index:100400;left:50%;top:16vh;transform:translateX(-50%);width:640px;max-width:96vw;background:#f0f3fa;border-radius:10px;box-shadow:0 8px 36px rgba(0,0,0,.32);font-family:Nunito,Arial,sans-serif;overflow:hidden;">'
-        + '<div id="cf-resdial-hdr" style="display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#37475a,#26313f);color:#fff;padding:10px 14px;cursor:move;user-select:none;touch-action:none;">'
+    var html = '<div id="cf-resdial-win" style="position:fixed;z-index:100400;left:50%;top:8vh;transform:translateX(-50%);width:660px;max-width:96vw;max-height:88vh;display:flex;flex-direction:column;background:#f0f3fa;border-radius:10px;box-shadow:0 8px 36px rgba(0,0,0,.32);font-family:Nunito,Arial,sans-serif;overflow:hidden;">'
+        + '<div id="cf-resdial-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(135deg,#37475a,#26313f);color:#fff;padding:10px 14px;cursor:move;user-select:none;touch-action:none;">'
         + '<span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Manage Procurement &middot; <span style="text-transform:none;font-weight:500;opacity:.9;">' + esc(d.name || r.name) + '</span></span>'
         + '<button type="button" id="cf-resdial-close" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;line-height:1;">&times;</button></div>'
-        + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;">' + panels + '</div></div>';
+        + '<div style="flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;">' + top + bottom + '</div></div>';
     $('body').append(html);
     var win = document.getElementById('cf-resdial-win'), drag = null;
     function start(x, y){ var b = win.getBoundingClientRect(); win.style.transform = 'none'; win.style.left = b.left + 'px'; win.style.top = b.top + 'px'; drag = { sx: x, sy: y, ox: b.left, oy: b.top }; }
