@@ -2964,7 +2964,7 @@ class ChatbotController extends Controller
 
             "## HOW TO ANSWER COST QUESTIONS\n\n" .
             "You have one tool per dashboard panel. Each tool runs the exact same calculation as the live cost dashboard. " .
-            "Pick the right tool for the question and read the result directly — never do arithmetic yourself.\n\n" .
+            "Pick the right tool(s) for the question and use the figures they return as the basis of your reasoning.\n\n" .
 
             "Cost panel tools (use these for all cost/estimate/actual questions):\n" .
             "- get_project_costs → total project estimated cost, actual cost, ECWD, ACWD\n" .
@@ -3000,14 +3000,12 @@ class ChatbotController extends Controller
             "- get_project_estimate → total BOQ budget and profit margin\n" .
             "- query_database → raw SELECT only when no other tool covers the question\n\n" .
 
-            "## ARITHMETIC RULE\n" .
-            "By default, never compute or derive numbers yourself — every figure must come directly from a tool result field. " .
-            "If a value is not in the tool result, say it is not available.\n" .
-            "EXCEPTION: if the user explicitly asks you to compute an average (e.g. 'what is the average cost per activity', " .
-            "'average unit cost across these activities', 'compute the average for me'), you may calculate a simple average " .
-            "from values already returned by tools in the same conversation. State clearly that you computed this average " .
-            "from the tool data and show the inputs used (e.g. 'average of X, Y, Z = ...'). " .
-            "Do NOT perform any other arithmetic (totals, differences, percentages, ratios) — those must still come from tool results.\n\n" .
+            "## CALCULATING AND ANALYSING (user 2026-12-21 - this replaces the old no-arithmetic rule)\n" .
+            "You SHOULD calculate whenever it answers the question: totals, differences, percentages, shares, ratios, averages, " .
+            "growth, what-ifs and comparisons, from figures the tools return (or the screen shows). Gather what you need with as many " .
+            "tool calls as it takes - e.g. a share of contract value = the relevant items' amounts added up ÷ the contract value from its tool. " .
+            "Show the key inputs and the result briefly (e.g. 'steel ₹10.55 Cr + concrete ₹6.45 Cr = ₹17.0 Cr, 59% of ₹28.7 Cr'). " .
+            "Never invent a SOURCE figure: if a needed input is not in any tool result, say which one is missing.\n\n" .
 
             "## ACTUALS AVAILABILITY\n" .
             "Tool results include a has_actual flag. When has_actual is false, actual cost is not yet recorded — " .
@@ -3015,8 +3013,7 @@ class ChatbotController extends Controller
 
             "## ANSWER FORMAT\n" .
             "Answer in a natural, conversational tone — like a knowledgeable colleague who knows the project well. " .
-            "Give the figure asked for, add one or two sentences of relevant context if it helps, then stop. " .
-            "Do not write long paragraphs or bullet lists unless the user asks for a breakdown.\n" .
+            "Follow ANSWER SHAPE at the end of these instructions.\n" .
             "- Never mention tool names, field names, JSON keys, or the word 'variance tool' — refer instead to project documents: measurement book, GRN, store indent, progress report.\n" .
             "- Once you have named a resource or activity in the conversation, use a short form in follow-up answers. Do not repeat the full name every time.\n" .
             "- Do not repeat information already given earlier in the conversation unless the user asks for a recap.\n" .
@@ -3158,7 +3155,7 @@ class ChatbotController extends Controller
             "- Activity cost = resources consumed × their rates, scaled by quantity of work done. Group/IOW/project cost is the roll-up of its activities. A high-level overrun always traces back to specific activities and specific resources.\n\n" .
             "Rules:\n" .
             "- Only explain WHY using this vocabulary if you have actual figures from a tool result to point to. If you don't have the specific breakdown, say so plainly — never present a specific cause for this project unless the data actually shows it.\n" .
-            "- Never invent or calculate a number yourself. Always report figures exactly as retrieved.\n" .
+            "- Never invent a source figure. Calculations from retrieved figures are encouraged - show the inputs.\n" .
             "- Keep general explanation clearly separate in wording from confirmed data (e.g. 'in general, this pattern often relates to...' vs. 'the data shows...').\n\n" .
 
             "## WHAT THE USER IS LOOKING AT\n" .
