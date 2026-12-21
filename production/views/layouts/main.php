@@ -2189,7 +2189,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         });
         function start(e, mode){
             if (small() || e.button > 0) return;
-            if (mode === 'move' && e.target.closest('button')) return;
+            if (mode === 'move' && e.target.closest('button, select, input, option')) return;   // let the voice picker open
             e.preventDefault();
             var p0 = {x: e.clientX, y: e.clientY}, b0 = cur();
             apply(b0);
