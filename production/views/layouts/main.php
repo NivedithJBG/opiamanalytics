@@ -2564,7 +2564,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             try {
                 var d = JSON.parse(xhr.responseText);
                 if(d.error){ cbConv = false; cbStopWatch(); cbStopFiller(); addMsg('Error: ' + d.error, 'bot'); return; }
-                var reply = d.reply || 'Sorry, something went wrong.';
+                var reply = (d.reply || 'Sorry, something went wrong.').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^#+\s*/gm, '');   // no raw markdown symbols on screen
                 var am = addMsg(reply, 'bot');
                 if(d.cost && d.cost.inr != null){ var cc = document.createElement('div'); cc.className = 'cb-cost'; cc.title = 'Claude cost of this answer (tokens: ' + d.cost.tokens.in + ' in, ' + d.cost.tokens.cr + ' from cache, ' + d.cost.tokens.cw + ' cached, ' + d.cost.tokens.out + ' out; ' + d.cost.tokens.calls + ' calls)'; cc.textContent = 'Cost of this answer: ₹' + Number(d.cost.inr).toFixed(2); am.appendChild(cc); }   // cost per question (user 2026-12-21)
                 msgs.scrollTop = Math.max(0, msgs.scrollTop + am.getBoundingClientRect().top - msgs.getBoundingClientRect().top - 8);   // show the answer from its first line (user 2026-12-21)
