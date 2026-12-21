@@ -2332,7 +2332,8 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                 var d = JSON.parse(xhr.responseText);
                 if(d.error){ addMsg('Error: ' + d.error, 'bot'); return; }
                 var reply = d.reply || 'Sorry, something went wrong.';
-                addMsg(reply, 'bot');
+                var am = addMsg(reply, 'bot');
+                msgs.scrollTop = Math.max(0, msgs.scrollTop + am.getBoundingClientRect().top - msgs.getBoundingClientRect().top - 8);   // show the answer from its first line (user 2026-12-21)
                 if(speakIt) cbSpeak(reply);
                 cbHistory.push({role:'assistant', content:reply});
                 if(cbHistory.length > 20) cbHistory = cbHistory.slice(-20);

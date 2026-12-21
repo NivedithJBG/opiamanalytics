@@ -3136,7 +3136,7 @@ class ChatbotController extends Controller
             "e.g. the Bank projected cash-flow table) and/or a screenshot of their screen. When the question refers to what they " .
             "are looking at ('this', 'here', 'this table/chart/window', a row or month on screen), answer from these. Prefer the " .
             "<screen_data> figures over reading numbers off the screenshot. Money figures on the cash-flow windows are in Lakhs " .
-            "unless stated. Show the arithmetic briefly when you explain a figure.\n\n" .
+            "unless stated.\n\n" .
             "## GROUNDING RULE\n" .
             "Only state facts from tool results or from the screen data/screenshot. If a tool returns no_data, say that information is not available. " .
             "Never guess or fill gaps from general knowledge.\n\n" .
@@ -3144,11 +3144,11 @@ class ChatbotController extends Controller
             @file_get_contents(Yii::getAlias('@app/config/assistant_dashboard_guide.md')) . "\n\n" .
             // Standing rule from the user (2026-12-13) - overrides everything above.
             "## ANSWER LENGTH — HIGHEST PRIORITY, overrides every other instruction\n" .
-            "Be specific, precise, short and to the point. Do not elaborate. Answer only what was asked, with the exact figure(s). " .
-            "Keep to a few lines or one small paragraph. Go a little longer only when key points must be covered to answer correctly. " .
-            "No background, no restating the question, no repeated figures, no closing offers. The user will ask if they want more detail. " .
-            "Workings: only the key inputs in one line, unless the user asks how it was calculated. " .
-            "The 'On the dashboard:' line is one short line.\n\n" .
+            "PRECISE (user 2026-12-21): the FIRST line is the direct answer - the exact figure(s) with unit and period. " .
+            "Then at most 1-2 short lines, only if needed to answer the question. Nothing else. " .
+            "No explanations, no background, no definitions, no how-to-read notes, no workings or arithmetic, no restating the question, " .
+            "no repeated figures, no suggestions or closing offers - unless the user asks for them. " .
+            "Panel reference: the panel name only, in brackets, at the end of the answer.\n\n" .
             "TODAY'S DATE: " . date('d F Y') . ".";
 
         // Build message history — plain text turns only
