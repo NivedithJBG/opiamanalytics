@@ -3326,6 +3326,7 @@ class ChatbotController extends Controller
                 foreach ($content as $block) { if ($block['type'] === 'text') $txt .= ($txt === '' ? '' : "\n") . $block['text']; }
                 if ($txt !== '') {
                     $out = $this->splitSpoken($txt);
+                    $out['reply'] = $this->tightenReply($out['reply'], $apiKey, $usage);
                     $this->updateLogReply($requestSessionId, $out['reply']);
                     $out['cost'] = $this->logUsage($requestSessionId, $message, $usage);
                     return $out;
@@ -3378,6 +3379,39 @@ class ChatbotController extends Controller
     // -----------------------------------------------------------------------
     // Whisper transcription endpoint
     // -----------------------------------------------------------------------
+    /**
+     * Tightening step (user 2026-12-21: answers still too long). An answer over ~45 words that is not a requested list
+     * is shortened by a small fast model to at most two sentences, keeping every figure exactly. Adds ~1 s, only then.
+     */
+    private function tightenReply($reply, $apiKey, &$usage)
+    {
+        $words = str_word_count(preg_replace('/[^\p{L}\p{N} ]+/u', ' ', $reply));
+        if ($words <= 45) return $reply;
+        if (preg_match_all('/^\s*(?:[-•]|\d+[.)])\s+/m', $reply) >= 3 || preg_match_all('/ - ₹/u', $reply) >= 3) return $reply;   // a breakdown list
+        $tag = '';
+        if (preg_match('/\s*(\([^()]*(?:panel|dial|chart)[^()]*\))\s*$/i', $reply, $m)) { $tag = ' ' . $m[1]; $reply = rtrim(substr($reply, 0, -strlen($m[0]))); }
+        $payload = json_encode([
+            'model' => 'claude-haiku-5-5', 'max_tokens' => 300,
+            'system' => 'You shorten answers. Rewrite the text into at most TWO short, plain sentences (about 35 words): the conclusion with its main cause, '
+                      . 'then the best action and its effect if present. Copy every figure, unit and date you keep EXACTLY. Do not add anything new. '
+                      . 'Plain text only. Output only the rewritten answer.',
+            'messages' => [['role' => 'user', 'content' => $reply]],
+        ]);
+        $ch = curl_init('https://api.anthropic.com/v1/messages');
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_POSTFIELDS => $payload, CURLOPT_TIMEOUT => 15,
+            CURLOPT_HTTPHEADER => ['x-api-key: ' . $apiKey, 'anthropic-version: 2023-06-01', 'content-type: application/json']]);
+        $res = curl_exec($ch); curl_close($ch);
+        $d = json_decode((string)$res, true);
+        $short = '';
+        foreach ((array)($d['content'] ?? []) as $b) if (($b['type'] ?? '') === 'text') $short .= $b['text'];
+        $short = trim($short);
+        if ($short === '' || strlen($short) >= strlen($reply)) return $reply . $tag;
+        // Haiku tokens are cheap; added to the log at Sonnet rates would overstate, so they are counted at a fifth.
+        $u = $d['usage'] ?? [];
+        $usage['in'] += (int)round(((int)($u['input_tokens'] ?? 0)) / 5); $usage['out'] += (int)round(((int)($u['output_tokens'] ?? 0)) / 5);
+        return $short . $tag;
+    }
+
     /** Separates the "<<SAY>> ..." spoken line from the on-screen answer (user 2026-12-21). */
     private function splitSpoken($text)
     {
