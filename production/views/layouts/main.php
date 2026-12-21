@@ -1979,6 +1979,7 @@ if($action=='login')
 #cb-voice.on{background:#2ba899;border-color:#2ba899;color:#fff}
 #cb-voice-pick{max-width:118px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:12px;padding:2px 4px;border-radius:4px;cursor:pointer}
 #cb-voice-pick option{color:#222;background:#fff}
+.cb-cost{font-size:10px;color:#999;text-align:right;margin-top:3px}
 #cb-close{background:none;border:none;color:#fff;font-size:26px;cursor:pointer;line-height:1;padding:0 2px;opacity:.8}
 #cb-close:hover{opacity:1}
 
@@ -2365,6 +2366,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                 if(d.error){ addMsg('Error: ' + d.error, 'bot'); return; }
                 var reply = d.reply || 'Sorry, something went wrong.';
                 var am = addMsg(reply, 'bot');
+                if(d.cost && d.cost.inr != null){ var cc = document.createElement('div'); cc.className = 'cb-cost'; cc.title = 'Claude cost of this answer (tokens: ' + d.cost.tokens.in + ' in, ' + d.cost.tokens.cr + ' from cache, ' + d.cost.tokens.cw + ' cached, ' + d.cost.tokens.out + ' out; ' + d.cost.tokens.calls + ' calls)'; cc.textContent = '≈ ₹' + Number(d.cost.inr).toFixed(2); am.appendChild(cc); }   // cost per question (user 2026-12-21)
                 msgs.scrollTop = Math.max(0, msgs.scrollTop + am.getBoundingClientRect().top - msgs.getBoundingClientRect().top - 8);   // show the answer from its first line (user 2026-12-21)
                 if(speakIt) cbSpeak(d.say || reply);   // the conversational spoken line, else the answer
                 cbHistory.push({role:'assistant', content:reply});

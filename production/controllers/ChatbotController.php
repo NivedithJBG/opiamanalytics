@@ -54,6 +54,36 @@ class ChatbotController extends Controller
         } catch (\Exception $e) {}
     }
 
+    /**
+     * Cost log per question (user 2026-12-21): tokens actually billed by Anthropic and the cost.
+     * Sonnet 5.5 rates in USD per million tokens - input 2, cache write (5 min) 2.50, cache read 0.20
+     * (some sources say 0.10 - kept the higher one), output 10. INR at 86 per USD.
+     */
+    const COST_USD_PER_MTOK = ['in' => 2.0, 'cw' => 2.5, 'cr' => 0.2, 'out' => 10.0];
+    const COST_INR_PER_USD  = 86;
+
+    private function logUsage($sessionId, $question, $u)
+    {
+        $r = self::COST_USD_PER_MTOK;
+        $usd = ($u['in'] * $r['in'] + $u['cw'] * $r['cw'] + $u['cr'] * $r['cr'] + $u['out'] * $r['out']) / 1e6;
+        $inr = round($usd * self::COST_INR_PER_USD, 2);
+        try {
+            $db = Yii::$app->db;
+            $db->createCommand("CREATE TABLE IF NOT EXISTS chatbot_usage_log (
+                id INT AUTO_INCREMENT PRIMARY KEY, created_at DATETIME NOT NULL, user_id INT NULL, session_id VARCHAR(32) NULL,
+                question VARCHAR(500) NULL, api_calls INT NOT NULL DEFAULT 0, input_tokens INT NOT NULL DEFAULT 0,
+                cache_write_tokens INT NOT NULL DEFAULT 0, cache_read_tokens INT NOT NULL DEFAULT 0, output_tokens INT NOT NULL DEFAULT 0,
+                cost_usd DECIMAL(10,5) NOT NULL DEFAULT 0, cost_inr DECIMAL(10,2) NOT NULL DEFAULT 0, KEY (created_at))")->execute();
+            $db->createCommand()->insert('chatbot_usage_log', [
+                'created_at' => date('Y-m-d H:i:s'), 'user_id' => Yii::$app->user->isGuest ? null : (int)Yii::$app->user->id,
+                'session_id' => $sessionId, 'question' => mb_substr((string)$question, 0, 500),
+                'api_calls' => $u['calls'], 'input_tokens' => $u['in'], 'cache_write_tokens' => $u['cw'],
+                'cache_read_tokens' => $u['cr'], 'output_tokens' => $u['out'], 'cost_usd' => round($usd, 5), 'cost_inr' => $inr,
+            ])->execute();
+        } catch (\Exception $e) {}
+        return ['inr' => $inr, 'usd' => round($usd, 4), 'tokens' => $u];
+    }
+
     private function updateLogReply($sessionId, $reply)
     {
         try {
@@ -3220,17 +3250,30 @@ class ChatbotController extends Controller
         }
 
         $tools = $this->toolDefinitions();
+        // Prompt caching (user 2026-12-21): the fixed tools + instructions are cached by Anthropic and
+        // re-billed at about a tenth of the price on later calls (5-minute cache, refreshed on every use).
+        if ($tools) $tools[count($tools) - 1]['cache_control'] = ['type' => 'ephemeral'];
+        $systemBlocks = [['type' => 'text', 'text' => $systemPrompt, 'cache_control' => ['type' => 'ephemeral']]];
+        $usage = ['calls' => 0, 'in' => 0, 'cw' => 0, 'cr' => 0, 'out' => 0];
 
         for ($round = 0; $round < 8; $round++) {
+            // Third breakpoint on the newest message, so the next lookup round re-reads this conversation from cache.
+            $msgsOut = $messages;
+            $li = count($msgsOut) - 1;
+            if ($li >= 0) {
+                if (!is_array($msgsOut[$li]['content'])) $msgsOut[$li]['content'] = [['type' => 'text', 'text' => (string)$msgsOut[$li]['content']]];
+                $bi = count($msgsOut[$li]['content']) - 1;
+                if ($bi >= 0) $msgsOut[$li]['content'][$bi]['cache_control'] = ['type' => 'ephemeral'];
+            }
             $payload = json_encode([
                 'model'         => 'claude-sonnet-5-5',
                 'max_tokens'    => 8000,
                 'output_config' => ['effort' => 'medium'],
                 // A declined request is retried server-side on a suitable model.
                 'fallbacks'     => 'default',
-                'system'        => $systemPrompt,
+                'system'        => $systemBlocks,
                 'tools'       => $tools,
-                'messages'    => $messages,
+                'messages'    => $msgsOut,
             ]);
 
             $ch = curl_init('https://api.anthropic.com/v1/messages');
@@ -3259,6 +3302,12 @@ class ChatbotController extends Controller
 
             $stopReason = $data['stop_reason'] ?? '';
             $content    = $data['content']     ?? [];
+            $u = $data['usage'] ?? [];
+            $usage['calls']++;
+            $usage['in']  += (int)($u['input_tokens'] ?? 0);
+            $usage['cw']  += (int)($u['cache_creation_input_tokens'] ?? 0);
+            $usage['cr']  += (int)($u['cache_read_input_tokens'] ?? 0);
+            $usage['out'] += (int)($u['output_tokens'] ?? 0);
 
             if ($stopReason === 'refusal') {
                 return ['reply' => 'Sorry, I can\'t help with that request.'];
@@ -3270,6 +3319,7 @@ class ChatbotController extends Controller
                 if ($txt !== '') {
                     $out = $this->splitSpoken($txt);
                     $this->updateLogReply($requestSessionId, $out['reply']);
+                    $out['cost'] = $this->logUsage($requestSessionId, $message, $usage);
                     return $out;
                 }
                 return ['reply' => 'No response.'];
@@ -3308,7 +3358,7 @@ class ChatbotController extends Controller
             }
 
             foreach ($content as $block) {
-                if ($block['type'] === 'text') return $this->splitSpoken($block['text']);
+                if ($block['type'] === 'text') { $out = $this->splitSpoken($block['text']); $out['cost'] = $this->logUsage($requestSessionId, $message, $usage); return $out; }
             }
             return ['reply' => 'Unexpected response from API.'];
         }
