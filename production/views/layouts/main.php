@@ -2261,6 +2261,34 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             .replace(/\s+/g, ' ').trim();
     }
     function cbAfterSpeak(seq){ if(seq !== cbSpeakSeq) return; if(cbConv) setTimeout(function(){ if(seq === cbSpeakSeq && cbConv) cbListen(); }, 700); }   // wait for Tom's voice to die away
+    /* "Let me check…" (user 2026-12-21): a short spoken filler the moment a spoken question is understood, so the
+       wait for the answer does not feel like silence. Made once per page in Tom's voice, then reused. */
+    var cbFillers = null, cbFillerSrc = null, cbFillerDone = Promise.resolve();
+    function cbOutChain(){
+        var g = cbCtx.createGain(); g.gain.value = 1.8;   // louder (user 2026-12-21), with a limiter so it does not crackle
+        var lim = cbCtx.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15;
+        g.connect(lim); lim.connect(cbCtx.destination); return g;
+    }
+    function cbLoadFillers(){
+        if(cbFillers || !cbAiVoice) return;
+        cbUnlockAudio(); if(!cbCtx) return;
+        cbFillers = [];
+        ['Let me check.', 'One moment.', 'Sure, let me look that up.', 'Okay, checking now.'].forEach(function(p){
+            fetch(speakUrl, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'text=' + encodeURIComponent(p)})
+                .then(function(r){ return r.ok ? r.arrayBuffer() : Promise.reject(); })
+                .then(function(ab){ return new Promise(function(res, rej){ cbCtx.decodeAudioData(ab, res, rej); }); })
+                .then(function(buf){ cbFillers.push(buf); })
+                .catch(function(){});
+        });
+    }
+    function cbPlayFiller(){
+        if(!cbFillers || !cbFillers.length || !cbCtx) return;
+        var s = cbCtx.createBufferSource(); s.buffer = cbFillers[Math.floor(Math.random() * cbFillers.length)];
+        s.connect(cbOutChain());
+        cbFillerDone = new Promise(function(res){ s.onended = function(){ if(cbFillerSrc === s) cbFillerSrc = null; res(); }; });
+        cbFillerSrc = s; s.start(0);
+    }
+    function cbStopFiller(){ if(cbFillerSrc){ try { cbFillerSrc.onended = null; cbFillerSrc.stop(); } catch(e){} cbFillerSrc = null; } cbFillerDone = Promise.resolve(); }
     function cbSpeak(text){
         cbStopVoice();
         var seq = cbSpeakSeq, t = cbSpeechText(text);
@@ -2288,10 +2316,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             return new Promise(function(res){
                 if(seq !== cbSpeakSeq) return res();
                 var s = cbCtx.createBufferSource(); s.buffer = buf;
-                // Louder (user 2026-12-21): gain, then a limiter so loud parts do not crackle.
-                var g = cbCtx.createGain(); g.gain.value = 1.8;
-                var lim = cbCtx.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15;
-                s.connect(g); g.connect(lim); lim.connect(cbCtx.destination);
+                s.connect(cbOutChain());
                 s.onended = function(){ if(cbSrc === s) cbSrc = null; res(); };
                 cbSrc = s; s.start(0); cbLastVoice = 'AI'; cbVoiceBtnState();
             });
@@ -2301,7 +2326,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             if(seq !== cbSpeakSeq) return;
             if(i >= jobs.length){ cbAfterSpeak(seq); return; }
             var k = i++;
-            jobs[k].then(function(buf){ return play(buf); }).then(next)
+            jobs[k].then(function(buf){ return (k === 0 ? cbFillerDone : Promise.resolve()).then(function(){ return play(buf); }); }).then(next)   // the answer waits for "Let me check" to finish
                 .catch(function(){ if(seq === cbSpeakSeq) cbBrowserSpeak(parts.slice(k).join(' '), seq); });
         })();
     }
@@ -2348,7 +2373,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
     }
     function cbListen(){
         if(listening) return;
-        cbStopVoice();
+        cbStopVoice(); cbLoadFillers();
         if(cbAiEars && canRecord) cbRecord();
         else if(recognition){ try { recognition.start(); } catch(e){} }
         else cbConv = false;
@@ -2407,6 +2432,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                 if(j.nokey){ cbAiEars = false; if(recognition){ inp.placeholder = 'Please say that again…'; setTimeout(function(){ inp.placeholder = ph; }, 5000); try { recognition.start(); } catch(e){} } else cbConv = false; return; }
                 var txt = String(j.text || '').trim();
                 if(j.error || !txt){ cbConv = false; inp.placeholder = 'Sorry, I did not catch that - tap the mic and try again'; setTimeout(function(){ inp.placeholder = ph; }, 4000); return; }
+                cbPlayFiller();
                 inp.value = txt; cbSpeakNext = true; sendMsg();
             })
             .catch(function(){ inp.placeholder = ph; cbConv = false; });
@@ -2417,7 +2443,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         else { cbConv = true; inp.blur(); cbListen(); }
     });
     if(!canRecord && !SpeechRecognition){ micBtn.title = 'Voice not supported in this browser'; micBtn.style.opacity = '0.4'; micBtn.style.cursor = 'not-allowed'; }
-    function cbEndConversation(){ cbConv = false; cbStopVoice(); if(cbRec && cbRec._stop) cbRec._stop(true); else if(listening && recognition) recognition.abort(); }
+    function cbEndConversation(){ cbConv = false; cbStopVoice(); cbStopFiller(); if(cbRec && cbRec._stop) cbRec._stop(true); else if(listening && recognition) recognition.abort(); }
     msgs.addEventListener('click', cbEndConversation);
     inp.addEventListener('input', function(){ if(!cbSpeakNext) cbConv = false; });
     document.getElementById('cb-clear').addEventListener('click', cbEndConversation);
@@ -2474,7 +2500,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             }
             try {
                 var d = JSON.parse(xhr.responseText);
-                if(d.error){ cbConv = false; addMsg('Error: ' + d.error, 'bot'); return; }
+                if(d.error){ cbConv = false; cbStopFiller(); addMsg('Error: ' + d.error, 'bot'); return; }
                 var reply = d.reply || 'Sorry, something went wrong.';
                 var am = addMsg(reply, 'bot');
                 if(d.cost && d.cost.inr != null){ var cc = document.createElement('div'); cc.className = 'cb-cost'; cc.title = 'Claude cost of this answer (tokens: ' + d.cost.tokens.in + ' in, ' + d.cost.tokens.cr + ' from cache, ' + d.cost.tokens.cw + ' cached, ' + d.cost.tokens.out + ' out; ' + d.cost.tokens.calls + ' calls)'; cc.textContent = 'Cost of this answer: ₹' + Number(d.cost.inr).toFixed(2); am.appendChild(cc); }   // cost per question (user 2026-12-21)
