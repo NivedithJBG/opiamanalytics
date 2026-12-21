@@ -3149,6 +3149,13 @@ class ChatbotController extends Controller
             "No explanations, no background, no definitions, no how-to-read notes, no workings or arithmetic, no restating the question, " .
             "no repeated figures, no suggestions or closing offers - unless the user asks for them. " .
             "Panel reference: the panel name only, in brackets, at the end of the answer.\n\n" .
+            // Spoken version (user 2026-12-21): Tom talks like a friendly colleague, the screen keeps the exact figures.
+            "## SPOKEN LINE - always\n" .
+            "After the answer, on its own final line, write <<SAY>> followed by what Tom says aloud: the same answer as a friendly, " .
+            "natural spoken sentence or two, like a colleague talking - not reading. Round figures the way people say them " .
+            "(about 4 crore, around 160 lakh, nearly 3 weeks), say dates the way people do (mid-April next year), no symbols, " .
+            "no brackets, no panel names, no long numbers. A short natural opener is fine (Sure, So, Right now, Good news). " .
+            "Example: <<SAY>> The overdraft peaks at about 4 crore, around mid-April next year.\n\n" .
             "TODAY'S DATE: " . date('d F Y') . ".";
 
         // Build message history — plain text turns only
@@ -3258,11 +3265,12 @@ class ChatbotController extends Controller
             }
 
             if ($stopReason === 'end_turn' || $stopReason === 'max_tokens') {
-                foreach ($content as $block) {
-                    if ($block['type'] === 'text') {
-                        $this->updateLogReply($requestSessionId, $block['text']);
-                        return ['reply' => $block['text']];
-                    }
+                $txt = '';
+                foreach ($content as $block) { if ($block['type'] === 'text') $txt .= ($txt === '' ? '' : "\n") . $block['text']; }
+                if ($txt !== '') {
+                    $out = $this->splitSpoken($txt);
+                    $this->updateLogReply($requestSessionId, $out['reply']);
+                    return $out;
                 }
                 return ['reply' => 'No response.'];
             }
@@ -3300,7 +3308,7 @@ class ChatbotController extends Controller
             }
 
             foreach ($content as $block) {
-                if ($block['type'] === 'text') return ['reply' => $block['text']];
+                if ($block['type'] === 'text') return $this->splitSpoken($block['text']);
             }
             return ['reply' => 'Unexpected response from API.'];
         }
@@ -3311,6 +3319,15 @@ class ChatbotController extends Controller
     // -----------------------------------------------------------------------
     // Whisper transcription endpoint
     // -----------------------------------------------------------------------
+    /** Separates the "<<SAY>> ..." spoken line from the on-screen answer (user 2026-12-21). */
+    private function splitSpoken($text)
+    {
+        $text = (string)$text; $say = '';
+        $p = strpos($text, '<<SAY>>');
+        if ($p !== false) { $say = trim(substr($text, $p + 7)); $text = rtrim(substr($text, 0, $p)); }
+        return ['reply' => $text, 'say' => $say];
+    }
+
     public function actionTranscribe()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;

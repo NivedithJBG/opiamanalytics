@@ -1977,6 +1977,8 @@ if($action=='login')
 #cb-voice{background:none;border:1px solid rgba(255,255,255,.3);color:rgba(255,255,255,.7);font-size:12px;cursor:pointer;padding:3px 8px;border-radius:4px;white-space:nowrap;font-family:'Source Serif 4',Georgia,Cambria,'Times New Roman',serif}
 #cb-voice:hover{color:#fff;border-color:#fff}
 #cb-voice.on{background:#2ba899;border-color:#2ba899;color:#fff}
+#cb-voice-pick{max-width:118px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:12px;padding:2px 4px;border-radius:4px;cursor:pointer}
+#cb-voice-pick option{color:#222;background:#fff}
 #cb-close{background:none;border:none;color:#fff;font-size:26px;cursor:pointer;line-height:1;padding:0 2px;opacity:.8}
 #cb-close:hover{opacity:1}
 
@@ -2029,6 +2031,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         </div></div>
         <div id="cb-hdr-actions">
             <button id="cb-voice" title="Read answers aloud">Voice: Off</button>
+            <select id="cb-voice-pick" title="Choose Tom's voice - it plays a short hello"></select>
             <button id="cb-clear">Clear</button>
             <button id="cb-close" aria-label="Close">&times;</button>
         </div>
@@ -2215,9 +2218,21 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
     var cbVoiceOn = localStorage.getItem('cbVoice') === '1';
     var cbVoiceBtn = document.getElementById('cb-voice');
     function cbVoiceBtnState(){ cbVoiceBtn.textContent = 'Voice: ' + (cbVoiceOn ? 'On' : 'Off'); cbVoiceBtn.classList.toggle('on', cbVoiceOn); }
+    var cbVoicePick = document.getElementById('cb-voice-pick');
     function cbPickVoice(){
-        var score = function(v){ return (/^en[-_]IN/i.test(v.lang) ? 4 : 0) + (/natural|online|google/i.test(v.name) ? 2 : 0) + (/^en[-_](GB|US)/i.test(v.lang) ? 1 : 0); };
-        cbVoice = cbTts.getVoices().filter(function(v){ return /^en/i.test(v.lang); }).sort(function(a, b){ return score(b) - score(a); })[0] || null;
+        // Most human-sounding first: Edge "Natural" voices, then Google/online, Indian English preferred (user 2026-12-21).
+        var score = function(v){ return (/natural/i.test(v.name) ? 8 : 0) + (/online|google/i.test(v.name) ? 3 : 0) + (/^en[-_]IN/i.test(v.lang) ? 2 : 0) + (/^en[-_](GB|US)/i.test(v.lang) ? 1 : 0); };
+        var list = cbTts.getVoices().filter(function(v){ return /^en/i.test(v.lang); }).sort(function(a, b){ return score(b) - score(a); });
+        var saved = localStorage.getItem('cbVoiceName');
+        cbVoice = list.filter(function(v){ return v.name === saved; })[0] || list[0] || null;
+        cbVoicePick.innerHTML = '';
+        list.forEach(function(v){
+            var o = document.createElement('option'); o.value = v.name;
+            o.textContent = v.name.replace(/^(Microsoft|Google)\s+/i, '').replace(/\s*Online\s*\(Natural\)/i, ' (Natural)').replace(/\s*-\s*English.*$/i, '') + ' · ' + v.lang.replace('_', '-');
+            if(cbVoice && v.name === cbVoice.name) o.selected = true;
+            cbVoicePick.appendChild(o);
+        });
+        cbVoicePick.style.display = list.length > 1 ? '' : 'none';
     }
     function cbStopVoice(){ if(cbTts) cbTts.cancel(); }
     function cbSpeak(text){
@@ -2248,18 +2263,23 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             if(!s) return;
             var u = new SpeechSynthesisUtterance(s);
             if(cbVoice){ u.voice = cbVoice; u.lang = cbVoice.lang; } else u.lang = 'en-IN';
-            u.rate = 1.0;
+            u.rate = 0.97; u.pitch = 1.05;   // a touch slower and warmer
             cbTts.speak(u);
         });
     }
     if(cbTts){
         cbPickVoice(); cbTts.onvoiceschanged = cbPickVoice;
+        cbVoicePick.addEventListener('change', function(){
+            localStorage.setItem('cbVoiceName', cbVoicePick.value);
+            cbVoice = cbTts.getVoices().filter(function(v){ return v.name === cbVoicePick.value; })[0] || cbVoice;
+            cbSpeak('Hi, I am Tom. Is this voice okay for you?');
+        });
         cbVoiceBtnState();
         cbVoiceBtn.addEventListener('click', function(){ cbVoiceOn = !cbVoiceOn; localStorage.setItem('cbVoice', cbVoiceOn ? '1' : '0'); cbVoiceBtnState(); if(!cbVoiceOn) cbStopVoice(); });
         msgs.addEventListener('click', cbStopVoice);
         document.getElementById('cb-clear').addEventListener('click', cbStopVoice);
         document.getElementById('cb-close').addEventListener('click', cbStopVoice);
-    } else { cbVoiceBtn.style.display = 'none'; }
+    } else { cbVoiceBtn.style.display = 'none'; document.getElementById('cb-voice-pick').style.display = 'none'; }
 
     /* Voice input */
     var micBtn = document.getElementById('cb-mic');
@@ -2346,7 +2366,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                 var reply = d.reply || 'Sorry, something went wrong.';
                 var am = addMsg(reply, 'bot');
                 msgs.scrollTop = Math.max(0, msgs.scrollTop + am.getBoundingClientRect().top - msgs.getBoundingClientRect().top - 8);   // show the answer from its first line (user 2026-12-21)
-                if(speakIt) cbSpeak(reply);
+                if(speakIt) cbSpeak(d.say || reply);   // the conversational spoken line, else the answer
                 cbHistory.push({role:'assistant', content:reply});
                 if(cbHistory.length > 20) cbHistory = cbHistory.slice(-20);
             } catch(ex){
