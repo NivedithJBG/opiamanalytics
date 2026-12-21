@@ -3180,7 +3180,7 @@ class ChatbotController extends Controller
             // Spoken version (user 2026-12-21): Tom talks like a friendly colleague, the screen keeps the exact figures.
             "## SPOKEN LINE - always\n" .
             "After the answer, on its own final line, write <<SAY>> followed by what Tom says aloud: the answer as a friendly, " .
-            "natural spoken reply - a sentence or two for a fact, up to four short sentences giving the conclusion and the main reason for an analysis - like a colleague talking, not reading. Round figures the way people say them " .
+            "natural spoken reply of one or two short sentences - like a colleague talking, not reading. Round figures the way people say them " .
             "(about 4 crore, around 160 lakh, nearly 3 weeks), say dates the way people do (mid-April next year), no symbols, " .
             "no brackets, no panel names, no long numbers. A short natural opener is fine (Sure, So, Right now, Good news). " .
             "Example: <<SAY>> The overdraft peaks at about 4 crore, around mid-April next year.\n\n" .
@@ -3245,6 +3245,14 @@ class ChatbotController extends Controller
                 $extra[] = ['type' => 'text', 'text' => "<screen_data>\n" . mb_substr($screenData, 0, 60000) . "\n</screen_data>"];
             }
             $messages[] = ['role' => 'user', 'content' => array_merge($extra, $blocks)];
+        }
+
+        // Length reminder right beside the question (user 2026-12-21: answers still too long) - not shown to the user.
+        $li0 = count($messages) - 1;
+        if ($li0 >= 0) {
+            $remind = "\n\n[Reply rule: a simple figure = ONE sentence. Anything else = at most TWO short sentences: the conclusion with its main cause, then the best action. No extra figures, caveats or panel notes. Then the <<SAY>> line.]";
+            if (is_array($messages[$li0]['content'])) $messages[$li0]['content'][] = ['type' => 'text', 'text' => $remind];
+            else $messages[$li0]['content'] .= $remind;
         }
 
         $tools = $this->toolDefinitions();
