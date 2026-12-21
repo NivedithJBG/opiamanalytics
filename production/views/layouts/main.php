@@ -2230,7 +2230,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
     var speakUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/chatbot/speak"]); ?>';
     var transcribeUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/chatbot/transcribe"]); ?>';
     var cbAiVoice = true, cbAiEars = true;      // switched off for this page if the server has no OpenAI key
-    var cbSpeakSeq = 0, cbConv = false, cbCtx = null, cbSrc = null, cbByMic = false;
+    var cbSpeakSeq = 0, cbConv = false, cbCtx = null, cbSrc = null, cbByMic = false, cbMiss = 0;
     function cbUnlockAudio(){   // must run inside a tap/click so phones allow Tom's voice to play later
         try { if(!cbCtx){ var AC = window.AudioContext || window.webkitAudioContext; if(AC) cbCtx = new AC(); }
               if(cbCtx && cbCtx.state === 'suspended') cbCtx.resume(); } catch(e){}
@@ -2397,11 +2397,12 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                 var dt = now - lastT; lastT = now;
                 if(an){
                     var lv = level();
-                    if(now - t0 < 250){ noise += lv; noiseN++; thr = Math.min(0.09, Math.max(0.035, (noise / noiseN) * 2.2)); }   // capped: speech at the start must not count as room noise
+                    if(now - t0 < 250){ noise += lv; noiseN++; thr = Math.min(0.08, Math.max(0.028, (noise / noiseN) * 2)); }   // soft trailing words still count as speech   // capped: speech at the start must not count as room noise
                     else if(lv > thr){ loudMs += dt; lastLoud = now; if(loudMs >= 600) heard = true; }
                 }
                 if(an && heard && now - lastLoud > 2000) return stop();      // finished speaking (2 s, so a pause mid-sentence does not cut it - user 2026-12-21)
-                if(an && !heard && now - t0 > 8000) return stop(true);       // nobody spoke
+                // Conversation stays open (user 2026-12-21: the mic switched off in between): it waits 20 s for you to speak.
+                if(an && !heard && now - t0 > 20000){ rec._idle = true; return stop(true); }
                 if(now - t0 > 45000) return stop();
                 timer = setTimeout(tick, 80);
             }
@@ -2411,7 +2412,11 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                 clearTimeout(timer); try { ac && ac.close(); } catch(e){}
                 stream.getTracks().forEach(function(tr){ tr.stop(); });
                 cbRec = null; cbMicState(false);
-                if(rec._cancel || !heard || !chunks.length){ cbConv = false; return; }
+                if(rec._cancel || !heard || !chunks.length){
+                    // Only a long silence (or the user ending it) closes the conversation; a blip of noise just listens again.
+                    if(rec._idle || !cbConv) cbConv = false; else if(cbConv) setTimeout(function(){ if(cbConv) cbListen(); }, 200);
+                    return;
+                }
                 var type = rec.mimeType || mime || 'audio/webm';
                 cbTranscribe(new Blob(chunks, {type: type}), /mp4/.test(type) ? 'mp4' : (/ogg/.test(type) ? 'ogg' : 'webm'));
             };
@@ -2431,7 +2436,13 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                 inp.placeholder = ph;
                 if(j.nokey){ cbAiEars = false; if(recognition){ inp.placeholder = 'Please say that again…'; setTimeout(function(){ inp.placeholder = ph; }, 5000); try { recognition.start(); } catch(e){} } else cbConv = false; return; }
                 var txt = String(j.text || '').trim();
-                if(j.error || !txt){ cbConv = false; inp.placeholder = 'Sorry, I did not catch that - tap the mic and try again'; setTimeout(function(){ inp.placeholder = ph; }, 4000); return; }
+                if(j.error || !txt){
+                    // Not understood: in a conversation Tom keeps listening (up to 3 misses in a row), otherwise asks for a tap.
+                    cbMiss++;
+                    if(cbConv && cbMiss <= 3){ inp.placeholder = 'Sorry, I did not catch that - please say it again'; setTimeout(function(){ inp.placeholder = ph; }, 4000); cbListen(); return; }
+                    cbConv = false; cbMiss = 0; inp.placeholder = 'Sorry, I did not catch that - tap the mic and try again'; setTimeout(function(){ inp.placeholder = ph; }, 4000); return;
+                }
+                cbMiss = 0;
                 cbPlayFiller();
                 inp.value = txt; cbSpeakNext = true; sendMsg();
             })
