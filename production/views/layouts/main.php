@@ -2273,7 +2273,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         if(cbFillers || !cbAiVoice) return;
         cbUnlockAudio(); if(!cbCtx) return;
         cbFillers = [];
-        ['Let me check.', 'One moment.', 'Sure, let me look that up.', 'Okay, checking now.'].forEach(function(p){
+        ['Just a moment.'].forEach(function(p){   // only this, and only when the answer is slow (user 2026-12-21)
             fetch(speakUrl, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'text=' + encodeURIComponent(p)})
                 .then(function(r){ return r.ok ? r.arrayBuffer() : Promise.reject(); })
                 .then(function(ab){ return new Promise(function(res, rej){ cbCtx.decodeAudioData(ab, res, rej); }); })
@@ -2288,7 +2288,8 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         cbFillerDone = new Promise(function(res){ s.onended = function(){ if(cbFillerSrc === s) cbFillerSrc = null; res(); }; });
         cbFillerSrc = s; s.start(0);
     }
-    function cbStopFiller(){ if(cbFillerSrc){ try { cbFillerSrc.onended = null; cbFillerSrc.stop(); } catch(e){} cbFillerSrc = null; } cbFillerDone = Promise.resolve(); }
+    var cbFillerTimer = 0;
+    function cbStopFiller(){ clearTimeout(cbFillerTimer); if(cbFillerSrc){ try { cbFillerSrc.onended = null; cbFillerSrc.stop(); } catch(e){} cbFillerSrc = null; } cbFillerDone = Promise.resolve(); }
     function cbSpeak(text){
         cbStopVoice();
         var seq = cbSpeakSeq, t = cbSpeechText(text);
@@ -2443,7 +2444,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                     cbConv = false; cbMiss = 0; inp.placeholder = 'Sorry, I did not catch that - tap the mic and try again'; setTimeout(function(){ inp.placeholder = ph; }, 4000); return;
                 }
                 cbMiss = 0;
-                cbPlayFiller();
+                clearTimeout(cbFillerTimer); cbFillerTimer = setTimeout(cbPlayFiller, 3000);   // "Just a moment" only if the answer takes over 3 s
                 inp.value = txt; cbSpeakNext = true; sendMsg();
             })
             .catch(function(){ inp.placeholder = ph; cbConv = false; });
@@ -2503,6 +2504,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         xhr.open('POST', chatUrl, true);
         xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
         xhr.onload = function(){
+            clearTimeout(cbFillerTimer);
             typing.remove();
             sendBtn.disabled = false;
             if(xhr.status !== 200){
