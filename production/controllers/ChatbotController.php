@@ -587,19 +587,12 @@ class ChatbotController extends Controller
             return ['status' => 'no_data', 'reason' => "No cost data found for \"{$project['Name']}\"."];
         }
 
-        // Build hierarchy maps
-        $iowRows = $db->createCommand(
-            "SELECT wg.id AS iow_id, wg.iowGroupid AS group_id FROM workgroups_new wg
-             WHERE wg.project_Id=:pid AND wg.pricing_status=0",
-            [':pid' => $pid]
-        )->queryAll();
-        $iowToGroup = [];
-        foreach ($iowRows as $r) { $iowToGroup[(int)$r['iow_id']] = (int)$r['group_id']; }
-
+        // Build hierarchy maps. Fixed 2026-12-21: activities carry their IOW group directly
+        // (workgroup_activities_new.iow_group_id); the old workgroups_new join used columns that do not exist.
         $groupRows = $db->createCommand(
             "SELECT DISTINCT ig.id AS group_id, ig.name AS group_name
-             FROM workgroups_new wg JOIN iow_groups ig ON ig.id=wg.iowGroupid
-             WHERE wg.project_Id=:pid AND wg.pricing_status=0 ORDER BY ig.name",
+             FROM workgroup_activities_new wan JOIN iow_groups ig ON ig.id=wan.iow_group_id
+             WHERE wan.project_Id=:pid AND wan.pricing_status=0 ORDER BY ig.name",
             [':pid' => $pid]
         )->queryAll();
         $groupNames = [];
@@ -612,14 +605,12 @@ class ChatbotController extends Controller
         $schedToWan = [];
         foreach ($schedWan as $r) { $schedToWan[(int)$r['sched_id']] = (int)$r['wan_id']; }
 
-        $wanToIow = $db->createCommand(
-            "SELECT wan.id AS wan_id, wg.id AS iow_id FROM workgroup_activities_new wan
-             JOIN workgroups_new wg ON wg.id=wan.WorkGroup_Id AND wg.project_Id=:pid
-             WHERE wan.project_Id=:pid2 AND wan.pricing_status=0",
-            [':pid' => $pid, ':pid2' => $pid]
+        $wanGrpRows = $db->createCommand(
+            "SELECT id AS wan_id, iow_group_id AS group_id FROM workgroup_activities_new WHERE project_Id=:pid AND pricing_status=0",
+            [':pid' => $pid]
         )->queryAll();
-        $wanIowMap = [];
-        foreach ($wanToIow as $r) { $wanIowMap[(int)$r['wan_id']] = (int)$r['iow_id']; }
+        $wanIowMap = []; $iowToGroup = [];
+        foreach ($wanGrpRows as $r) { $wanIowMap[(int)$r['wan_id']] = (int)$r['group_id']; $iowToGroup[(int)$r['group_id']] = (int)$r['group_id']; }
 
         $grpAgg = [];
         foreach ($actData as $schedId => $c) {
@@ -685,16 +676,16 @@ class ChatbotController extends Controller
         }
 
         $iowRows = $db->createCommand(
-            "SELECT wg.id AS iow_id, wg.WorkGroup_Name AS iow_name, wg.iowGroupid AS group_id,
+            "SELECT wg.Workgroup_Id AS iow_id, wg.Name AS iow_name, wg.iowGroupid AS group_id,
                     ig.name AS group_name
              FROM workgroups_new wg JOIN iow_groups ig ON ig.id=wg.iowGroupid
-             WHERE wg.project_Id=:pid AND wg.pricing_status=0 ORDER BY ig.name, wg.WorkGroup_Name",
+             WHERE wg.Project_Id=:pid AND wg.pricing_status=0 ORDER BY ig.name, wg.Name",
             [':pid' => $pid]
         )->queryAll();
 
         $wanToIow = $db->createCommand(
-            "SELECT wan.id AS wan_id, wg.id AS iow_id FROM workgroup_activities_new wan
-             JOIN workgroups_new wg ON wg.id=wan.WorkGroup_Id AND wg.project_Id=:pid
+            "SELECT wan.id AS wan_id, wg.Workgroup_Id AS iow_id FROM workgroup_activities_new wan
+             JOIN workgroups_new wg ON wg.Workgroup_Id=wan.wbs_id AND wg.Project_Id=:pid
              WHERE wan.project_Id=:pid2 AND wan.pricing_status=0",
             [':pid' => $pid, ':pid2' => $pid]
         )->queryAll();
@@ -1698,7 +1689,7 @@ class ChatbotController extends Controller
         } elseif ($scope === 'iow') {
             $iowFilter = strtolower(trim($input['iow_name'] ?? ''));
             $iowRows = $db->createCommand(
-                "SELECT wg.id AS iow_id FROM workgroups_new wg WHERE wg.project_Id=:pid AND wg.pricing_status=0
+                "SELECT wg.Workgroup_Id AS iow_id FROM workgroups_new wg WHERE wg.Project_Id=:pid AND wg.pricing_status=0
                  AND LOWER(COALESCE(wg.name,'')) LIKE :n",
                 [':pid' => $pid, ':n' => '%' . $iowFilter . '%']
             )->queryAll();
@@ -2605,7 +2596,7 @@ class ChatbotController extends Controller
         if (empty($iowIds)) return [];
         $wanRows = $db->createCommand(
             "SELECT wan.id AS wan_id FROM workgroup_activities_new wan
-             WHERE wan.WorkGroup_Id IN (" . implode(',', array_map('intval', $iowIds)) . ")
+             WHERE wan.wbs_id IN (" . implode(',', array_map('intval', $iowIds)) . ")
              AND wan.project_Id=:pid AND wan.pricing_status=0",
             [':pid' => $pid]
         )->queryAll();
@@ -3346,7 +3337,8 @@ class ChatbotController extends Controller
                     $toolInput = is_array($block['input'] ?? null) ? $block['input'] : [];
                     $toolUseId = $block['id'];
 
-                    $result = $this->executeTool($toolName, $toolInput);
+                    try { $result = $this->executeTool($toolName, $toolInput); }
+                    catch (\Throwable $e) { $result = ["status" => "error", "reason" => "This lookup failed (" . substr($e->getMessage(), 0, 160) . "). Try another tool or query_database."]; }   // a broken tool must not crash Tom (2026-12-21)
                     $this->logToolCall($requestSessionId, $toolName, $toolInput, $result);
 
                     $toolResults[] = [
