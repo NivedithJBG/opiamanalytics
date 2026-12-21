@@ -3398,11 +3398,11 @@ class ChatbotController extends Controller
         if ($text === '') { $res->format = \yii\web\Response::FORMAT_JSON; $res->statusCode = 400; return ['error' => 'No text']; }
 
         $tries = [
-            ['model' => 'gpt-4o-mini-tts', 'voice' => 'coral', 'instructions' =>
-                'You are Tom, a friendly project assistant talking with a colleague in India. Speak in a warm, relaxed, natural '
+            ['model' => 'gpt-4o-mini-tts', 'voice' => 'ash', 'instructions' =>   // ash = male voice, Tom is a man (user 2026-12-21)
+                'You are Tom, a friendly male project assistant talking with a colleague in India. Speak in a warm, relaxed, natural '
               . 'conversational way with a light Indian English accent, as if chatting in person - not reading. Medium pace, '
               . 'natural pauses, a slight smile in the voice. Say numbers the way people say them.'],
-            ['model' => 'tts-1', 'voice' => 'nova'],
+            ['model' => 'tts-1', 'voice' => 'echo'],
         ];
         $err = '';
         foreach ($tries as $t) {

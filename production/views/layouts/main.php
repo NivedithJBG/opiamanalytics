@@ -2218,7 +2218,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
     function cbVoiceBtnState(){ cbVoiceBtn.textContent = 'Voice: ' + (cbVoiceOn ? 'On' : 'Off'); cbVoiceBtn.classList.toggle('on', cbVoiceOn); }
     function cbPickVoice(){
         // Most human-sounding first: Edge "Natural" voices, then Google/online, Indian English preferred (user 2026-12-21).
-        var score = function(v){ return (/natural/i.test(v.name) ? 8 : 0) + (/online|google/i.test(v.name) ? 3 : 0) + (/^en[-_]IN/i.test(v.lang) ? 2 : 0) + (/^en[-_](GB|US)/i.test(v.lang) ? 1 : 0); };
+        var score = function(v){ return (/prabhat|ravi|hemant|male|david|guy|ryan|george|mark/i.test(v.name) && !/female/i.test(v.name) ? 16 : 0) + (/natural/i.test(v.name) ? 8 : 0) + (/online|google/i.test(v.name) ? 3 : 0) + (/^en[-_]IN/i.test(v.lang) ? 2 : 0) + (/^en[-_](GB|US)/i.test(v.lang) ? 1 : 0); };
         var list = cbTts.getVoices().filter(function(v){ return /^en/i.test(v.lang); }).sort(function(a, b){ return score(b) - score(a); });
         cbVoice = list[0] || null;   // voice picker removed (user 2026-12-21) - the most natural voice is used
     }
