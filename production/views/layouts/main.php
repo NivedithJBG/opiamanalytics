@@ -2087,6 +2087,41 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
           returning a text block describing its figures when it is open on screen (or '').
        2. Screenshot of the visible screen (html2canvas, loaded on first use), chat window excluded. */
     window.cbScreenProviders = window.cbScreenProviders || [];
+    /* Every popup window open on screen (user 2026-12-21): its title, the text it shows (tables, labels,
+       averages) and the figures of its charts (svg[data-cbchart]). Topmost window first. */
+    function cbOpenWindows(){
+        var skip = { 'cb-win':1, 'cb-btn':1, 'nt-btn':1, 'wa-btn':1 }, wins = [];
+        Array.prototype.forEach.call(document.body.querySelectorAll('body > *, body > * > *'), function(el){
+            if (skip[el.id] || el.closest('#cb-win')) return;
+            var cs = window.getComputedStyle(el);
+            if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return;
+            var r = el.getBoundingClientRect();
+            if (r.width < 160 || r.height < 90 || r.bottom < 0 || r.top > window.innerHeight) return;
+            if (wins.some(function(w){ return w.el.contains(el); })) return;
+            wins.push({ el: el, z: parseInt(cs.zIndex, 10) || 0 });
+        });
+        wins.sort(function(a, b){ return b.z - a.z; });
+        var out = [], total = 0;
+        wins.forEach(function(w){
+            if (total > 14000) return;
+            var txt = (w.el.innerText || '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
+            var charts = [];
+            Array.prototype.forEach.call(w.el.querySelectorAll('svg[data-cbchart]'), function(svg){
+                try {
+                    var d = JSON.parse(decodeURIComponent(svg.getAttribute('data-cbchart')));
+                    var lines = ['Chart figures (' + d.unit + '): Period | ' + d.series.join(' | ')];
+                    d.points.forEach(function(p){ lines.push(p.map(function(v){ return v == null ? '-' : v; }).join(' | ')); });
+                    if (d.avg != null) lines.push('Average line: ' + d.avg + ' ' + d.unit);
+                    charts.push(lines.join('\n'));
+                } catch (e) {}
+            });
+            if (!txt && !charts.length) return;
+            var block = 'Window open on screen:\n' + txt.slice(0, 5000) + (charts.length ? '\n' + charts.join('\n\n') : '');
+            total += block.length; out.push(block);
+        });
+        return out.join('\n\n---\n\n');
+    }
+    window.cbScreenProviders.unshift(cbOpenWindows);
     function cbScreenData(){
         var out = [];
         window.cbScreenProviders.forEach(function(p){ try { var t = p(); if (t) out.push(t); } catch(e) {} });

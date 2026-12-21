@@ -5036,7 +5036,9 @@ function _cfBankTiLinesSvg(cyc, ser, opts){
         out += '<line x1="' + x.toFixed(1) + '" y1="' + base + '" x2="' + x.toFixed(1) + '" y2="' + (base + 5) + '" stroke="#555"/>'
             + (!showLbl(i) ? '' : '<text x="' + x.toFixed(1) + '" y="' + (base + 40) + '" text-anchor="middle" font-size="12" fill="#111"' + (c.current ? ' font-weight="700"' : '') + '>' + lbl(c) + '</text>');
     });
-    return '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg"' + _cfChartAttr(W) + ' style="display:block;overflow:visible;">' + out + '</svg>';
+    var cbData = encodeURIComponent(JSON.stringify({ unit: 'Lakhs', series: SER.map(function(s){ return s.name; }), avg: opts.avgLine ? Math.round(opts.avgLine.v / 1000) / 100 : null,
+        points: cyc.map(function(c){ return [lbl(c)].concat(SER.map(function(s){ return c[s.key] == null || c[s.key] === '' ? null : Math.round((+c[s.key] || 0) / 1000) / 100; })); }) }));
+    return '<svg data-cbchart="' + cbData + '" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg"' + _cfChartAttr(W) + ' style="display:block;overflow:visible;">' + out + '</svg>';
 }
 // Bank popup, right half: the bank is an overdraft account. The cycle's cost is paid out during
 // the cycle and the client's money comes in only at its end, so the overdraft required in a cycle
