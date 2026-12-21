@@ -2534,7 +2534,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         cbUnlockAudio();
         if(!cbSpeakNext) cbConv = false;   // a typed question ends the hands-free conversation
         cbByMic = cbSpeakNext;
-        var speakIt = cbSpeakNext;   // Tom speaks only when the question was asked by mic (user 2026-12-21) cbSpeakNext = false; cbStopVoice();
+        var speakIt = cbSpeakNext; cbSpeakNext = false; cbStopVoice();   // Tom speaks only when the question was asked by mic (user 2026-12-21)
         cbHistory.push({role:'user', content:text});
         var typing = addMsg('Thinking…', 'bot typing');
         sendBtn.disabled = true;
