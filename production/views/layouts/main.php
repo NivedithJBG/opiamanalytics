@@ -2260,7 +2260,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             .replace(/[-–—]/g, ' ')
             .replace(/\s+/g, ' ').trim();
     }
-    function cbAfterSpeak(seq){ if(seq !== cbSpeakSeq) return; if(cbConv) setTimeout(function(){ if(seq === cbSpeakSeq && cbConv) cbListen(); }, 350); }
+    function cbAfterSpeak(seq){ if(seq !== cbSpeakSeq) return; if(cbConv) setTimeout(function(){ if(seq === cbSpeakSeq && cbConv) cbListen(); }, 700); }   // wait for Tom's voice to die away
     function cbSpeak(text){
         cbStopVoice();
         var seq = cbSpeakSeq, t = cbSpeechText(text);
@@ -2339,6 +2339,9 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             var mime = ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'].filter(function(m){ return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m); })[0] || '';
             var rec = mime ? new MediaRecorder(stream, {mimeType: mime}) : new MediaRecorder(stream);
             var chunks = [], t0 = Date.now(), lastLoud = Date.now(), done = false, timer = 0, ac = null, an = null, buf = null, heard = false;
+            // Only real speech counts (user 2026-12-21: it picked up questions never asked): the room noise is measured
+            // for the first 0.4 s, and at least 0.6 s of voice clearly above it is needed before anything is sent.
+            var noise = 0, noiseN = 0, thr = 0.05, loudMs = 0, lastT = Date.now();
             try { var AC = window.AudioContext || window.webkitAudioContext; ac = new AC(); an = ac.createAnalyser(); an.fftSize = 1024;
                   ac.createMediaStreamSource(stream).connect(an); buf = new Uint8Array(an.fftSize); } catch(e){ an = null; }
             if(!an) heard = true;   // no level meter: the user taps the mic to finish
@@ -2347,7 +2350,12 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             function tick(){
                 if(done) return;
                 var now = Date.now();
-                if(an && level() > 0.03){ heard = true; lastLoud = now; }
+                var dt = now - lastT; lastT = now;
+                if(an){
+                    var lv = level();
+                    if(now - t0 < 400){ noise += lv; noiseN++; thr = Math.max(0.05, (noise / noiseN) * 3); }
+                    else if(lv > thr){ loudMs += dt; lastLoud = now; if(loudMs >= 600) heard = true; }
+                }
                 if(an && heard && now - lastLoud > 1300) return stop();      // finished speaking
                 if(an && !heard && now - t0 > 8000) return stop(true);       // nobody spoke
                 if(now - t0 > 45000) return stop();

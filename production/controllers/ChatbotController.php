@@ -3473,7 +3473,6 @@ class ChatbotController extends Controller
                     'file'     => new \CURLFile($tmpPath, $mime, 'audio.' . $ext),
                     'model'    => $model,
                     'language' => 'en',
-                    'prompt'   => $vocab,
                 ],
                 CURLOPT_TIMEOUT        => 30,
             ]);
@@ -3496,6 +3495,10 @@ class ChatbotController extends Controller
         }
 
         $data = json_decode($response, true);
-        return ['text' => $data['text'] ?? ''];
+        $text = trim((string)($data['text'] ?? ''));
+        // Speech models invent these on noise or silence - never send them as a question (user 2026-12-21).
+        $plain = strtolower(trim(preg_replace('/[^a-z ]+/i', ' ', $text)));
+        if ($plain === '' || strlen($plain) < 4 || preg_match('/^(thank you|thanks|thank you for watching|thanks for watching|bye|bye bye|you|okay|ok|hmm|uh|um|so|yeah|yes|no|subtitles by.*|please subscribe.*)$/', $plain)) $text = '';
+        return ['text' => $text];
     }
 }
