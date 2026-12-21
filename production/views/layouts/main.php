@@ -2215,7 +2215,8 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
     var cbTts = window.speechSynthesis || null, cbVoice = null, cbSpeakNext = false;
     var cbVoiceOn = localStorage.getItem('cbVoice') === '1';
     var cbVoiceBtn = document.getElementById('cb-voice');
-    function cbVoiceBtnState(){ cbVoiceBtn.textContent = 'Voice: ' + (cbVoiceOn ? 'On' : 'Off'); cbVoiceBtn.classList.toggle('on', cbVoiceOn); }
+    function cbVoiceBtnState(){ cbVoiceBtn.textContent = 'Voice: ' + (cbVoiceOn ? 'On' : 'Off') + (cbLastVoice ? ' · ' + cbLastVoice : ''); cbVoiceBtn.classList.toggle('on', cbVoiceOn); }
+    var cbLastVoice = '';   // which voice spoke last: 'AI' (OpenAI) or 'Basic' (browser) - shown on the Voice button (user 2026-12-21)
     function cbPickVoice(){
         // Most human-sounding first: Edge "Natural" voices, then Google/online, Indian English preferred (user 2026-12-21).
         var score = function(v){ return (/prabhat|ravi|hemant|male|david|guy|ryan|george|mark/i.test(v.name) && !/female/i.test(v.name) ? 16 : 0) + (/natural/i.test(v.name) ? 8 : 0) + (/online|google/i.test(v.name) ? 3 : 0) + (/^en[-_]IN/i.test(v.lang) ? 2 : 0) + (/^en[-_](GB|US)/i.test(v.lang) ? 1 : 0); };
@@ -2279,7 +2280,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                         if(seq !== cbSpeakSeq) return res();
                         var s = cbCtx.createBufferSource(); s.buffer = buf; s.connect(cbCtx.destination);
                         s.onended = function(){ if(cbSrc === s) cbSrc = null; res(); };
-                        cbSrc = s; s.start(0);
+                        cbSrc = s; s.start(0); cbLastVoice = 'AI'; cbVoiceBtnState();
                     }, rej);
                 }).then(function(){ cbAfterSpeak(seq); });
             })
@@ -2294,6 +2295,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             if(s) parts.push(s);
         });
         if(!parts.length){ cbAfterSpeak(seq); return; }
+        cbLastVoice = 'Basic'; cbVoiceBtnState();
         parts.forEach(function(s, k){
             var u = new SpeechSynthesisUtterance(s);
             if(cbVoice){ u.voice = cbVoice; u.lang = cbVoice.lang; } else u.lang = 'en-IN';
