@@ -2278,7 +2278,11 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                 return new Promise(function(res, rej){
                     cbCtx.decodeAudioData(ab, function(buf){
                         if(seq !== cbSpeakSeq) return res();
-                        var s = cbCtx.createBufferSource(); s.buffer = buf; s.connect(cbCtx.destination);
+                        var s = cbCtx.createBufferSource(); s.buffer = buf;
+                        // Louder (user 2026-12-21): gain, then a limiter so loud parts do not crackle.
+                        var g = cbCtx.createGain(); g.gain.value = 1.8;
+                        var lim = cbCtx.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15;
+                        s.connect(g); g.connect(lim); lim.connect(cbCtx.destination);
                         s.onended = function(){ if(cbSrc === s) cbSrc = null; res(); };
                         cbSrc = s; s.start(0); cbLastVoice = 'AI'; cbVoiceBtnState();
                     }, rej);
