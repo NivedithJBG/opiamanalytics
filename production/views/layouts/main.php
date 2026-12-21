@@ -2230,7 +2230,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
     var speakUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/chatbot/speak"]); ?>';
     var transcribeUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/chatbot/transcribe"]); ?>';
     var cbAiVoice = true, cbAiEars = true;      // switched off for this page if the server has no OpenAI key
-    var cbSpeakSeq = 0, cbConv = false, cbCtx = null, cbSrc = null;
+    var cbSpeakSeq = 0, cbConv = false, cbCtx = null, cbSrc = null, cbByMic = false;
     function cbUnlockAudio(){   // must run inside a tap/click so phones allow Tom's voice to play later
         try { if(!cbCtx){ var AC = window.AudioContext || window.webkitAudioContext; if(AC) cbCtx = new AC(); }
               if(cbCtx && cbCtx.state === 'suspended') cbCtx.resume(); } catch(e){}
@@ -2266,29 +2266,44 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         var seq = cbSpeakSeq, t = cbSpeechText(text);
         if(!t){ cbAfterSpeak(seq); return; }
         if(!cbAiVoice){ cbBrowserSpeak(t, seq); return; }
-        fetch(speakUrl, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'text=' + encodeURIComponent(t)})
-            .then(function(r){
-                if(r.ok) return r.arrayBuffer();
-                return r.json().catch(function(){ return {}; }).then(function(j){ if(j && j.nokey) cbAiVoice = false; throw new Error((j && j.error) || ('HTTP ' + r.status)); });
-            })
-            .then(function(ab){
-                if(seq !== cbSpeakSeq) return;
-                cbUnlockAudio();
-                if(!cbCtx) throw new Error('no audio');
-                return new Promise(function(res, rej){
-                    cbCtx.decodeAudioData(ab, function(buf){
-                        if(seq !== cbSpeakSeq) return res();
-                        var s = cbCtx.createBufferSource(); s.buffer = buf;
-                        // Louder (user 2026-12-21): gain, then a limiter so loud parts do not crackle.
-                        var g = cbCtx.createGain(); g.gain.value = 1.8;
-                        var lim = cbCtx.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15;
-                        s.connect(g); g.connect(lim); lim.connect(cbCtx.destination);
-                        s.onended = function(){ if(cbSrc === s) cbSrc = null; res(); };
-                        cbSrc = s; s.start(0); cbLastVoice = 'AI'; cbVoiceBtnState();
-                    }, rej);
-                }).then(function(){ cbAfterSpeak(seq); });
-            })
-            .catch(function(){ if(seq === cbSpeakSeq) cbBrowserSpeak(t, seq); });
+        // Faster start (user 2026-12-21): each sentence is voiced separately, all requested at once; the first one
+        // plays as soon as it is ready while the rest are still being made.
+        var parts = [];
+        t.split(/(?<=[.!?])\s+/).forEach(function(p){
+            p = p.trim(); if(!p) return;
+            if(parts.length && parts[parts.length - 1].length < 40) parts[parts.length - 1] += ' ' + p; else parts.push(p);
+        });
+        if(parts.length > 1 && parts[parts.length - 1].length < 25){ parts[parts.length - 2] += ' ' + parts.pop(); }
+        cbUnlockAudio();
+        if(!cbCtx){ cbBrowserSpeak(t, seq); return; }
+        var jobs = parts.map(function(p){
+            return fetch(speakUrl, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'text=' + encodeURIComponent(p)})
+                .then(function(r){
+                    if(r.ok) return r.arrayBuffer();
+                    return r.json().catch(function(){ return {}; }).then(function(j){ if(j && j.nokey) cbAiVoice = false; throw new Error((j && j.error) || ('HTTP ' + r.status)); });
+                })
+                .then(function(ab){ return new Promise(function(res, rej){ cbCtx.decodeAudioData(ab, res, rej); }); });
+        });
+        function play(buf){
+            return new Promise(function(res){
+                if(seq !== cbSpeakSeq) return res();
+                var s = cbCtx.createBufferSource(); s.buffer = buf;
+                // Louder (user 2026-12-21): gain, then a limiter so loud parts do not crackle.
+                var g = cbCtx.createGain(); g.gain.value = 1.8;
+                var lim = cbCtx.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15;
+                s.connect(g); g.connect(lim); lim.connect(cbCtx.destination);
+                s.onended = function(){ if(cbSrc === s) cbSrc = null; res(); };
+                cbSrc = s; s.start(0); cbLastVoice = 'AI'; cbVoiceBtnState();
+            });
+        }
+        var i = 0;
+        (function next(){
+            if(seq !== cbSpeakSeq) return;
+            if(i >= jobs.length){ cbAfterSpeak(seq); return; }
+            var k = i++;
+            jobs[k].then(function(buf){ return play(buf); }).then(next)
+                .catch(function(){ if(seq === cbSpeakSeq) cbBrowserSpeak(parts.slice(k).join(' '), seq); });
+        })();
     }
     function cbBrowserSpeak(t, seq){
         if(!cbTts){ cbAfterSpeak(seq); return; }
@@ -2432,6 +2447,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         addMsg(text, 'user');
         cbUnlockAudio();
         if(!cbSpeakNext) cbConv = false;   // a typed question ends the hands-free conversation
+        cbByMic = cbSpeakNext;
         var speakIt = cbVoiceOn || cbSpeakNext; cbSpeakNext = false; cbStopVoice();
         cbHistory.push({role:'user', content:text});
         var typing = addMsg('Thinking…', 'bot typing');
@@ -2475,7 +2491,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             sendBtn.disabled = false;
             addMsg('Network error. Please try again.', 'bot');
         };
-        var body = 'message=' + encodeURIComponent(text) + '&history=' + encodeURIComponent(JSON.stringify(priorHistory));
+        var body = 'message=' + encodeURIComponent(text) + '&history=' + encodeURIComponent(JSON.stringify(priorHistory)) + (cbByMic ? '&voice=1' : '');
         if(docsForThisSend) body += '&documents=' + encodeURIComponent(JSON.stringify(docsForThisSend));
         if(screenData) body += '&screen_context=' + encodeURIComponent(screenData);
         if(shot) body += '&screenshot=' + encodeURIComponent(shot);

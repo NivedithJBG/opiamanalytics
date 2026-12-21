@@ -3268,7 +3268,8 @@ class ChatbotController extends Controller
             $payload = json_encode([
                 'model'         => 'claude-sonnet-5-5',
                 'max_tokens'    => 8000,
-                'output_config' => ['effort' => 'medium'],
+                // Spoken questions get a quicker answer (user 2026-12-21: voice replies were slow).
+                'output_config' => ['effort' => Yii::$app->request->post('voice') ? 'low' : 'medium'],
                 // A declined request is retried server-side on a suitable model.
                 'fallbacks'     => 'default',
                 'system'        => $systemBlocks,
