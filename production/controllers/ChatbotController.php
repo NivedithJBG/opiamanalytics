@@ -3171,7 +3171,8 @@ class ChatbotController extends Controller
             "- Analysis question (why / what if / should I / risk): at most 80 words - the conclusion, the one or two key figures behind it, and the action.\n" .
             "- Never think aloud or correct yourself in the answer (no 'correction:', no working out) - finish all thinking first.\n" .
             "- A list only when the user asks for a breakdown. Never more than needed to answer exactly what was asked - no side topics.\n" .
-            "- PLAIN TEXT ONLY: no markdown, no ** or #, no bullets unless a list was asked for (the chat shows symbols literally).\n" .
+            "- PLAIN TEXT ONLY: no markdown, no tables, no | or ** or # or ---, no bullets unless a list was asked for (the chat shows symbols literally). " .
+            "For a breakdown write one item per line in the form: Name - ₹25.10 Cr (74.8%)\n" .
             "- CHECK EVERY CALCULATION before you write it - recompute it once more; a wrong figure is worse than no figure. Show a calculation only when it is the answer (e.g. a share or a difference), in the form 'A + B = C'.\n" .
             "Panel reference: the panel name only, in brackets, at the end of the answer.\n\n" .
             // Spoken version (user 2026-12-21): Tom talks like a friendly colleague, the screen keeps the exact figures.

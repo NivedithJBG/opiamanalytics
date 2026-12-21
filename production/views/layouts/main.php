@@ -2564,7 +2564,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             try {
                 var d = JSON.parse(xhr.responseText);
                 if(d.error){ cbConv = false; cbStopWatch(); cbStopFiller(); addMsg('Error: ' + d.error, 'bot'); return; }
-                var reply = (d.reply || 'Sorry, something went wrong.').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^#+\s*/gm, '');   // no raw markdown symbols on screen
+                var reply = cbPlain(d.reply || 'Sorry, something went wrong.');   // no raw markdown symbols on screen (user 2026-12-21)
                 var am = addMsg(reply, 'bot');
                 if(d.cost && d.cost.inr != null){ var cc = document.createElement('div'); cc.className = 'cb-cost'; cc.title = 'Claude cost of this answer (tokens: ' + d.cost.tokens.in + ' in, ' + d.cost.tokens.cr + ' from cache, ' + d.cost.tokens.cw + ' cached, ' + d.cost.tokens.out + ' out; ' + d.cost.tokens.calls + ' calls)'; cc.textContent = 'Cost of this answer: ₹' + Number(d.cost.inr).toFixed(2); am.appendChild(cc); }   // cost per question (user 2026-12-21)
                 msgs.scrollTop = Math.max(0, msgs.scrollTop + am.getBoundingClientRect().top - msgs.getBoundingClientRect().top - 8);   // show the answer from its first line (user 2026-12-21)
@@ -2588,6 +2588,22 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         xhr.send(body);
     }
 
+    // Markdown the chat cannot show: tables become 'a - b (c)' lines, separator rows and ** / # / --- markers go.
+    function cbPlain(t){
+        var hdr = null;
+        return String(t).split('\n').map(function(line){
+            var l = line.trim();
+            if(/^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?$/.test(l)) return null;          // |---|---|
+            if(/^\|.*\|$/.test(l)){
+                var cells = l.replace(/^\||\|$/g, '').split('|').map(function(c){ return c.trim(); });
+                if(hdr === null){ hdr = cells; return null; }                                   // header row dropped
+                return cells[0] + (cells.length > 1 ? ' - ' + cells[1] : '') + (cells.length > 2 ? ' (' + cells.slice(2).join(', ') + ')' : '');
+            }
+            hdr = null;
+            if(/^-{3,}$/.test(l)) return null;
+            return line.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^#+\s*/, '');
+        }).filter(function(x){ return x !== null; }).join('\n').replace(/\n{3,}/g, '\n\n');
+    }
     function addMsg(text, cls){
         var d = document.createElement('div');
         d.className = 'cb-msg ' + cls;
