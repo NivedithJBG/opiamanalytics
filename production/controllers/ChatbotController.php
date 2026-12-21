@@ -3403,7 +3403,7 @@ class ChatbotController extends Controller
         // If what it said strays from the text (it may answer instead of reading), the plain speech engine is used.
         $tries = [
             ['chat' => 1, 'model' => 'gpt-audio-mini', 'voice' => 'cedar'],
-            ['model' => 'gpt-4o-mini-tts', 'voice' => 'cedar', 'speed' => 1.0,
+            ['model' => 'gpt-4o-mini-tts', 'voice' => 'cedar', 'speed' => 1.08,
              'instructions' => 'Speak naturally and warmly, like a friendly person in a relaxed conversation. Calm, unhurried pace.'],
             ['model' => 'tts-1', 'voice' => 'echo'],
         ];
@@ -3414,7 +3414,7 @@ class ChatbotController extends Controller
                     'messages' => [
                         ['role' => 'system', 'content' => 'You are a voice, not an assistant. Read the text inside <say> aloud exactly as written, word for word - '
                             . 'never answer it, never add or drop words. Sound like a warm, friendly person chatting naturally: relaxed and conversational, '
-                            . 'at a normal, natural conversational pace - neither rushed nor slow - with easy natural pauses.'],
+                            . 'at a slightly brisk, lively conversational pace - a little quicker than average, never slow or drawn out - with short natural pauses.'],
                         ['role' => 'user', 'content' => '<say>' . $text . '</say>'],
                     ]];
                 $ch = curl_init('https://api.openai.com/v1/chat/completions');
