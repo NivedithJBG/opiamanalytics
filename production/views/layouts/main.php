@@ -2024,8 +2024,8 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
 <div id="cb-win" role="dialog" aria-label="Project Assistant">
     <div id="cb-hdr">
         <div style="display:flex;align-items:center;min-width:0;"><span id="cb-hdr-pic"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="64" height="64" fill="#24345c"/><path d="M8 64c0-12 10-19 24-19s24 7 24 19z" fill="#2f6db5"/><path d="M14 64V53c3-4 8-7 12-7l6 9 6-9c4 0 9 3 12 7v11H40l-8-9-8 9z" fill="#ff7a00"/><path d="M15 56h10M39 56h10" stroke="#e8f0ff" stroke-width="2.6"/><path d="M28 46l4 6 4-6" fill="#fff"/><rect x="28" y="38" width="8" height="8" rx="2" fill="#d99a6c"/><ellipse cx="32" cy="30" rx="10.5" ry="12" fill="#e8b087"/><ellipse cx="21.5" cy="31" rx="2" ry="3" fill="#d99a6c"/><ellipse cx="42.5" cy="31" rx="2" ry="3" fill="#d99a6c"/><circle cx="28" cy="30" r="1.4" fill="#2b2b2b"/><circle cx="36" cy="30" r="1.4" fill="#2b2b2b"/><path d="M28.5 36c2 1.8 5 1.8 7 0" stroke="#8a4b2a" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M19 24c0-9 6-14 13-14s13 5 13 14z" fill="#ffffff"/><rect x="16" y="22.5" width="32" height="4" rx="2" fill="#dfe4ec"/><rect x="30.5" y="10.5" width="3" height="12" rx="1.5" fill="#dfe4ec"/></svg></span><div>
-            <div id="cb-hdr-title">Project Assistant</div>
-            <div id="cb-hdr-sub">Ask about your projects, or about what is on your screen</div>
+            <div id="cb-hdr-title">Hi, I am Tom here</div>
+            <div id="cb-hdr-sub">Ask me anything about the project</div>
         </div></div>
         <div id="cb-hdr-actions">
             <button id="cb-voice" title="Read answers aloud">Voice: Off</button>
