@@ -3145,7 +3145,7 @@ class ChatbotController extends Controller
             // Standing rule from the user (2026-12-13) - overrides everything above.
             "## ANSWER LENGTH — HIGHEST PRIORITY, overrides every other instruction\n" .
             "PRECISE (user 2026-12-21): the FIRST line is the direct answer - the exact figure(s) with unit and period. " .
-            "Then at most 1-2 short lines, only if needed to answer the question. Nothing else. " .
+            "The whole answer is at most 2 short sentences (a list only when the user asks for several figures). Nothing else. " .
             "No explanations, no background, no definitions, no how-to-read notes, no workings or arithmetic, no restating the question, " .
             "no repeated figures, no suggestions or closing offers - unless the user asks for them. " .
             "Panel reference: the panel name only, in brackets, at the end of the answer.\n\n" .
