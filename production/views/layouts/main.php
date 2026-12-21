@@ -1940,7 +1940,7 @@ if($action=='login')
 /* FAB button */
 #cb-btn{position:fixed;bottom:24px;right:24px;z-index:100000;width:190px;height:44px;border-radius:22px;padding:0 16px;white-space:nowrap;font-family:Arial,sans-serif;font-weight:600;background:#1a2540;color:#fff;border:none;font-size:14px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
 #cb-btn:hover{background:#2d3f6e}
-#cb-btn.cb-eng{width:44px;height:44px;border-radius:50%;padding:0;overflow:hidden;background:#1a2540;border:2px solid #fff}
+#cb-btn.cb-eng{width:44px;height:44px;border-radius:50%;padding:0;overflow:hidden;background:#1a2540;border:none}
 #cb-btn.cb-eng svg{width:100%;height:100%;display:block}
 #cb-btn.cb-eng:hover{transform:scale(1.06)}
 #cb-screen-lbl{display:flex;align-items:center;gap:5px;font-size:12px;color:#555;padding:4px 12px 0;font-family:Arial,sans-serif;cursor:pointer;user-select:none}
