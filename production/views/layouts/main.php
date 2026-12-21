@@ -2228,12 +2228,24 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
             .replace(/^\s*\|?[-:| ]+\|[-:| ]*$/gm, ' ')
             .replace(/[*_#`>|]/g, ' ')
+            .replace(/\s*\(\s*₹?\s*[\d.,]+\s*(?:Cr|L|crores?|lakhs?)?\s*\)/gi, ' ')   // "(₹4,04,40,294)" repeats the figure - not spoken
+            .replace(/\s*\([^()]*\)\s*$/, '')                                         // closing "(Bank dial)" panel tag - on screen only
+            .replace(/₹\s?([\d.,]+)(\s?(?:Cr|L|crores?|lakhs?)\b)?/gi, '$1$2 rupees')    // ₹4.04 Cr -> 4.04 crore rupees
             .replace(/₹\s?/g, 'rupees ')
-            .replace(/(\d)\s?Cr\b/g, '$1 crore').replace(/(\d)\s?L\b/g, '$1 lakh')
+            .replace(/(\d)\s?Cr\b\.?/g, '$1 crore').replace(/(\d)\s?L\b\.?/g, '$1 lakh')
+            // Speak like a person, not a machine (user 2026-12-21): no punctuation is handed to the voice.
+            .replace(/(\d),(?=\d)/g, '$1')                       // 4,04,40,294 -> 40440294
+            .replace(/(\d)\s*[-–—]\s*(\d)/g, '$1 to $2')         // 10-12 -> 10 to 12
+            .replace(/%/g, ' percent').replace(/&/g, ' and ')
+            .replace(/[~≈]/g, ' about ').replace(/\s\/\s|(?<=[a-z])\/(?=[a-z])/gi, ' or ')
+            .replace(/[()\[\]{}"“”‘’'…\/\\=+<>@^]/g, ' ')
+            .replace(/[-–—]/g, ' ')
             .replace(/\s+/g, ' ').trim();
-        // Short pieces: Chrome stops a long single utterance after about 15 seconds.
-        t.split(/(?<=[.!?;:])\s+/).forEach(function(s){
-            s = s.trim(); if(!s) return;
+        // Each phrase is its own utterance; the gap between them is the pause. The punctuation itself is dropped.
+        // (Also keeps pieces short: Chrome stops a long single utterance after about 15 seconds.)
+        t.split(/[.!?;:,]+(?=\s|$)/).forEach(function(s){
+            s = s.replace(/[.,;:!?]/g, function(c, i, w){ return c === '.' && /\d/.test(w[i-1] || '') && /\d/.test(w[i+1] || '') ? c : ' '; }).replace(/\s+/g, ' ').trim();
+            if(!s) return;
             var u = new SpeechSynthesisUtterance(s);
             if(cbVoice){ u.voice = cbVoice; u.lang = cbVoice.lang; } else u.lang = 'en-IN';
             u.rate = 1.0;
