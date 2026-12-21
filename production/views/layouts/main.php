@@ -2222,11 +2222,25 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         var list = cbTts.getVoices().filter(function(v){ return /^en/i.test(v.lang); }).sort(function(a, b){ return score(b) - score(a); });
         cbVoice = list[0] || null;   // voice picker removed (user 2026-12-21) - the most natural voice is used
     }
-    function cbStopVoice(){ if(cbTts) cbTts.cancel(); }
-    function cbSpeak(text){
-        if(!cbTts) return;
-        cbTts.cancel();
-        var t = String(text)
+    /* Tom's ears and voice (user 2026-12-21): OpenAI speech-to-text and text-to-speech through the server
+       (chatbot/transcribe, chatbot/speak). The browser's own voice / recognition is only the fallback when
+       the server has no OpenAI key. Hands-free: a question asked by microphone starts a conversation - after
+       Tom answers aloud the microphone opens again by itself. A click in the chat, typing or closing ends it. */
+    var speakUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/chatbot/speak"]); ?>';
+    var transcribeUrl = '<?php echo Yii::$app->urlManager->createAbsoluteUrl(["/chatbot/transcribe"]); ?>';
+    var cbAiVoice = true, cbAiEars = true;      // switched off for this page if the server has no OpenAI key
+    var cbSpeakSeq = 0, cbConv = false, cbCtx = null, cbSrc = null;
+    function cbUnlockAudio(){   // must run inside a tap/click so phones allow Tom's voice to play later
+        try { if(!cbCtx){ var AC = window.AudioContext || window.webkitAudioContext; if(AC) cbCtx = new AC(); }
+              if(cbCtx && cbCtx.state === 'suspended') cbCtx.resume(); } catch(e){}
+    }
+    function cbStopVoice(){
+        cbSpeakSeq++;
+        if(cbSrc){ try { cbSrc.onended = null; cbSrc.stop(); } catch(e){} cbSrc = null; }
+        if(cbTts) cbTts.cancel();
+    }
+    function cbSpeechText(text){
+        return String(text)
             .replace(/```[\s\S]*?```/g, ' ')
             .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
             .replace(/^\s*\|?[-:| ]+\|[-:| ]*$/gm, ' ')
@@ -2244,58 +2258,141 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             .replace(/[()\[\]{}"“”‘’'…\/\\=+<>@^]/g, ' ')
             .replace(/[-–—]/g, ' ')
             .replace(/\s+/g, ' ').trim();
+    }
+    function cbAfterSpeak(seq){ if(seq !== cbSpeakSeq) return; if(cbConv) setTimeout(function(){ if(seq === cbSpeakSeq && cbConv) cbListen(); }, 350); }
+    function cbSpeak(text){
+        cbStopVoice();
+        var seq = cbSpeakSeq, t = cbSpeechText(text);
+        if(!t){ cbAfterSpeak(seq); return; }
+        if(!cbAiVoice){ cbBrowserSpeak(t, seq); return; }
+        fetch(speakUrl, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'text=' + encodeURIComponent(t)})
+            .then(function(r){
+                if(r.ok) return r.arrayBuffer();
+                return r.json().catch(function(){ return {}; }).then(function(j){ if(j && j.nokey) cbAiVoice = false; throw new Error((j && j.error) || ('HTTP ' + r.status)); });
+            })
+            .then(function(ab){
+                if(seq !== cbSpeakSeq) return;
+                cbUnlockAudio();
+                if(!cbCtx) throw new Error('no audio');
+                return new Promise(function(res, rej){
+                    cbCtx.decodeAudioData(ab, function(buf){
+                        if(seq !== cbSpeakSeq) return res();
+                        var s = cbCtx.createBufferSource(); s.buffer = buf; s.connect(cbCtx.destination);
+                        s.onended = function(){ if(cbSrc === s) cbSrc = null; res(); };
+                        cbSrc = s; s.start(0);
+                    }, rej);
+                }).then(function(){ cbAfterSpeak(seq); });
+            })
+            .catch(function(){ if(seq === cbSpeakSeq) cbBrowserSpeak(t, seq); });
+    }
+    function cbBrowserSpeak(t, seq){
+        if(!cbTts){ cbAfterSpeak(seq); return; }
         // Each phrase is its own utterance; the gap between them is the pause. The punctuation itself is dropped.
-        // (Also keeps pieces short: Chrome stops a long single utterance after about 15 seconds.)
+        var parts = [];
         t.split(/[.!?;:,]+(?=\s|$)/).forEach(function(s){
             s = s.replace(/[.,;:!?]/g, function(c, i, w){ return c === '.' && /\d/.test(w[i-1] || '') && /\d/.test(w[i+1] || '') ? c : ' '; }).replace(/\s+/g, ' ').trim();
-            if(!s) return;
+            if(s) parts.push(s);
+        });
+        if(!parts.length){ cbAfterSpeak(seq); return; }
+        parts.forEach(function(s, k){
             var u = new SpeechSynthesisUtterance(s);
             if(cbVoice){ u.voice = cbVoice; u.lang = cbVoice.lang; } else u.lang = 'en-IN';
-            u.rate = 0.97; u.pitch = 1.05;   // a touch slower and warmer
+            u.rate = 0.97; u.pitch = 1.05;
+            if(k === parts.length - 1) u.onend = function(){ cbAfterSpeak(seq); };
             cbTts.speak(u);
         });
     }
-    if(cbTts){
-        cbPickVoice(); cbTts.onvoiceschanged = cbPickVoice;
-        cbVoiceBtnState();
-        cbVoiceBtn.addEventListener('click', function(){ cbVoiceOn = !cbVoiceOn; localStorage.setItem('cbVoice', cbVoiceOn ? '1' : '0'); cbVoiceBtnState(); if(!cbVoiceOn) cbStopVoice(); });
-        msgs.addEventListener('click', cbStopVoice);
-        document.getElementById('cb-clear').addEventListener('click', cbStopVoice);
-        document.getElementById('cb-close').addEventListener('click', cbStopVoice);
-    } else { cbVoiceBtn.style.display = 'none'; }
+    if(cbTts){ cbPickVoice(); cbTts.onvoiceschanged = cbPickVoice; }
+    cbVoiceBtnState();
+    cbVoiceBtn.addEventListener('click', function(){ cbUnlockAudio(); cbVoiceOn = !cbVoiceOn; localStorage.setItem('cbVoice', cbVoiceOn ? '1' : '0'); cbVoiceBtnState(); if(!cbVoiceOn) cbStopVoice(); });
 
     /* Voice input */
     var micBtn = document.getElementById('cb-mic');
+    var listening = false, cbRec = null;
+    var canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
     var recognition = null;
-    var listening = false;
     var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if(SpeechRecognition){
+    function cbMicState(on){ listening = on; micBtn.classList.toggle('listening', on); micBtn.title = on ? 'Listening - tap when you are done' : 'Speak'; }
+    if(SpeechRecognition){   // fallback only
         recognition = new SpeechRecognition();
-        recognition.continuous = false;
-        recognition.interimResults = true;
-        recognition.lang = 'en-IN';
-        var interim = '';
-        recognition.onstart = function(){ listening = true; micBtn.classList.add('listening'); micBtn.title = 'Stop'; };
-        // A spoken question is sent as soon as the speaker stops (user 2026-12-16).
-        recognition.onend   = function(){ listening = false; micBtn.classList.remove('listening'); micBtn.title = 'Speak'; interim = ''; if(cbSpeakNext && inp.value.trim()) sendMsg(); };
-        recognition.onerror = function(e){ listening = false; micBtn.classList.remove('listening'); micBtn.title = 'Speak'; };
+        recognition.continuous = false; recognition.interimResults = true; recognition.lang = 'en-IN';
+        recognition.onstart = function(){ cbMicState(true); };
+        recognition.onend   = function(){ cbMicState(false); if(cbSpeakNext && inp.value.trim()) sendMsg(); else cbConv = false; };
+        recognition.onerror = function(){ cbMicState(false); };
         recognition.onresult = function(e){
-            var final = '', intr = '';
-            for(var i = e.resultIndex; i < e.results.length; i++){
-                if(e.results[i].isFinal) final += e.results[i][0].transcript;
-                else intr += e.results[i][0].transcript;
-            }
+            var final = '';
+            for(var i = e.resultIndex; i < e.results.length; i++) if(e.results[i].isFinal) final += e.results[i][0].transcript;
             if(final){ cbSpeakNext = true; inp.value = (inp.value + ' ' + final).trim(); inp.style.height='auto'; inp.style.height=Math.min(inp.scrollHeight,120)+'px'; }
         };
-        micBtn.addEventListener('click', function(){
-            if(listening){ recognition.stop(); }
-            else { cbStopVoice(); inp.focus(); try{ recognition.start(); } catch(ex){} }
-        });
-    } else {
-        micBtn.title = 'Voice not supported in this browser';
-        micBtn.style.opacity = '0.4';
-        micBtn.style.cursor = 'not-allowed';
     }
+    function cbListen(){
+        if(listening) return;
+        cbStopVoice();
+        if(cbAiEars && canRecord) cbRecord();
+        else if(recognition){ try { recognition.start(); } catch(e){} }
+        else cbConv = false;
+    }
+    function cbRecord(){
+        navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}).then(function(stream){
+            var mime = ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'].filter(function(m){ return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m); })[0] || '';
+            var rec = mime ? new MediaRecorder(stream, {mimeType: mime}) : new MediaRecorder(stream);
+            var chunks = [], t0 = Date.now(), lastLoud = Date.now(), done = false, timer = 0, ac = null, an = null, buf = null, heard = false;
+            try { var AC = window.AudioContext || window.webkitAudioContext; ac = new AC(); an = ac.createAnalyser(); an.fftSize = 1024;
+                  ac.createMediaStreamSource(stream).connect(an); buf = new Uint8Array(an.fftSize); } catch(e){ an = null; }
+            if(!an) heard = true;   // no level meter: the user taps the mic to finish
+            function level(){ an.getByteTimeDomainData(buf); var s = 0; for(var i = 0; i < buf.length; i++){ var v = (buf[i] - 128) / 128; s += v * v; } return Math.sqrt(s / buf.length); }
+            function stop(cancel){ if(done) return; done = true; rec._cancel = !!cancel; try { rec.stop(); } catch(e){} }
+            function tick(){
+                if(done) return;
+                var now = Date.now();
+                if(an && level() > 0.03){ heard = true; lastLoud = now; }
+                if(an && heard && now - lastLoud > 1300) return stop();      // finished speaking
+                if(an && !heard && now - t0 > 8000) return stop(true);       // nobody spoke
+                if(now - t0 > 45000) return stop();
+                timer = setTimeout(tick, 80);
+            }
+            rec._stop = stop;
+            rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
+            rec.onstop = function(){
+                clearTimeout(timer); try { ac && ac.close(); } catch(e){}
+                stream.getTracks().forEach(function(tr){ tr.stop(); });
+                cbRec = null; cbMicState(false);
+                if(rec._cancel || !heard || !chunks.length){ cbConv = false; return; }
+                var type = rec.mimeType || mime || 'audio/webm';
+                cbTranscribe(new Blob(chunks, {type: type}), /mp4/.test(type) ? 'mp4' : (/ogg/.test(type) ? 'ogg' : 'webm'));
+            };
+            cbRec = rec; cbMicState(true);
+            rec.start(250); tick();
+        }).catch(function(){
+            cbMicState(false);
+            if(recognition){ try { recognition.start(); } catch(e){} } else cbConv = false;
+        });
+    }
+    function cbTranscribe(blob, ext){
+        var ph = inp.placeholder; inp.placeholder = 'Got it - one moment…';
+        var fd = new FormData(); fd.append('audio', blob, 'speech.' + ext);
+        fetch(transcribeUrl, {method:'POST', body: fd, credentials:'same-origin'})
+            .then(function(r){ return r.json(); })
+            .then(function(j){
+                inp.placeholder = ph;
+                if(j.nokey){ cbAiEars = false; if(recognition){ try { recognition.start(); } catch(e){} } return; }
+                var txt = String(j.text || '').trim();
+                if(j.error || !txt){ cbConv = false; inp.placeholder = 'Sorry, I did not catch that - tap the mic and try again'; setTimeout(function(){ inp.placeholder = ph; }, 4000); return; }
+                inp.value = txt; cbSpeakNext = true; sendMsg();
+            })
+            .catch(function(){ inp.placeholder = ph; cbConv = false; });
+    }
+    micBtn.addEventListener('click', function(){
+        cbUnlockAudio();
+        if(listening){ if(cbRec && cbRec._stop) cbRec._stop(); else if(recognition) recognition.stop(); }   // done talking - send
+        else { cbConv = true; inp.blur(); cbListen(); }
+    });
+    if(!canRecord && !SpeechRecognition){ micBtn.title = 'Voice not supported in this browser'; micBtn.style.opacity = '0.4'; micBtn.style.cursor = 'not-allowed'; }
+    function cbEndConversation(){ cbConv = false; cbStopVoice(); if(cbRec && cbRec._stop) cbRec._stop(true); else if(listening && recognition) recognition.abort(); }
+    msgs.addEventListener('click', cbEndConversation);
+    inp.addEventListener('input', function(){ if(!cbSpeakNext) cbConv = false; });
+    document.getElementById('cb-clear').addEventListener('click', cbEndConversation);
+    document.getElementById('cb-close').addEventListener('click', cbEndConversation);
 
     // Opened from the "Ask Opiam" home-screen icon (?assistant=1): the assistant opens at once and the
     // microphone switches on. iPhone allows the microphone only after a tap, so the mic is tapped there.
@@ -2304,7 +2401,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         setTimeout(function(){
             openChat();
             setTimeout(function(){ inp.blur(); }, 120);   // no keyboard: the question is spoken
-            if (recognition) { cbStopVoice(); try { recognition.start(); } catch(ex){} }
+            cbConv = true; cbListen();
         }, 300);
     }
 
@@ -2319,6 +2416,8 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         inp.value = '';
         inp.style.height = 'auto';
         addMsg(text, 'user');
+        cbUnlockAudio();
+        if(!cbSpeakNext) cbConv = false;   // a typed question ends the hands-free conversation
         var speakIt = cbVoiceOn || cbSpeakNext; cbSpeakNext = false; cbStopVoice();
         cbHistory.push({role:'user', content:text});
         var typing = addMsg('Thinking…', 'bot typing');
@@ -2345,7 +2444,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             }
             try {
                 var d = JSON.parse(xhr.responseText);
-                if(d.error){ addMsg('Error: ' + d.error, 'bot'); return; }
+                if(d.error){ cbConv = false; addMsg('Error: ' + d.error, 'bot'); return; }
                 var reply = d.reply || 'Sorry, something went wrong.';
                 var am = addMsg(reply, 'bot');
                 if(d.cost && d.cost.inr != null){ var cc = document.createElement('div'); cc.className = 'cb-cost'; cc.title = 'Claude cost of this answer (tokens: ' + d.cost.tokens.in + ' in, ' + d.cost.tokens.cr + ' from cache, ' + d.cost.tokens.cw + ' cached, ' + d.cost.tokens.out + ' out; ' + d.cost.tokens.calls + ' calls)'; cc.textContent = 'Cost of this answer: ₹' + Number(d.cost.inr).toFixed(2); am.appendChild(cc); }   // cost per question (user 2026-12-21)

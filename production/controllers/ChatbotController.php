@@ -3378,14 +3378,64 @@ class ChatbotController extends Controller
         return ['reply' => $text, 'say' => $say];
     }
 
+    private function openaiKey()
+    {
+        $secrets = @include(Yii::getAlias('@app') . '/config/secrets.php');
+        return is_array($secrets) ? ($secrets['openaiApiKey'] ?? '') : '';
+    }
+
+    /**
+     * Tom's voice (user 2026-12-21): OpenAI text-to-speech, warm and conversational. Returns MP3.
+     * Model list is tried in order (gpt-4o-mini-tts is reported to retire on 6 Jan 2027; tts-1 is the fallback).
+     */
+    public function actionSpeak()
+    {
+        $res = Yii::$app->response;
+        if (Yii::$app->user->isGuest) { $res->format = \yii\web\Response::FORMAT_JSON; $res->statusCode = 403; return ['error' => 'Login required']; }
+        $apiKey = $this->openaiKey();
+        if (!$apiKey) { $res->format = \yii\web\Response::FORMAT_JSON; $res->statusCode = 503; return ['error' => 'OpenAI API key not configured', 'nokey' => 1]; }
+        $text = trim(mb_substr((string)Yii::$app->request->post('text', ''), 0, 900));
+        if ($text === '') { $res->format = \yii\web\Response::FORMAT_JSON; $res->statusCode = 400; return ['error' => 'No text']; }
+
+        $tries = [
+            ['model' => 'gpt-4o-mini-tts', 'voice' => 'coral', 'instructions' =>
+                'You are Tom, a friendly project assistant talking with a colleague in India. Speak in a warm, relaxed, natural '
+              . 'conversational way with a light Indian English accent, as if chatting in person - not reading. Medium pace, '
+              . 'natural pauses, a slight smile in the voice. Say numbers the way people say them.'],
+            ['model' => 'tts-1', 'voice' => 'nova'],
+        ];
+        $err = '';
+        foreach ($tries as $t) {
+            $body = array_merge($t, ['input' => $text, 'response_format' => 'mp3']);
+            $ch = curl_init('https://api.openai.com/v1/audio/speech');
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 40,
+                CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $apiKey, 'Content-Type: application/json'],
+                CURLOPT_POSTFIELDS => json_encode($body),
+            ]);
+            $audio = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); $cerr = curl_error($ch); curl_close($ch);
+            if (!$cerr && $code === 200 && $audio !== false && strlen($audio) > 100) {
+                $res->format = \yii\web\Response::FORMAT_RAW;
+                $res->headers->set('Content-Type', 'audio/mpeg');
+                $res->headers->set('Cache-Control', 'no-store');
+                return $audio;
+            }
+            $d = json_decode((string)$audio, true);
+            $err = $cerr ?: ('HTTP ' . $code . ': ' . substr((string)($d['error']['message'] ?? $audio), 0, 200));
+            if ($code === 401 || $code === 429) break;   // bad key / no credit - another model will not help
+        }
+        $res->format = \yii\web\Response::FORMAT_JSON; $res->statusCode = 502;
+        return ['error' => 'Voice error ' . $err];
+    }
+
     public function actionTranscribe()
     {
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        if (Yii::$app->user->isGuest) return ['error' => 'Login required'];
 
-        $secrets = @include(Yii::getAlias('@app') . '/config/secrets.php');
-        $apiKey  = is_array($secrets) ? ($secrets['openaiApiKey'] ?? '') : '';
+        $apiKey = $this->openaiKey();
         if (!$apiKey) {
-            return ['error' => 'OpenAI API key not configured'];
+            return ['error' => 'OpenAI API key not configured', 'nokey' => 1];
         }
 
         // Accept file via $_FILES directly (more reliable than Yii UploadedFile for blobs)
@@ -3397,7 +3447,7 @@ class ChatbotController extends Controller
         $uploadedTmp  = $_FILES['audio']['tmp_name'];
         $originalName = $_FILES['audio']['name'] ?? 'audio.webm';
         $ext          = strtolower(pathinfo($originalName, PATHINFO_EXTENSION)) ?: 'webm';
-        $mimeMap      = ['webm' => 'audio/webm', 'mp4' => 'audio/mp4', 'mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4'];
+        $mimeMap      = ['webm' => 'audio/webm', 'mp4' => 'audio/mp4', 'mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'ogg' => 'audio/ogg'];
         $mime         = $mimeMap[$ext] ?? 'audio/webm';
 
         // Copy to a tmp file with correct extension (Whisper uses extension to detect format)
@@ -3406,23 +3456,33 @@ class ChatbotController extends Controller
             return ['error' => 'Failed to process audio file'];
         }
 
-        $ch = curl_init('https://api.openai.com/v1/audio/transcriptions');
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $apiKey],
-            CURLOPT_POSTFIELDS     => [
-                'file'     => new \CURLFile($tmpPath, $mime, 'audio.' . $ext),
-                'model'    => 'whisper-1',
-                'language' => 'en',
-            ],
-            CURLOPT_TIMEOUT        => 30,
-        ]);
-
-        $response = curl_exec($ch);
-        $curlErr  = curl_error($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
+        // Words Tom's users say, so they are heard correctly (Indian English, project terms).
+        $vocab = 'A construction project manager in India asks their project assistant Tom about the project. '
+                . 'Words used: lakh, crore, rupees, overdraft, bills receivable, billing cycle, cash flow, GRN, purchase order, '
+                . 'work order, indent, lead time, lot size, credit period, sub-contractor, BOQ, Gantt, resource, estimate, '
+                . 'contribution margin, ROI, mobilisation advance, retention.';
+        $response = false; $curlErr = ''; $httpCode = 0;
+        foreach (['gpt-4o-mini-transcribe', 'whisper-1'] as $model) {
+            $ch = curl_init('https://api.openai.com/v1/audio/transcriptions');
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_POST           => true,
+                CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $apiKey],
+                CURLOPT_POSTFIELDS     => [
+                    'file'     => new \CURLFile($tmpPath, $mime, 'audio.' . $ext),
+                    'model'    => $model,
+                    'language' => 'en',
+                    'prompt'   => $vocab,
+                ],
+                CURLOPT_TIMEOUT        => 30,
+            ]);
+            $response = curl_exec($ch);
+            $curlErr  = curl_error($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if (!$curlErr && $httpCode === 200) break;
+            if ($httpCode === 401 || $httpCode === 429) break;
+        }
         @unlink($tmpPath);
 
         if ($curlErr) {
