@@ -2318,7 +2318,10 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                 if(seq !== cbSpeakSeq) return res();
                 var s = cbCtx.createBufferSource(); s.buffer = buf;
                 s.connect(cbOutChain());
-                s.onended = function(){ if(cbSrc === s) cbSrc = null; res(); };
+                var fin = false, done = function(){ if(fin) return; fin = true; if(cbSrc === s) cbSrc = null; res(); };
+                s.onended = done;
+                setTimeout(done, buf.duration * 1000 + 1500);   // safety: never wait forever on a sound that did not finish
+                if(cbCtx.state !== 'running') try { cbCtx.resume(); } catch(e){}
                 cbSrc = s; s.start(0); cbLastVoice = 'AI'; cbVoiceBtnState();
             });
         }
@@ -2327,7 +2330,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             if(seq !== cbSpeakSeq) return;
             if(i >= jobs.length){ cbAfterSpeak(seq); return; }
             var k = i++;
-            jobs[k].then(function(buf){ return (k === 0 ? cbFillerDone : Promise.resolve()).then(function(){ return play(buf); }); }).then(next)   // the answer waits for "Let me check" to finish
+            jobs[k].then(function(buf){ return (k === 0 ? Promise.race([cbFillerDone, new Promise(function(r){ setTimeout(r, 2500); })]) : Promise.resolve()).then(function(){ return play(buf); }); }).then(next)   // the answer waits for "Let me check" to finish
                 .catch(function(){ if(seq === cbSpeakSeq) cbBrowserSpeak(parts.slice(k).join(' '), seq); });
         })();
     }
@@ -2415,13 +2418,14 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                 cbRec = null; cbMicState(false);
                 if(rec._cancel || !heard || !chunks.length){
                     // Only a long silence (or the user ending it) closes the conversation; a blip of noise just listens again.
+                    if(cbResendHeld()) return;
                     if(rec._idle || !cbConv) cbConv = false; else if(cbConv) setTimeout(function(){ if(cbConv) cbListen(); }, 200);
                     return;
                 }
                 var type = rec.mimeType || mime || 'audio/webm';
                 cbTranscribe(new Blob(chunks, {type: type}), /mp4/.test(type) ? 'mp4' : (/ogg/.test(type) ? 'ogg' : 'webm'));
             };
-            cbRec = rec; cbMicState(true);
+            cbStopWatch(); cbRec = rec; cbMicState(true);
             rec.start(250); tick();
         }).catch(function(){
             cbMicState(false);
@@ -2438,6 +2442,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                 if(j.nokey){ cbAiEars = false; if(recognition){ inp.placeholder = 'Please say that again…'; setTimeout(function(){ inp.placeholder = ph; }, 5000); try { recognition.start(); } catch(e){} } else cbConv = false; return; }
                 var txt = String(j.text || '').trim();
                 if(j.error || !txt){
+                    if(cbResendHeld()) return;
                     // Not understood: in a conversation Tom keeps listening (up to 3 misses in a row), otherwise asks for a tap.
                     cbMiss++;
                     if(cbConv && cbMiss <= 3){ inp.placeholder = 'Sorry, I did not catch that - please say it again'; setTimeout(function(){ inp.placeholder = ph; }, 4000); cbListen(); return; }
@@ -2445,17 +2450,60 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                 }
                 cbMiss = 0;
                 clearTimeout(cbFillerTimer); cbFillerTimer = setTimeout(cbPlayFiller, 3000);   // "Just a moment" only if the answer takes over 3 s
+                if(cbHeld){ txt = cbHeld + ' ' + txt; cbHeld = ''; }   // clarification joined to the question being answered
                 inp.value = txt; cbSpeakNext = true; sendMsg();
             })
-            .catch(function(){ inp.placeholder = ph; cbConv = false; });
+            .catch(function(){ inp.placeholder = ph; if(!cbResendHeld()) cbConv = false; });
     }
+    /* Interrupting Tom (user 2026-12-21: speaking while Tom answered stopped him for good). During a conversation the
+       mic keeps watching while Tom thinks and speaks. If you start talking, Tom stops and listens; anything said while
+       he was still thinking is joined to the question you had asked, so a clarification is answered as one question. */
+    var cbXhr = null, cbTypingEl = null, cbHeld = '', cbWatch = null;
+    function cbAbortPending(){
+        if(!cbXhr) return '';
+        cbXhr.onload = null; cbXhr.onerror = null; try { cbXhr.abort(); } catch(e){}
+        cbXhr = null; if(cbTypingEl){ cbTypingEl.remove(); cbTypingEl = null; }
+        sendBtn.disabled = false; clearTimeout(cbFillerTimer);
+        var last = cbHistory.length ? cbHistory[cbHistory.length - 1] : null;
+        if(last && last.role === 'user'){ cbHistory.pop(); return last.content; }
+        return '';
+    }
+    function cbStopWatch(){ var w = cbWatch; cbWatch = null; if(w){ w.stop = true; if(w.end) w.end(); } }
+    function cbStartWatch(){
+        if(cbWatch || !cbConv || listening || !(cbAiEars && canRecord)) return;
+        var w = cbWatch = {stop: false};
+        navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}).then(function(stream){
+            var ac = null;
+            w.end = function(){ w.stop = true; clearTimeout(w.timer); try { ac && ac.close(); } catch(e){} stream.getTracks().forEach(function(t){ t.stop(); }); };
+            if(w.stop || cbWatch !== w){ w.end(); return; }
+            var AC = window.AudioContext || window.webkitAudioContext; ac = new AC();
+            var an = ac.createAnalyser(); an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);
+            var buf = new Uint8Array(an.fftSize), loud = 0, last = Date.now();
+            (function tick(){
+                if(w.stop) return;
+                var now = Date.now(), dt = now - last; last = now;
+                an.getByteTimeDomainData(buf); var s = 0; for(var i = 0; i < buf.length; i++){ var v = (buf[i] - 128) / 128; s += v * v; }
+                var lv = Math.sqrt(s / buf.length);
+                var thr = (cbSrc || cbFillerSrc || (cbTts && cbTts.speaking)) ? 0.08 : 0.04;   // a higher bar while Tom is talking - his own voice may leak in
+                if(lv > thr) loud += dt; else loud = Math.max(0, loud - dt / 2);
+                if(loud >= 300){ cbStopWatch(); cbBargeIn(); return; }
+                w.timer = setTimeout(tick, 60);
+            })();
+        }).catch(function(){ if(cbWatch === w) cbWatch = null; });
+    }
+    function cbBargeIn(){
+        var q = cbAbortPending(); if(q) cbHeld = q;
+        cbStopVoice(); cbStopFiller(); cbListen();
+    }
+    function cbResendHeld(){ if(!cbHeld) return false; var q = cbHeld; cbHeld = ''; inp.value = q; cbSpeakNext = true; sendMsg(); return true; }
+
     micBtn.addEventListener('click', function(){
         cbUnlockAudio();
         if(listening){ if(cbRec && cbRec._stop) cbRec._stop(); else if(recognition) recognition.stop(); }   // done talking - send
-        else { cbConv = true; inp.blur(); cbListen(); }
+        else { cbConv = true; inp.blur(); cbStopWatch(); var q = cbAbortPending(); if(q) cbHeld = q; cbListen(); }
     });
     if(!canRecord && !SpeechRecognition){ micBtn.title = 'Voice not supported in this browser'; micBtn.style.opacity = '0.4'; micBtn.style.cursor = 'not-allowed'; }
-    function cbEndConversation(){ cbConv = false; cbStopVoice(); cbStopFiller(); if(cbRec && cbRec._stop) cbRec._stop(true); else if(listening && recognition) recognition.abort(); }
+    function cbEndConversation(){ cbConv = false; cbHeld = ''; cbStopWatch(); cbStopVoice(); cbStopFiller(); if(cbRec && cbRec._stop) cbRec._stop(true); else if(listening && recognition) recognition.abort(); }
     msgs.addEventListener('click', cbEndConversation);
     inp.addEventListener('input', function(){ if(!cbSpeakNext) cbConv = false; });
     document.getElementById('cb-clear').addEventListener('click', cbEndConversation);
@@ -2500,10 +2548,12 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
     }
 
     function cbPost(text, priorHistory, docsForThisSend, screenData, shot, typing, speakIt){
-        var xhr = new XMLHttpRequest();
+        var xhr = new XMLHttpRequest(); cbXhr = xhr; cbTypingEl = typing;
+        if(cbConv) setTimeout(cbStartWatch, 300);
         xhr.open('POST', chatUrl, true);
         xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
         xhr.onload = function(){
+            cbXhr = null; cbTypingEl = null;
             clearTimeout(cbFillerTimer);
             typing.remove();
             sendBtn.disabled = false;
@@ -2513,7 +2563,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             }
             try {
                 var d = JSON.parse(xhr.responseText);
-                if(d.error){ cbConv = false; cbStopFiller(); addMsg('Error: ' + d.error, 'bot'); return; }
+                if(d.error){ cbConv = false; cbStopWatch(); cbStopFiller(); addMsg('Error: ' + d.error, 'bot'); return; }
                 var reply = d.reply || 'Sorry, something went wrong.';
                 var am = addMsg(reply, 'bot');
                 if(d.cost && d.cost.inr != null){ var cc = document.createElement('div'); cc.className = 'cb-cost'; cc.title = 'Claude cost of this answer (tokens: ' + d.cost.tokens.in + ' in, ' + d.cost.tokens.cr + ' from cache, ' + d.cost.tokens.cw + ' cached, ' + d.cost.tokens.out + ' out; ' + d.cost.tokens.calls + ' calls)'; cc.textContent = 'Cost of this answer: ₹' + Number(d.cost.inr).toFixed(2); am.appendChild(cc); }   // cost per question (user 2026-12-21)
@@ -2526,6 +2576,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             }
         };
         xhr.onerror = function(){
+            cbXhr = null; cbTypingEl = null; cbStopWatch();
             typing.remove();
             sendBtn.disabled = false;
             addMsg('Network error. Please try again.', 'bot');
