@@ -1940,13 +1940,18 @@ if($action=='login')
 /* FAB button */
 #cb-btn{position:fixed;bottom:24px;right:24px;z-index:100000;width:190px;height:44px;border-radius:22px;padding:0 16px;white-space:nowrap;font-family:Arial,sans-serif;font-weight:600;background:#1a2540;color:#fff;border:none;font-size:14px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
 #cb-btn:hover{background:#2d3f6e}
-#cb-btn.cb-eng{width:44px;height:44px;border-radius:50%;padding:0;overflow:hidden;background:#1a2540;border:none}
-#cb-btn.cb-eng svg{width:100%;height:100%;display:block}
-/* gently floats up and down (user 2026-12-21) */
-@keyframes cbFloat{0%,100%{transform:translateY(0);box-shadow:0 6px 14px rgba(0,0,0,.35)}50%{transform:translateY(-7px);box-shadow:0 14px 22px rgba(0,0,0,.22)}}
-#cb-btn.cb-eng{animation:cbFloat 2.6s ease-in-out infinite}
-#cb-btn.cb-eng:hover{animation-play-state:paused}
-@media (prefers-reduced-motion:reduce){#cb-btn.cb-eng{animation:none}}
+#cb-btn.cb-eng{width:auto;height:auto;padding:0;border-radius:0;background:transparent;border:none;box-shadow:none;flex-direction:column;align-items:center;gap:4px;bottom:12px;right:14px;overflow:visible}
+#cb-btn.cb-eng:hover{background:transparent}
+.cb-eng-pic{width:44px;height:44px;border-radius:50%;overflow:hidden;background:#1a2540;display:block;flex:none}
+.cb-eng-pic svg{width:100%;height:100%;display:block}
+.cb-eng-lbl{font:700 11px Arial,sans-serif;color:#fff;background:#1a2540;border-radius:9px;padding:2px 8px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+/* the picture gently floats up and down (user 2026-12-21) */
+@keyframes cbFloat{0%,100%{transform:translateY(0);box-shadow:0 6px 14px rgba(0,0,0,.35)}50%{transform:translateY(-6px);box-shadow:0 13px 20px rgba(0,0,0,.22)}}
+#cb-btn.cb-eng .cb-eng-pic{animation:cbFloat 2.6s ease-in-out infinite}
+#cb-btn.cb-eng:hover .cb-eng-pic{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){#cb-btn.cb-eng .cb-eng-pic{animation:none}}
+#cb-hdr-pic{width:38px;height:38px;border-radius:50%;overflow:hidden;flex:none;margin-right:10px;background:#1a2540}
+#cb-hdr-pic svg{width:100%;height:100%;display:block}
 #cb-screen-lbl{display:flex;align-items:center;gap:5px;font-size:12px;color:#555;padding:4px 12px 0;font-family:Arial,sans-serif;cursor:pointer;user-select:none}
 
 /* Desktop floating panel */
@@ -1955,7 +1960,7 @@ if($action=='login')
 /* Mobile: full-screen overlay */
 @media(max-width:600px){
   #cb-btn{width:176px;height:42px;font-size:13px;bottom:16px;right:16px}
-  #cb-btn.cb-eng{width:42px;height:42px}
+  #cb-btn.cb-eng{width:auto;height:auto;bottom:8px;right:8px}
   #cb-win{bottom:0;right:0;left:0;top:0;width:100%;height:100%;border-radius:0;box-shadow:none}
 }
 
@@ -2002,7 +2007,7 @@ if($action=='login')
 }
 </style>
 
-<button id="cb-btn" class="cb-eng" title="Ask Project Assistant" aria-label="Ask Project Assistant"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="64" height="64" fill="#24345c"/><path d="M8 64c0-12 10-19 24-19s24 7 24 19z" fill="#2f6db5"/><path d="M14 64V53c3-4 8-7 12-7l6 9 6-9c4 0 9 3 12 7v11H40l-8-9-8 9z" fill="#ff7a00"/><path d="M15 56h10M39 56h10" stroke="#e8f0ff" stroke-width="2.6"/><path d="M28 46l4 6 4-6" fill="#fff"/><rect x="28" y="38" width="8" height="8" rx="2" fill="#d99a6c"/><ellipse cx="32" cy="30" rx="10.5" ry="12" fill="#e8b087"/><ellipse cx="21.5" cy="31" rx="2" ry="3" fill="#d99a6c"/><ellipse cx="42.5" cy="31" rx="2" ry="3" fill="#d99a6c"/><circle cx="28" cy="30" r="1.4" fill="#2b2b2b"/><circle cx="36" cy="30" r="1.4" fill="#2b2b2b"/><path d="M28.5 36c2 1.8 5 1.8 7 0" stroke="#8a4b2a" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M19 24c0-9 6-14 13-14s13 5 13 14z" fill="#ffffff"/><rect x="16" y="22.5" width="32" height="4" rx="2" fill="#dfe4ec"/><rect x="30.5" y="10.5" width="3" height="12" rx="1.5" fill="#dfe4ec"/></svg></button>
+<button id="cb-btn" class="cb-eng" title="Ask Project Assistant" aria-label="Ask Project Assistant"><span class="cb-eng-pic"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="64" height="64" fill="#24345c"/><path d="M8 64c0-12 10-19 24-19s24 7 24 19z" fill="#2f6db5"/><path d="M14 64V53c3-4 8-7 12-7l6 9 6-9c4 0 9 3 12 7v11H40l-8-9-8 9z" fill="#ff7a00"/><path d="M15 56h10M39 56h10" stroke="#e8f0ff" stroke-width="2.6"/><path d="M28 46l4 6 4-6" fill="#fff"/><rect x="28" y="38" width="8" height="8" rx="2" fill="#d99a6c"/><ellipse cx="32" cy="30" rx="10.5" ry="12" fill="#e8b087"/><ellipse cx="21.5" cy="31" rx="2" ry="3" fill="#d99a6c"/><ellipse cx="42.5" cy="31" rx="2" ry="3" fill="#d99a6c"/><circle cx="28" cy="30" r="1.4" fill="#2b2b2b"/><circle cx="36" cy="30" r="1.4" fill="#2b2b2b"/><path d="M28.5 36c2 1.8 5 1.8 7 0" stroke="#8a4b2a" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M19 24c0-9 6-14 13-14s13 5 13 14z" fill="#ffffff"/><rect x="16" y="22.5" width="32" height="4" rx="2" fill="#dfe4ec"/><rect x="30.5" y="10.5" width="3" height="12" rx="1.5" fill="#dfe4ec"/></svg></span><span class="cb-eng-lbl">Project Assistant</span></button>
 <?php if ($askApp): ?>
 <style>
 /* Ask Project Assistant app: nothing but the assistant, full screen. */
@@ -2018,10 +2023,10 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,700&display=swap">
 <div id="cb-win" role="dialog" aria-label="Project Assistant">
     <div id="cb-hdr">
-        <div>
+        <div style="display:flex;align-items:center;min-width:0;"><span id="cb-hdr-pic"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="64" height="64" fill="#24345c"/><path d="M8 64c0-12 10-19 24-19s24 7 24 19z" fill="#2f6db5"/><path d="M14 64V53c3-4 8-7 12-7l6 9 6-9c4 0 9 3 12 7v11H40l-8-9-8 9z" fill="#ff7a00"/><path d="M15 56h10M39 56h10" stroke="#e8f0ff" stroke-width="2.6"/><path d="M28 46l4 6 4-6" fill="#fff"/><rect x="28" y="38" width="8" height="8" rx="2" fill="#d99a6c"/><ellipse cx="32" cy="30" rx="10.5" ry="12" fill="#e8b087"/><ellipse cx="21.5" cy="31" rx="2" ry="3" fill="#d99a6c"/><ellipse cx="42.5" cy="31" rx="2" ry="3" fill="#d99a6c"/><circle cx="28" cy="30" r="1.4" fill="#2b2b2b"/><circle cx="36" cy="30" r="1.4" fill="#2b2b2b"/><path d="M28.5 36c2 1.8 5 1.8 7 0" stroke="#8a4b2a" stroke-width="1.4" fill="none" stroke-linecap="round"/><path d="M19 24c0-9 6-14 13-14s13 5 13 14z" fill="#ffffff"/><rect x="16" y="22.5" width="32" height="4" rx="2" fill="#dfe4ec"/><rect x="30.5" y="10.5" width="3" height="12" rx="1.5" fill="#dfe4ec"/></svg></span><div>
             <div id="cb-hdr-title">Project Assistant</div>
             <div id="cb-hdr-sub">Ask about your projects, or about what is on your screen</div>
-        </div>
+        </div></div>
         <div id="cb-hdr-actions">
             <button id="cb-voice" title="Read answers aloud">Voice: Off</button>
             <button id="cb-clear">Clear</button>
@@ -2333,7 +2338,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
      tab has been opened (remembered in this browser). Other code can add an item
      with window.cfNotify('messages' | 'alerts' | 'action_plans', title, text). -->
 <style>
-#nt-btn{position:fixed;bottom:24px;right:80px;z-index:100000;width:44px;height:44px;border-radius:50%;background:#8a94a6;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
+#nt-btn{position:fixed;bottom:34px;right:140px;z-index:100000;width:44px;height:44px;border-radius:50%;background:#8a94a6;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
 #nt-btn.nt-alert{background:#d84a30}
 #nt-btn.nt-msg{background:#1565c0}
 #nt-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#fff;color:#d84a30;font:700 11px/18px Nunito,Arial,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);display:none}
@@ -2356,7 +2361,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
 .nt-ind .r{text-align:right}.nt-ind .c{text-align:center}
 .nt-appr{background:#1a0a2e;color:#fff;border:none;border-radius:10px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer}
 #nt-rs{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#8a94a6 50%,#8a94a6 60%,transparent 60%,transparent 72%,#8a94a6 72%,#8a94a6 82%,transparent 82%)}
-@media(max-width:600px){#nt-btn{width:42px;height:42px;bottom:16px;right:68px}}
+@media(max-width:600px){#nt-btn{width:42px;height:42px;bottom:30px;right:132px}}
 /* WhatsApp button, left of the bell: opens WhatsApp (app on phone/iPad, WhatsApp Web on a PC) to pick a contact */
 #wa-btn{position:fixed;bottom:24px;right:132px;z-index:100000;width:44px;height:44px;border-radius:50%;background:#25d366;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:0;text-decoration:none}
 #wa-btn:hover{background:#1ebe5b}
