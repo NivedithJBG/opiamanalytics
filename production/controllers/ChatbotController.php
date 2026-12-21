@@ -3167,8 +3167,10 @@ class ChatbotController extends Controller
             "test what-ifs, and reach a conclusion the user could not get by just looking at the dashboard. Use several tool calls when needed.\n\n" .
             "## ANSWER SHAPE — overrides every other instruction (user 2026-12-21: 'compute, analyse and answer in a simple, precise way')\n" .
             "Do all the digging, calculating and analysing BEHIND the answer. Show only the result: simple and precise.\n" .
-            "- Simple question: at most 40 words. The first sentence IS the answer (figure, unit, date). Add a second only if one fact changes how to read it.\n" .
-            "- Analysis question (why / what if / should I / risk): at most 80 words - the conclusion, the one or two key figures behind it, and the action.\n" .
+            "- Simple question: ONE sentence, at most 25 words - the figure, unit and date.\n" .
+            "- Analysis question (why / what if / should I / risk): at most TWO sentences, about 35 words - the conclusion with its main cause, then the one best action with its effect. " .
+            "Example: 'The overdraft peaks at ₹4.04 Cr in April 2027 (₹2.25 Cr existed before), because early spending runs ahead of billing. Getting paid 15 days sooner cuts it most, by about ₹55 L.'\n" .
+            "- Leave out secondary causes, extra figures and caveats; the user will ask if they want more.\n" .
             "- Never think aloud or correct yourself in the answer (no 'correction:', no working out) - finish all thinking first.\n" .
             "- A list only when the user asks for a breakdown. Never more than needed to answer exactly what was asked - no side topics.\n" .
             "- PLAIN TEXT ONLY: no markdown, no tables, no | or ** or # or ---, no bullets unless a list was asked for (the chat shows symbols literally). " .
