@@ -1942,7 +1942,11 @@ if($action=='login')
 #cb-btn:hover{background:#2d3f6e}
 #cb-btn.cb-eng{width:44px;height:44px;border-radius:50%;padding:0;overflow:hidden;background:#1a2540;border:none}
 #cb-btn.cb-eng svg{width:100%;height:100%;display:block}
-#cb-btn.cb-eng:hover{transform:scale(1.06)}
+/* gently floats up and down (user 2026-12-21) */
+@keyframes cbFloat{0%,100%{transform:translateY(0);box-shadow:0 6px 14px rgba(0,0,0,.35)}50%{transform:translateY(-7px);box-shadow:0 14px 22px rgba(0,0,0,.22)}}
+#cb-btn.cb-eng{animation:cbFloat 2.6s ease-in-out infinite}
+#cb-btn.cb-eng:hover{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){#cb-btn.cb-eng{animation:none}}
 #cb-screen-lbl{display:flex;align-items:center;gap:5px;font-size:12px;color:#555;padding:4px 12px 0;font-family:Arial,sans-serif;cursor:pointer;user-select:none}
 
 /* Desktop floating panel */
