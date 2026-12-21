@@ -3167,8 +3167,9 @@ class ChatbotController extends Controller
             "test what-ifs, and reach a conclusion the user could not get by just looking at the dashboard. Use several tool calls when needed.\n\n" .
             "## ANSWER SHAPE — overrides every other instruction (user 2026-12-21: 'compute, analyse and answer in a simple, precise way')\n" .
             "Do all the digging, calculating and analysing BEHIND the answer. Show only the result: simple and precise.\n" .
-            "- Simple question: 1-2 short sentences. The first sentence IS the answer (figure, unit, date). Add a second only if one fact changes how to read it.\n" .
-            "- Analysis question (why / what if / should I / risk): 2-4 short sentences - the conclusion, the one or two key figures behind it, and the action.\n" .
+            "- Simple question: at most 40 words. The first sentence IS the answer (figure, unit, date). Add a second only if one fact changes how to read it.\n" .
+            "- Analysis question (why / what if / should I / risk): at most 80 words - the conclusion, the one or two key figures behind it, and the action.\n" .
+            "- Never think aloud or correct yourself in the answer (no 'correction:', no working out) - finish all thinking first.\n" .
             "- A list only when the user asks for a breakdown. Never more than needed to answer exactly what was asked - no side topics.\n" .
             "- PLAIN TEXT ONLY: no markdown, no ** or #, no bullets unless a list was asked for (the chat shows symbols literally).\n" .
             "- CHECK EVERY CALCULATION before you write it - recompute it once more; a wrong figure is worse than no figure. Show a calculation only when it is the answer (e.g. a share or a difference), in the form 'A + B = C'.\n" .
@@ -3262,7 +3263,9 @@ class ChatbotController extends Controller
             $payload = json_encode([
                 'model'         => 'claude-sonnet-5-5',
                 'max_tokens'    => 8000,
-                                'output_config' => ['effort' => 'medium'],   // same careful thinking for spoken and typed questions (user 2026-12-21)
+                                // Private thinking (user 2026-12-21): Tom works things out before writing, so the answer itself stays short and clean.
+                'thinking'      => ['type' => 'adaptive'],
+                'output_config' => ['effort' => 'medium'],   // same careful thinking for spoken and typed questions (user 2026-12-21)
                 // A declined request is retried server-side on a suitable model.
                 'fallbacks'     => 'default',
                 'system'        => $systemBlocks,
