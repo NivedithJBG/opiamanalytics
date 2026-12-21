@@ -3425,7 +3425,8 @@ class ChatbotController extends Controller
             if ($code === 401 || $code === 429) break;   // bad key / no credit - another model will not help
         }
         $res->format = \yii\web\Response::FORMAT_JSON; $res->statusCode = 502;
-        return ['error' => 'Voice error ' . $err];
+        // 401 bad key / 429 no credit: the page switches to the browser voice for the rest of the visit.
+        return ['error' => 'Voice error ' . $err, 'nokey' => (strpos($err, 'HTTP 401') === 0 || strpos($err, 'HTTP 429') === 0) ? 1 : 0];
     }
 
     public function actionTranscribe()
@@ -3491,7 +3492,7 @@ class ChatbotController extends Controller
         if ($httpCode !== 200) {
             $detail = json_decode($response, true);
             $msg    = $detail['error']['message'] ?? $response;
-            return ['error' => 'Whisper API error ' . $httpCode . ': ' . substr($msg, 0, 200)];
+            return ['error' => 'Whisper API error ' . $httpCode . ': ' . substr($msg, 0, 200), 'nokey' => in_array($httpCode, [401, 429], true) ? 1 : 0];
         }
 
         $data = json_decode($response, true);

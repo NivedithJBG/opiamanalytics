@@ -2375,7 +2375,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             .then(function(r){ return r.json(); })
             .then(function(j){
                 inp.placeholder = ph;
-                if(j.nokey){ cbAiEars = false; if(recognition){ try { recognition.start(); } catch(e){} } return; }
+                if(j.nokey){ cbAiEars = false; if(recognition){ inp.placeholder = 'Please say that again…'; setTimeout(function(){ inp.placeholder = ph; }, 5000); try { recognition.start(); } catch(e){} } else cbConv = false; return; }
                 var txt = String(j.text || '').trim();
                 if(j.error || !txt){ cbConv = false; inp.placeholder = 'Sorry, I did not catch that - tap the mic and try again'; setTimeout(function(){ inp.placeholder = ph; }, 4000); return; }
                 inp.value = txt; cbSpeakNext = true; sendMsg();
