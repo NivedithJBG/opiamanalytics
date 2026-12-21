@@ -2357,10 +2357,10 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                 var dt = now - lastT; lastT = now;
                 if(an){
                     var lv = level();
-                    if(now - t0 < 400){ noise += lv; noiseN++; thr = Math.max(0.05, (noise / noiseN) * 3); }
+                    if(now - t0 < 250){ noise += lv; noiseN++; thr = Math.min(0.09, Math.max(0.035, (noise / noiseN) * 2.2)); }   // capped: speech at the start must not count as room noise
                     else if(lv > thr){ loudMs += dt; lastLoud = now; if(loudMs >= 600) heard = true; }
                 }
-                if(an && heard && now - lastLoud > 1300) return stop();      // finished speaking
+                if(an && heard && now - lastLoud > 2000) return stop();      // finished speaking (2 s, so a pause mid-sentence does not cut it - user 2026-12-21)
                 if(an && !heard && now - t0 > 8000) return stop(true);       // nobody spoke
                 if(now - t0 > 45000) return stop();
                 timer = setTimeout(tick, 80);
