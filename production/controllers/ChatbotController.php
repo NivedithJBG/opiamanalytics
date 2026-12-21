@@ -3399,9 +3399,9 @@ class ChatbotController extends Controller
 
         $tries = [
             ['model' => 'gpt-4o-mini-tts', 'voice' => 'ash', 'instructions' =>   // ash = male voice, Tom is a man (user 2026-12-21)
-                'You are Tom, a cheerful, friendly man chatting casually with a colleague he likes. Warm, upbeat, relaxed and natural, '
-              . 'with a smile in your voice. Conversational, not formal, never like a newsreader or announcer. Natural pace with easy pauses.'],
-            ['model' => 'tts-1', 'voice' => 'echo'],
+                'You are Tom. Energetic, lively and upbeat - like a cheerful friend who is genuinely happy to help. Brisk, quick pace, '
+              . 'bright and wide awake, lots of natural energy and expression. Casual and warm. Never slow, never flat, never sleepy, never like an announcer.', 'speed' => 1.15],
+            ['model' => 'tts-1', 'voice' => 'echo', 'speed' => 1.12],
         ];
         $err = '';
         foreach ($tries as $t) {
