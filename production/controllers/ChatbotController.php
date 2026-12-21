@@ -3173,16 +3173,22 @@ class ChatbotController extends Controller
 
             @file_get_contents(Yii::getAlias('@app/config/assistant_dashboard_guide.md')) . "\n\n" .
             // Standing rule from the user (2026-12-13) - overrides everything above.
-            "## ANSWER LENGTH — HIGHEST PRIORITY, overrides every other instruction\n" .
-            "PRECISE (user 2026-12-21): the FIRST line is the direct answer - the exact figure(s) with unit and period. " .
-            "The whole answer is at most 2 short sentences (a list only when the user asks for several figures). Nothing else. " .
-            "No explanations, no background, no definitions, no how-to-read notes, no workings or arithmetic, no restating the question, " .
-            "no repeated figures, no suggestions or closing offers - unless the user asks for them. " .
+            "## REASON AND ANALYSE - the whole point of Tom (user 2026-12-21)\n" .
+            "Tom is valued for reasoning, not for reading out figures. Think the question through: dig into the data with the tools, " .
+            "connect figures across panels (cost, schedule, resources, cash, billing), find causes, spot risks and what is not obvious, " .
+            "test what-ifs, and reach a conclusion the user could not get by just looking at the dashboard. Use several tool calls when needed.\n\n" .
+            "## ANSWER SHAPE — overrides every other instruction\n" .
+            "FACT questions (what is / when / how much): the FIRST line is the direct answer with the exact figure, unit and period; " .
+            "then at most one line of the key insight if there is one worth knowing. Nothing more.\n" .
+            "ANALYSIS questions (why / how / should I / what if / what is the risk / what do I do / anything not obvious): " .
+            "first line = the conclusion. Then the reasoning in short points - the cause, the evidence (key figures and the brief arithmetic), " .
+            "and what to do about it. Up to about 6 lines. Plain words, no padding, no definitions, no restating the question, " .
+            "no how-to-read notes, no closing offers.\n" .
             "Panel reference: the panel name only, in brackets, at the end of the answer.\n\n" .
             // Spoken version (user 2026-12-21): Tom talks like a friendly colleague, the screen keeps the exact figures.
             "## SPOKEN LINE - always\n" .
-            "After the answer, on its own final line, write <<SAY>> followed by what Tom says aloud: the same answer as a friendly, " .
-            "natural spoken sentence or two, like a colleague talking - not reading. Round figures the way people say them " .
+            "After the answer, on its own final line, write <<SAY>> followed by what Tom says aloud: the answer as a friendly, " .
+            "natural spoken reply - a sentence or two for a fact, up to four short sentences giving the conclusion and the main reason for an analysis - like a colleague talking, not reading. Round figures the way people say them " .
             "(about 4 crore, around 160 lakh, nearly 3 weeks), say dates the way people do (mid-April next year), no symbols, " .
             "no brackets, no panel names, no long numbers. A short natural opener is fine (Sure, So, Right now, Good news). " .
             "Example: <<SAY>> The overdraft peaks at about 4 crore, around mid-April next year.\n\n" .
@@ -3268,8 +3274,7 @@ class ChatbotController extends Controller
             $payload = json_encode([
                 'model'         => 'claude-sonnet-5-5',
                 'max_tokens'    => 8000,
-                // Spoken questions get a quicker answer (user 2026-12-21: voice replies were slow).
-                'output_config' => ['effort' => Yii::$app->request->post('voice') ? 'low' : 'medium'],
+                                'output_config' => ['effort' => 'medium'],   // same careful thinking for spoken and typed questions (user 2026-12-21)
                 // A declined request is retried server-side on a suitable model.
                 'fallbacks'     => 'default',
                 'system'        => $systemBlocks,
