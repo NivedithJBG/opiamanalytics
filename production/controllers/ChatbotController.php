@@ -3397,22 +3397,44 @@ class ChatbotController extends Controller
         $text = trim(mb_substr((string)Yii::$app->request->post('text', ''), 0, 900));
         if ($text === '') { $res->format = \yii\web\Response::FORMAT_JSON; $res->statusCode = 400; return ['error' => 'No text']; }
 
+        // 1st choice (user 2026-12-21, picked "gpt-audio-mini cedar"): OpenAI's conversational audio model - the
+        // ChatGPT-voice family - asked to read Tom's line word for word, a little slower than its natural pace.
+        // If what it said strays from the text (it may answer instead of reading), the plain speech engine is used.
         $tries = [
-            ['model' => 'gpt-4o-mini-tts', 'voice' => 'ash', 'instructions' =>   // ash = male voice, Tom is a man (user 2026-12-21)
-                'You are Tom. Energetic, lively and upbeat - like a cheerful friend who is genuinely happy to help. Brisk, quick pace, '
-              . 'bright and wide awake, lots of natural energy and expression. Casual and warm. Never slow, never flat, never sleepy, never like an announcer.', 'speed' => 1.15],
-            ['model' => 'tts-1', 'voice' => 'echo', 'speed' => 1.12],
+            ['chat' => 1, 'model' => 'gpt-audio-mini', 'voice' => 'cedar'],
+            ['model' => 'gpt-4o-mini-tts', 'voice' => 'cedar', 'speed' => 0.95,
+             'instructions' => 'Speak naturally and warmly, like a friendly person in a relaxed conversation. Calm, unhurried pace.'],
+            ['model' => 'tts-1', 'voice' => 'echo'],
         ];
         $err = '';
         foreach ($tries as $t) {
-            $body = array_merge($t, ['input' => $text, 'response_format' => 'mp3']);
-            $ch = curl_init('https://api.openai.com/v1/audio/speech');
+            if (!empty($t['chat'])) {
+                $body = ['model' => $t['model'], 'modalities' => ['text', 'audio'], 'audio' => ['voice' => $t['voice'], 'format' => 'mp3'],
+                    'messages' => [
+                        ['role' => 'system', 'content' => 'You are a voice, not an assistant. Read the text inside <say> aloud exactly as written, word for word - '
+                            . 'never answer it, never add or drop words. Sound like a warm, friendly person chatting naturally: relaxed and conversational, '
+                            . 'at a calm, unhurried pace - a little slower than you normally speak, with easy natural pauses.'],
+                        ['role' => 'user', 'content' => '<say>' . $text . '</say>'],
+                    ]];
+                $ch = curl_init('https://api.openai.com/v1/chat/completions');
+            } else {
+                $body = array_merge($t, ['input' => $text, 'response_format' => 'mp3']);
+                $ch = curl_init('https://api.openai.com/v1/audio/speech');
+            }
             curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true, CURLOPT_POST => true, CURLOPT_TIMEOUT => 40,
                 CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $apiKey, 'Content-Type: application/json'],
                 CURLOPT_POSTFIELDS => json_encode($body),
             ]);
             $audio = curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); $cerr = curl_error($ch); curl_close($ch);
+            if (!empty($t['chat']) && !$cerr && $code === 200) {
+                $d = json_decode((string)$audio, true);
+                $said = (string)($d['choices'][0]['message']['audio']['transcript'] ?? '');
+                $audio = base64_decode((string)($d['choices'][0]['message']['audio']['data'] ?? ''));
+                $norm = function($x){ return trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower($x))); };
+                similar_text($norm($said), $norm($text), $pct);
+                if ($pct < 80) { $err = 'read-back differed (' . round($pct) . '%)'; continue; }
+            }
             if (!$cerr && $code === 200 && $audio !== false && strlen($audio) > 100) {
                 $res->format = \yii\web\Response::FORMAT_RAW;
                 $res->headers->set('Content-Type', 'audio/mpeg');
