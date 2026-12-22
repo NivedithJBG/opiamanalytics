@@ -1550,6 +1550,57 @@ class ChatbotController extends Controller
         ];
     }
 
+    /**
+     * Resource View of the Project Estimate (user 2026-12-22): a RESOURCE's own unit cost, kept apart from the
+     * unit cost of the activities it is used in. Same figures as EstimatereportController::actionGet's resource_view:
+     * quantity = Σ consumption per unit × activity quantity, amount = Σ rate × that quantity, rate = amount ÷ quantity.
+     * Read-only (the estimate screen's own sync writes are not repeated here).
+     */
+    private function toolGetResourceRates($db, $input)
+    {
+        $project = $this->resolveProject($db, $input['project_name'] ?? '');
+        if (isset($project['status'])) return $project;
+        $pid = (int)$project['Project_Id'];
+        $rows = $db->createCommand("
+            SELECT pern.resource_Id AS rid, COALESCE(NULLIF(r.Name, ''), pern.display_name, '') AS name, COALESCE(r.Unit, '') AS unit,
+                   COALESCE(rt.Name, 'Other') AS type, pern.rate, pern.quantity AS per_unit, wa.activity_Name AS activity,
+                   COALESCE((SELECT MAX(sa.quantity) FROM scheduleactivities sa WHERE sa.activity_id = wa.id AND sa.projectId = :p1 AND sa.status = 0),
+                            (SELECT MAX(pe.activity_qty) FROM pricing_estimate_new pe WHERE pe.activity_Id = wa.id AND pe.project_Id = :p2 AND pe.pricing_status = 0), 0) AS act_qty
+            FROM pricing_estimate_resources_new pern
+            JOIN workgroup_activities_new wa ON wa.id = pern.activity_id AND wa.project_Id = :p3 AND wa.pr_status = 0
+            LEFT JOIN resources r ON r.Resource_Id = pern.resource_Id
+            LEFT JOIN resourcetype rt ON rt.ResourceType_Id = pern.resourcetype_Id
+            WHERE pern.project_id = :p4 AND pern.pricing_status = 0",
+            [':p1' => $pid, ':p2' => $pid, ':p3' => $pid, ':p4' => $pid])->queryAll();
+        $fn = strtolower(trim((string)($input['resource_name'] ?? ''))); $ft = strtolower(trim((string)($input['resource_type'] ?? '')));
+        $res = [];
+        foreach ($rows as $x) {
+            if ($fn !== '' && strpos(strtolower($x['name']), $fn) === false) continue;
+            if ($ft !== '' && strpos(strtolower($x['type']), $ft) === false) continue;
+            $k = $x['rid'] ? 'r' . (int)$x['rid'] : 'n' . strtolower(trim($x['name']));
+            if (!isset($res[$k])) $res[$k] = ['resource' => $x['name'], 'type' => $x['type'], 'unit' => $x['unit'], 'quantity' => 0.0, 'amount' => 0.0, 'rates_seen' => [], 'used_in' => []];
+            $q = (float)$x['per_unit'] * (float)$x['act_qty'];
+            $res[$k]['quantity'] += $q;
+            $res[$k]['amount']   += (float)$x['rate'] * $q;
+            $res[$k]['rates_seen'][(string)round((float)$x['rate'], 2)] = true;
+            $res[$k]['used_in'][$x['activity']] = true;
+        }
+        $out = [];
+        foreach ($res as $x) {
+            if (abs($x['amount']) < 0.005 && abs($x['quantity']) < 0.0005) continue;
+            $rates = array_keys($x['rates_seen']);
+            $out[] = ['resource' => $x['resource'], 'type' => $x['type'], 'unit' => $x['unit'],
+                      'estimated_rate' => $x['quantity'] > 0 ? round($x['amount'] / $x['quantity'], 2) : (count($rates) === 1 ? (float)$rates[0] : null),
+                      'rate_differs_by_activity' => count($rates) > 1 ? array_map('floatval', $rates) : null,
+                      'quantity' => round($x['quantity'], 3), 'amount' => round($x['amount'], 2),
+                      'used_in_activities' => array_keys($x['used_in'])];
+        }
+        usort($out, function ($a, $b) { return $b['amount'] <=> $a['amount']; });
+        if (!$out) return ['status' => 'no_data', 'reason' => 'No resource in the estimate matches that name.'];
+        return ['status' => 'ok', 'project' => $project['Name'], 'source' => 'Project Estimate - Resource View (estimated rates)',
+                'note' => 'estimated_rate is per resource unit (e.g. per kg, per cum, per hour), NOT the unit cost of an activity.', 'resources' => $out];
+    }
+
     private function toolGetProjectEstimate($db, $input)
     {
         $project = $this->resolveProject($db, $input['project_name'] ?? '');
@@ -2758,8 +2809,21 @@ class ChatbotController extends Controller
                 ],
             ],
             [
+                'name'        => 'get_resource_rates',
+                'description' => 'RESOURCE unit cost from the Project Estimate Resource View: for each resource (steel rods, cement, a crane, a labour gang...) its unit, estimated rate per resource unit, total quantity and amount over the whole project, and the activities it is used in. Use for "what is the unit cost / rate of steel rods", "rate of cement", "cost of diesel per litre" - any question about a RESOURCE rather than an activity. Not for activity unit cost (use get_activity_costs / get_activity_unit_cost).',
+                'input_schema' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'project_name'  => ['type' => 'string'],
+                        'resource_name' => ['type' => 'string', 'description' => 'Optional: part of the resource name, e.g. "steel" or "cement". Leave empty for all resources.'],
+                        'resource_type' => ['type' => 'string', 'description' => 'Optional: part of the resource type, e.g. "Material", "Plant", "Labour".'],
+                    ],
+                    'required' => [],
+                ],
+            ],
+            [
                 'name'        => 'get_resource_unit_cost',
-                'description' => 'Returns the estimated unit cost vs actual unit cost for each resource within an activity. Use when the user asks "what is the rate of reinforcement in drain clearing", "actual vs estimated rate of cement", "unit cost of [resource] in [activity]".',
+                'description' => 'Returns the estimated unit cost vs actual unit cost for each resource within ONE activity (use get_resource_rates for a resource\'s rate across the project). Use when the user asks "what is the rate of reinforcement in drain clearing", "actual vs estimated rate of cement", "unit cost of [resource] in [activity]".',
                 'input_schema' => [
                     'type' => 'object',
                     'properties' => [
@@ -2989,6 +3053,7 @@ class ChatbotController extends Controller
             case 'get_iow_costs':             return $this->toolGetIowCosts($db, $input);
             case 'get_activity_costs':        return $this->toolGetActivityCosts($db, $input);
             case 'get_activity_unit_cost':    return $this->toolGetActivityUnitCost($db, $input);
+            case 'get_resource_rates':        return $this->toolGetResourceRates($db, $input);
             case 'get_resource_unit_cost':    return $this->toolGetResourceUnitCost($db, $input);
             case 'get_resource_consumption':  return $this->toolGetResourceConsumption($db, $input);
             case 'get_resource_cost_by_type': return $this->toolGetResourceCostByType($db, $input);
@@ -3064,7 +3129,9 @@ class ChatbotController extends Controller
             "if asked for actual and only estimated exists, say so. When has_actual is false, say 'no actuals recorded yet'.\n" .
             "Cost: estimated_cost = budget; actual_cost = spent so far; difference = estimated - actual (positive = under budget). " .
             "ECWD = planned cost of the work done so far (not the total budget); ACWD = actual cost of the work done so far.\n" .
-            "Unit cost: estimated_unit_cost / actual_unit_cost = cost per unit of activity output; if the user doesn't specify, give both, labelled. " .
+            "ACTIVITY vs RESOURCE unit cost - never mix them: an activity (e.g. Cutting and Bending of Reinforcement) is priced from several resources; a resource (e.g. steel rods, cement, a crane) is one input to it. " .
+            "A question naming a resource ('unit cost of steel rods') = the resource's rate from get_resource_rates (Resource View), per resource unit. A question naming an activity = the activity unit cost (Activity View: get_activity_costs / get_activity_unit_cost). Never answer one with the other. " .
+            "Activity unit cost: estimated_unit_cost / actual_unit_cost = cost per unit of activity output; if the user doesn't specify, give both, labelled. " .
             "Resource: est_unit_cost / act_unit_cost = planned / actual rate per resource unit (materials: weighted avg GRN price; subcontract: weighted avg MB rate); " .
             "planned_consumption / actual_consumption = resource quantity per unit of output; est_cost / act_cost = their product.\n" .
             "KPI (get_activity_kpi): work_done_pct; target_qty = planned total quantity; actual_qty = quantity done to date; " .
