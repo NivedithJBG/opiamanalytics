@@ -63,6 +63,7 @@ class ChatbotController extends Controller
     const COST_INR_PER_USD  = 86;
 
     private $usageLogged = false;
+    public $modelOverride = null;   // set only by server-side tests (model comparison 2026-12-22)
     const COST_HAIKU_USD_PER_MTOK = ['in' => 1.0, 'out' => 5.0];   // trimming step (assumed Haiku rates)
 
     private function logUsage($sessionId, $question, $u)
@@ -3291,7 +3292,7 @@ class ChatbotController extends Controller
                 if ($bi >= 0) $msgsOut[$li]['content'][$bi]['cache_control'] = ['type' => 'ephemeral'];
             }
             $payload = json_encode([
-                'model'         => 'claude-sonnet-5-5',
+                'model'         => $this->modelOverride ?: 'claude-sonnet-5-5',
                 'max_tokens'    => 20000,   // room for private thinking plus the answer (a cut-off 'Conc' answer seen 2026-12-22)
                                 // Private thinking (user 2026-12-21): Tom works things out before writing, so the answer itself stays short and clean.
                 'thinking'      => ['type' => 'adaptive'],
