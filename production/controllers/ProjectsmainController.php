@@ -6164,7 +6164,25 @@ class ProjectsmainController extends Controller
         $keepC = ['cycle', 'start_date', 'bill_date', 'end_date', 'target', 'revenue', 'br_cost', 'wip_tail'];
         $cyc = array_map(function($c) use ($keepC) { return array_intersect_key($c, array_flip($keepC)); }, $w['cycles'] ?? []);
         $items = array_map(function($c) { return array_intersect_key($c, array_flip(['group', 'name', 'unit', 'quantity', 'cycle_qty', 'rate', 'cost', 'overhead'])); }, $w['current_items'] ?? []);
+        // Peak overdraft worked out here, so Tom quotes it instead of doing the subtraction (a 10 L slip seen 2026-12-22).
+        $peak = null; $overCycles = [];
+        foreach ((is_array($b) ? $b : []) as $rows) {
+            if (!is_array($rows)) continue;
+            foreach ($rows as $r) {
+                if (!is_array($r) || !isset($r['wc_used'])) continue;
+                if (!empty($r['over_limit'])) $overCycles[] = $r['cycle'] ?? null;
+                if ($peak === null || (float)$r['wc_used'] > (float)$peak['wc_used']) $peak = $r;
+            }
+        }
+        $peakOd = null;
+        if ($peak) {
+            $lim = (float)($b['od_limit'] ?? 0);
+            $peakOd = ['amount' => round((float)$peak['wc_used'], 2), 'cycle' => $peak['cycle'] ?? null, 'cycle_end_date' => $peak['end_date'] ?? null,
+                       'od_limit' => $lim, 'above_limit_by' => $lim > 0 ? round(max(0, (float)$peak['wc_used'] - $lim), 2) : null,
+                       'cycles_over_limit' => $overCycles];
+        }
         return self::_cfTrimForAi([
+            'peak_overdraft' => $peakOd,
             'note' => 'cycles: target = planned cost of the cycle, revenue = planned billing, br_cost = bills receivable at cost, wip_tail = work after the bill date. bank = bank projection rows per cycle.',
             'total_cost' => $w['total_cost'] ?? null,
             'current_cycle' => $w['current_cycle'] ?? null,

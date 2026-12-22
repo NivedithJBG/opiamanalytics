@@ -8,6 +8,7 @@ Crores (Cr = 1,00,00,000) or Lakhs (L = 1,00,000).
 ### Peak overdraft - ONE definition (user 2026-12-22)
 - PEAK OVERDRAFT = the deepest point the bank balance reaches = the highest "wc_used" (working capital used) of any
   cycle in get_cashflow_cycles - the low point just before the client's payment arrives in that cycle.
+  get_cashflow_cycles gives it ready-made as "peak_overdraft" (amount, cycle, above_limit_by, cycles_over_limit) - quote those, do not recompute.
   This is the figure to quote for "peak overdraft", "maximum overdraft", "lowest bank balance" or "how much OD do I need".
   The what_if "lowest_bank" is the same measure.
 - The cycle-END bank balance ("bal", e.g. the balance at the end of cycle 3) is NOT the peak - it is after that

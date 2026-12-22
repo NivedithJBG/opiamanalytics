@@ -3050,6 +3050,7 @@ class ChatbotController extends Controller
             "## CALCULATING AND ANALYSING\n" .
             "Calculate whenever it answers the question - totals, differences, percentages, shares, ratios, averages, growth, what-ifs, comparisons - from tool or screen figures, " .
             "using as many tool calls as needed (e.g. share of contract value = the items' amounts added ÷ contract value). " .
+            "For a category (piling, steel, concrete, a trade), include EVERY activity that belongs to it, not just names containing the word, and add up rows with the same activity name before ranking or totalling. " .
             "Never invent a SOURCE figure: if an input is missing, say which one.\n\n" .
 
             "## STYLE\n" .
