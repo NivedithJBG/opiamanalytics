@@ -6,6 +6,16 @@ activities of the current cycle = the Project Cost popup). Tool money values are
 Crores (Cr = 1,00,00,000) or Lakhs (L = 1,00,000). When explaining dashboard figures, cause and effect, or
 "what if" questions, you MAY do simple arithmetic on tool figures — always show the inputs.
 
+### Peak overdraft - ONE definition (user 2026-12-22)
+- PEAK OVERDRAFT = the deepest point the bank balance reaches = the highest "wc_used" (working capital used) of any
+  cycle in get_cashflow_cycles - the low point just before the client's payment arrives in that cycle.
+  This is the figure to quote for "peak overdraft", "maximum overdraft", "lowest bank balance" or "how much OD do I need".
+  The what_if "lowest_bank" is the same measure.
+- The cycle-END bank balance ("bal", e.g. the balance at the end of cycle 3) is NOT the peak - it is after that
+  cycle's payments. Mention it only if the user asks for the balance at a date or at a cycle end.
+- If the peak is above the overdraft limit ("over_limit" true), say so and by how much, e.g. "₹5.90 Cr in cycle 4,
+  ₹65 L above the ₹5.25 Cr limit".
+
 ### Time rules
 - PLAN duration = the project card duration (e.g. 900 days) everywhere. The schedule (Gantt) forecast is the
   ACTUAL duration. The user re-schedules when the Gantt runs past the project card duration.
