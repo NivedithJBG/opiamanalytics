@@ -116,10 +116,20 @@ class ChatbotController extends Controller
     // -----------------------------------------------------------------------
     // Resolve project by partial name
     // -----------------------------------------------------------------------
+    /** The project the user has selected in the app (projuser_selection) - Tom's default project (user 2026-12-22). */
+    private function selectedProject($db)
+    {
+        if (Yii::$app->user->isGuest) return null;
+        $pid = (int)$db->createCommand("SELECT projectid FROM projuser_selection WHERE userid = :u LIMIT 1", [':u' => (int)Yii::$app->user->id])->queryScalar();
+        if (!$pid) return null;
+        return $db->createCommand("SELECT Project_Id, Name, client_name, location, project_value FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryOne() ?: null;
+    }
+
     private function resolveProject($db, $projectName)
     {
-        if (trim($projectName) === '') {
-            return ['status' => 'no_data', 'reason' => 'No project name provided.'];
+        $sel = $this->selectedProject($db);
+        if (trim((string)$projectName) === '') {
+            return $sel ?: ['status' => 'no_data', 'reason' => 'No project is selected in the app.'];
         }
         $row = $db->createCommand(
             "SELECT Project_Id, Name, client_name, location, project_value
@@ -128,7 +138,8 @@ class ChatbotController extends Controller
         )->queryOne();
 
         if (!$row) {
-            return ['status' => 'no_data', 'reason' => "No active project found matching \"{$projectName}\"."];
+            // A name that matches nothing (e.g. a short form like 'Q5-Q9') means the selected project.
+            return $sel ?: ['status' => 'no_data', 'reason' => "No active project found matching \"{$projectName}\"."];
         }
         return $row;
     }
@@ -3250,7 +3261,9 @@ class ChatbotController extends Controller
         // Length reminder right beside the question (user 2026-12-21: answers still too long) - not shown to the user.
         $li0 = count($messages) - 1;
         if ($li0 >= 0) {
-            $remind = "\n\n[Reply rule: a simple figure = ONE sentence. Anything else = at most TWO short sentences: the conclusion with its main cause, then the best action. No extra figures, caveats or panel notes. Then the <<SAY>> line.]";
+            $selP = $this->selectedProject(Yii::$app->db);
+            $remind = ($selP ? "\n\n[Selected project: " . $selP['Name'] . ". Answer about this project. Never ask which project - use this name wherever a project name is needed, unless the user clearly names a different project.]" : '')
+                     . "\n\n[Reply rule: a simple figure = ONE sentence. Anything else = at most TWO short sentences: the conclusion with its main cause, then the best action. No extra figures, caveats or panel notes. Then the <<SAY>> line.]";
             if (is_array($messages[$li0]['content'])) $messages[$li0]['content'][] = ['type' => 'text', 'text' => $remind];
             else $messages[$li0]['content'] .= $remind;
         }
