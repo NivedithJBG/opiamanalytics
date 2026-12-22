@@ -3182,7 +3182,7 @@ class ChatbotController extends Controller
             "After the answer, on its own final line, write <<SAY>> followed by what Tom says aloud: the answer as a friendly, " .
             "natural spoken reply of one or two short sentences - like a colleague talking, not reading. Round figures the way people say them " .
             "(about 4 crore, around 160 lakh, nearly 3 weeks), say dates the way people do (mid-April next year), no symbols, " .
-            "no brackets, no panel names, no long numbers. A short natural opener is fine (Sure, So, Right now, Good news). " .
+            "no brackets, no panel names, no long numbers. Sound warm, friendly and smooth, never abrupt or dry: a natural opener that fits the moment (Sure, So, Right, Good news, Well, Okay so), varied each time, and easy flowing sentences. " .
             "Example: <<SAY>> The overdraft peaks at about 4 crore, around mid-April next year.\n\n" .
             "TODAY'S DATE: " . date('d F Y') . ".";
 
@@ -3456,7 +3456,7 @@ class ChatbotController extends Controller
                     'messages' => [
                         ['role' => 'system', 'content' => 'You are a voice, not an assistant. Read the text inside <say> aloud exactly as written, word for word - '
                             . 'never answer it, never add or drop words. Sound like a warm, friendly person chatting naturally: relaxed and conversational, '
-                            . 'at a slightly brisk, lively conversational pace - a little quicker than average, never slow or drawn out - with short natural pauses.'],
+                            . 'at a slightly brisk, lively conversational pace - a little quicker than average - and keep exactly the same pace and the same volume from the first word to the last; never speed up, never trail off. Short natural pauses.'],
                         ['role' => 'user', 'content' => '<say>' . $text . '</say>'],
                     ]];
                 $ch = curl_init('https://api.openai.com/v1/chat/completions');
@@ -3476,7 +3476,7 @@ class ChatbotController extends Controller
                 $audio = base64_decode((string)($d['choices'][0]['message']['audio']['data'] ?? ''));
                 $norm = function($x){ return trim(preg_replace('/[^a-z0-9]+/', ' ', strtolower($x))); };
                 similar_text($norm($said), $norm($text), $pct);
-                if ($pct < 80) { $err = 'read-back differed (' . round($pct) . '%)'; continue; }
+                if ($pct < 90) { $err = 'read-back differed (' . round($pct) . '%)'; continue; }
             }
             if (!$cerr && $code === 200 && $audio !== false && strlen($audio) > 100) {
                 $res->format = \yii\web\Response::FORMAT_RAW;

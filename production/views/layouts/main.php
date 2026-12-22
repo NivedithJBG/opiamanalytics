@@ -2261,48 +2261,75 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             .replace(/\s+/g, ' ').trim();
     }
     function cbAfterSpeak(seq){ if(seq !== cbSpeakSeq) return; if(cbConv) setTimeout(function(){ if(seq === cbSpeakSeq && cbConv) cbListen(); }, 700); }   // wait for Tom's voice to die away
-    /* "Let me check…" (user 2026-12-21): a short spoken filler the moment a spoken question is understood, so the
-       wait for the answer does not feel like silence. Made once per page in Tom's voice, then reused. */
-    var cbFillers = null, cbFillerSrc = null, cbFillerDone = Promise.resolve();
-    function cbOutChain(){
-        var g = cbCtx.createGain(); g.gain.value = 1.8;   // louder (user 2026-12-21), with a limiter so it does not crackle
-        var lim = cbCtx.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 4; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15;
-        g.connect(lim); lim.connect(cbCtx.destination); return g;
+    /* Fillers (user 2026-12-22): warm, natural phrases chosen by the kind of question and never the same twice in a row.
+       The first one comes if the answer takes over ~2.5 s, a second one if it is still not ready after ~9 s.
+       Made once per page in Tom's voice, then reused. */
+    var cbFillers = null, cbFillerSrc = null, cbFillerDone = Promise.resolve(), cbFillerLast = '';
+    var CB_FILLER_TEXT = {
+        data:     ['Sure, let me pull up that data.', 'Let me get those figures for you.', 'Okay, let me check the numbers.'],
+        analysis: ['Good question, let me look into it.', 'Let me work that out for you.', 'Hmm, let me dig into that.'],
+        general:  ['Sure, one moment.', 'Give me a second.', 'Let me have a look.'],
+        long:     ['Give me a minute, I am almost there.', 'Still working on it, nearly done.', 'Bear with me, just pulling it together.']
+    };
+    // One steady loudness for every clip (user 2026-12-22: volume dropped mid-sentence). A fixed gain per clip from its
+    // average level - no compressor, so nothing pumps the volume down while Tom talks.
+    function cbOutChain(buf){
+        var g = cbCtx.createGain(), gain = 1.8;
+        try {
+            var d = buf.getChannelData(0), sum = 0, peak = 0, n = 0;
+            for(var i = 0; i < d.length; i += 4){ var v = Math.abs(d[i]); sum += v * v; n++; if(v > peak) peak = v; }
+            var rms = Math.sqrt(sum / Math.max(1, n));
+            if(rms > 0.0005) gain = Math.min(4, 0.14 / rms);
+            if(peak * gain > 0.98) gain = 0.98 / peak;
+        } catch(e){}
+        g.gain.value = gain; g.connect(cbCtx.destination); return g;
     }
     function cbLoadFillers(){
         if(cbFillers || !cbAiVoice) return;
         cbUnlockAudio(); if(!cbCtx) return;
-        cbFillers = [];
-        ['Just a moment.'].forEach(function(p){   // only this, and only when the answer is slow (user 2026-12-21)
-            fetch(speakUrl, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'text=' + encodeURIComponent(p)})
-                .then(function(r){ return r.ok ? r.arrayBuffer() : Promise.reject(); })
-                .then(function(ab){ return new Promise(function(res, rej){ cbCtx.decodeAudioData(ab, res, rej); }); })
-                .then(function(buf){ cbFillers.push(buf); })
-                .catch(function(){});
+        cbFillers = {data: [], analysis: [], general: [], long: []};
+        Object.keys(CB_FILLER_TEXT).forEach(function(k){
+            CB_FILLER_TEXT[k].forEach(function(p){
+                fetch(speakUrl, {method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'text=' + encodeURIComponent(p)})
+                    .then(function(r){ return r.ok ? r.arrayBuffer() : Promise.reject(); })
+                    .then(function(ab){ return new Promise(function(res, rej){ cbCtx.decodeAudioData(ab, res, rej); }); })
+                    .then(function(buf){ cbFillers[k].push({t: p, b: buf}); })
+                    .catch(function(){});
+            });
         });
     }
-    function cbPlayFiller(){
-        if(!cbFillers || !cbFillers.length || !cbCtx) return;
-        var s = cbCtx.createBufferSource(); s.buffer = cbFillers[Math.floor(Math.random() * cbFillers.length)];
-        s.connect(cbOutChain());
+    function cbFillerKind(q){
+        q = String(q || '').toLowerCase();
+        if(/\b(why|how come|should|what if|reduce|improve|risk|analy|compare|reason|suggest|recommend|better|worse|problem|cause)/.test(q)) return 'analysis';
+        if(/\b(what is|what's|how much|how many|when|total|percent|cost|value|balance|date|amount|figure|split|list|show)/.test(q)) return 'data';
+        return 'general';
+    }
+    function cbPlayFiller(kind){
+        if(!cbFillers || !cbCtx || cbFillerSrc) return;
+        var pool = (cbFillers[kind] && cbFillers[kind].length ? cbFillers[kind] : cbFillers.general).filter(function(f){ return f.t !== cbFillerLast; });
+        if(!pool.length) pool = cbFillers[kind] || [];
+        if(!pool.length) return;
+        var f = pool[Math.floor(Math.random() * pool.length)]; cbFillerLast = f.t;
+        var s = cbCtx.createBufferSource(); s.buffer = f.b;
+        s.connect(cbOutChain(f.b));
         cbFillerDone = new Promise(function(res){ s.onended = function(){ if(cbFillerSrc === s) cbFillerSrc = null; res(); }; });
         cbFillerSrc = s; s.start(0);
     }
-    var cbFillerTimer = 0;
-    function cbStopFiller(){ clearTimeout(cbFillerTimer); if(cbFillerSrc){ try { cbFillerSrc.onended = null; cbFillerSrc.stop(); } catch(e){} cbFillerSrc = null; } cbFillerDone = Promise.resolve(); }
+    var cbFillerTimer = 0, cbFillerTimer2 = 0;
+    function cbStartFillers(q){
+        clearTimeout(cbFillerTimer); clearTimeout(cbFillerTimer2);
+        var kind = cbFillerKind(q);
+        cbFillerTimer  = setTimeout(function(){ cbPlayFiller(kind); }, 2500);
+        cbFillerTimer2 = setTimeout(function(){ cbPlayFiller('long'); }, 9000);
+    }
+    function cbStopFiller(){ clearTimeout(cbFillerTimer); clearTimeout(cbFillerTimer2); if(cbFillerSrc){ try { cbFillerSrc.onended = null; cbFillerSrc.stop(); } catch(e){} cbFillerSrc = null; } cbFillerDone = Promise.resolve(); }
     function cbSpeak(text){
         cbStopVoice();
         var seq = cbSpeakSeq, t = cbSpeechText(text);
         if(!t){ cbAfterSpeak(seq); return; }
         if(!cbAiVoice){ cbBrowserSpeak(t, seq); return; }
-        // Faster start (user 2026-12-21): each sentence is voiced separately, all requested at once; the first one
-        // plays as soon as it is ready while the rest are still being made.
-        var parts = [];
-        t.split(/(?<=[.!?])\s+/).forEach(function(p){
-            p = p.trim(); if(!p) return;
-            if(parts.length && parts[parts.length - 1].length < 40) parts[parts.length - 1] += ' ' + p; else parts.push(p);
-        });
-        if(parts.length > 1 && parts[parts.length - 1].length < 25){ parts[parts.length - 2] += ' ' + parts.pop(); }
+        // One recording for the whole reply (user 2026-12-22: per-sentence clips changed speed and volume and could skip).
+        var parts = [t];
         cbUnlockAudio();
         if(!cbCtx){ cbBrowserSpeak(t, seq); return; }
         var jobs = parts.map(function(p){
@@ -2317,7 +2344,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             return new Promise(function(res){
                 if(seq !== cbSpeakSeq) return res();
                 var s = cbCtx.createBufferSource(); s.buffer = buf;
-                s.connect(cbOutChain());
+                s.connect(cbOutChain(buf));
                 var fin = false, done = function(){ if(fin) return; fin = true; if(cbSrc === s) cbSrc = null; res(); };
                 s.onended = done;
                 setTimeout(done, buf.duration * 1000 + 1500);   // safety: never wait forever on a sound that did not finish
@@ -2330,7 +2357,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
             if(seq !== cbSpeakSeq) return;
             if(i >= jobs.length){ cbAfterSpeak(seq); return; }
             var k = i++;
-            jobs[k].then(function(buf){ return (k === 0 ? Promise.race([cbFillerDone, new Promise(function(r){ setTimeout(r, 2500); })]) : Promise.resolve()).then(function(){ return play(buf); }); }).then(next)   // the answer waits for "Let me check" to finish
+            jobs[k].then(function(buf){ return (k === 0 ? Promise.race([cbFillerDone, new Promise(function(r){ setTimeout(r, 4000); })]) : Promise.resolve()).then(function(){ return play(buf); }); }).then(next)   // the answer waits for "Let me check" to finish
                 .catch(function(){ if(seq === cbSpeakSeq) cbBrowserSpeak(parts.slice(k).join(' '), seq); });
         })();
     }
@@ -2449,7 +2476,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
                     cbConv = false; cbMiss = 0; inp.placeholder = 'Sorry, I did not catch that - tap the mic and try again'; setTimeout(function(){ inp.placeholder = ph; }, 4000); return;
                 }
                 cbMiss = 0;
-                clearTimeout(cbFillerTimer); cbFillerTimer = setTimeout(cbPlayFiller, 3000);   // "Just a moment" only if the answer takes over 3 s
+                cbStartFillers(txt);   // a warm filler only if the answer is slow (user 2026-12-22)
                 if(cbHeld){ txt = cbHeld + ' ' + txt; cbHeld = ''; }   // clarification joined to the question being answered
                 inp.value = txt; cbSpeakNext = true; sendMsg();
             })
@@ -2463,7 +2490,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         if(!cbXhr) return '';
         cbXhr.onload = null; cbXhr.onerror = null; try { cbXhr.abort(); } catch(e){}
         cbXhr = null; if(cbTypingEl){ cbTypingEl.remove(); cbTypingEl = null; }
-        sendBtn.disabled = false; clearTimeout(cbFillerTimer);
+        sendBtn.disabled = false; clearTimeout(cbFillerTimer); clearTimeout(cbFillerTimer2);
         var last = cbHistory.length ? cbHistory[cbHistory.length - 1] : null;
         if(last && last.role === 'user'){ cbHistory.pop(); return last.content; }
         return '';
@@ -2554,7 +2581,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
         xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
         xhr.onload = function(){
             cbXhr = null; cbTypingEl = null;
-            clearTimeout(cbFillerTimer);
+            clearTimeout(cbFillerTimer); clearTimeout(cbFillerTimer2);
             typing.remove();
             sendBtn.disabled = false;
             if(xhr.status !== 200){
