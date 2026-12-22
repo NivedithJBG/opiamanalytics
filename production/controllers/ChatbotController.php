@@ -62,10 +62,15 @@ class ChatbotController extends Controller
     const COST_USD_PER_MTOK = ['in' => 2.0, 'cw' => 2.5, 'cr' => 0.2, 'out' => 10.0];
     const COST_INR_PER_USD  = 86;
 
+    private $usageLogged = false;
+    const COST_HAIKU_USD_PER_MTOK = ['in' => 1.0, 'out' => 5.0];   // trimming step (assumed Haiku rates)
+
     private function logUsage($sessionId, $question, $u)
     {
-        $r = self::COST_USD_PER_MTOK;
-        $usd = ($u['in'] * $r['in'] + $u['cw'] * $r['cw'] + $u['cr'] * $r['cr'] + $u['out'] * $r['out']) / 1e6;
+        $this->usageLogged = true;
+        $r = self::COST_USD_PER_MTOK; $h = self::COST_HAIKU_USD_PER_MTOK;
+        $usd = ($u['in'] * $r['in'] + $u['cw'] * $r['cw'] + $u['cr'] * $r['cr'] + $u['out'] * $r['out']
+               + ($u['h_in'] ?? 0) * $h['in'] + ($u['h_out'] ?? 0) * $h['out']) / 1e6;
         $inr = round($usd * self::COST_INR_PER_USD, 2);
         try {
             $db = Yii::$app->db;
@@ -3275,6 +3280,7 @@ class ChatbotController extends Controller
         $systemBlocks = [['type' => 'text', 'text' => $systemPrompt, 'cache_control' => ['type' => 'ephemeral']]];
         $usage = ['calls' => 0, 'in' => 0, 'cw' => 0, 'cr' => 0, 'out' => 0];
 
+        try {
         for ($round = 0; $round < 8; $round++) {
             // Third breakpoint on the newest message, so the next lookup round re-reads this conversation from cache.
             $msgsOut = $messages;
@@ -3318,6 +3324,7 @@ class ChatbotController extends Controller
 
             $data = json_decode($response, true);
             if (isset($data['error'])) {
+                $usage['calls']++;
                 return ['error' => 'API: ' . ($data['error']['message'] ?? substr($response, 0, 300))];
             }
 
@@ -3387,6 +3394,9 @@ class ChatbotController extends Controller
         }
 
         return ['reply' => 'Could not complete request after multiple attempts.'];
+        } finally {
+            if (!$this->usageLogged && $usage['calls'] > 0) $this->logUsage($requestSessionId, '[no answer] ' . $message, $usage);
+        }
     }
 
     // -----------------------------------------------------------------------
@@ -3415,6 +3425,8 @@ class ChatbotController extends Controller
             CURLOPT_HTTPHEADER => ['x-api-key: ' . $apiKey, 'anthropic-version: 2023-06-01', 'content-type: application/json']]);
         $res = curl_exec($ch); curl_close($ch);
         $d = json_decode((string)$res, true);
+        $u = $d['usage'] ?? [];   // counted even when the result is not used (Haiku rates in the log)
+        $usage['h_in'] = ($usage['h_in'] ?? 0) + (int)($u['input_tokens'] ?? 0); $usage['h_out'] = ($usage['h_out'] ?? 0) + (int)($u['output_tokens'] ?? 0);
         $short = '';
         foreach ((array)($d['content'] ?? []) as $b) if (($b['type'] ?? '') === 'text') $short .= $b['text'];
         $short = trim($short);
@@ -3422,9 +3434,6 @@ class ChatbotController extends Controller
         $sw = str_word_count(preg_replace('/[^\p{L}\p{N} ]+/u', ' ', $short));
         if ($short === '' || strlen($short) >= strlen($reply) || $sw < 12 || !preg_match('/[.!?)]$/', $short)
             || (preg_match('/\d/', $reply) && !preg_match('/\d/', $short)) || ($d['stop_reason'] ?? '') !== 'end_turn') return $reply . $tag;
-        // Haiku tokens are cheap; added to the log at Sonnet rates would overstate, so they are counted at a fifth.
-        $u = $d['usage'] ?? [];
-        $usage['in'] += (int)round(((int)($u['input_tokens'] ?? 0)) / 5); $usage['out'] += (int)round(((int)($u['output_tokens'] ?? 0)) / 5);
         return $short . $tag;
     }
 
