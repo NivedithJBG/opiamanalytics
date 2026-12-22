@@ -3286,7 +3286,7 @@ class ChatbotController extends Controller
             }
             $payload = json_encode([
                 'model'         => 'claude-sonnet-5-5',
-                'max_tokens'    => 8000,
+                'max_tokens'    => 20000,   // room for private thinking plus the answer (a cut-off 'Conc' answer seen 2026-12-22)
                                 // Private thinking (user 2026-12-21): Tom works things out before writing, so the answer itself stays short and clean.
                 'thinking'      => ['type' => 'adaptive'],
                 'output_config' => ['effort' => 'medium'],   // same careful thinking for spoken and typed questions (user 2026-12-21)
@@ -3418,7 +3418,10 @@ class ChatbotController extends Controller
         $short = '';
         foreach ((array)($d['content'] ?? []) as $b) if (($b['type'] ?? '') === 'text') $short .= $b['text'];
         $short = trim($short);
-        if ($short === '' || strlen($short) >= strlen($reply)) return $reply . $tag;
+        // Reject a broken or over-cut result: too short, cut off mid-sentence, or lost its figures.
+        $sw = str_word_count(preg_replace('/[^\p{L}\p{N} ]+/u', ' ', $short));
+        if ($short === '' || strlen($short) >= strlen($reply) || $sw < 12 || !preg_match('/[.!?)]$/', $short)
+            || (preg_match('/\d/', $reply) && !preg_match('/\d/', $short)) || ($d['stop_reason'] ?? '') !== 'end_turn') return $reply . $tag;
         // Haiku tokens are cheap; added to the log at Sonnet rates would overstate, so they are counted at a fifth.
         $u = $d['usage'] ?? [];
         $usage['in'] += (int)round(((int)($u['input_tokens'] ?? 0)) / 5); $usage['out'] += (int)round(((int)($u['output_tokens'] ?? 0)) / 5);
