@@ -1628,6 +1628,52 @@ class ChatbotController extends Controller
                 'note' => 'Rates are per resource unit (e.g. per ton, per bag, per hour), NOT the unit cost of an activity. estimated_rate = estimate (Resource View); actual_avg_rate = average rate of what has been procured/measured up to today.', 'resources' => $out];
     }
 
+    /**
+     * Cost components (user 2026-12-22): Materials = Materials + Purchased Inputs + Consumables; Labour = Sub-contractors +
+     * Direct Labour; Equipment = Leased + Owned equipment; Overhead = Support Resources (project overhead and general expenses);
+     * Investments on their own line; Profit = contract value - estimated cost. Shares are of the contract value (project card).
+     * Amounts are the Resource View amounts, so they add up to the Project Estimate total.
+     */
+    private function toolGetCostComponents($db, $input)
+    {
+        $project = $this->resolveProject($db, $input['project_name'] ?? '');
+        if (isset($project['status'])) return $project;
+        $rr = $this->toolGetResourceRates($db, ['project_name' => $project['Name']]);
+        if (($rr['status'] ?? '') !== 'ok') return $rr;
+        $map = function ($type) {
+            $t = strtolower($type);
+            if (preg_match('/^material|purchased input|consumable/', $t)) return 'Materials';
+            if (preg_match('/sub.?contract|direct labour|labour/', $t))   return 'Labour';
+            if (preg_match('/equipment|plant/', $t))                      return 'Equipment';
+            if (preg_match('/support/', $t))                              return 'Overhead';
+            if (preg_match('/investment/', $t))                           return 'Investments';
+            return 'Other';
+        };
+        $order = ['Materials', 'Labour', 'Equipment', 'Overhead', 'Investments', 'Other'];
+        $comp = array_fill_keys($order, ['amount' => 0.0, 'includes' => []]);
+        $cost = 0.0;
+        foreach ($rr['resources'] as $x) {
+            $k = $map($x['type']);
+            $comp[$k]['amount'] += (float)$x['amount'];
+            $comp[$k]['includes'][$x['type']] = ($comp[$k]['includes'][$x['type']] ?? 0) + (float)$x['amount'];
+            $cost += (float)$x['amount'];
+        }
+        $cv = (float)($project['project_value'] ?? 0);
+        $pct = function ($a, $base) { return $base > 0 ? round($a / $base * 100, 1) : null; };
+        $rows = [];
+        foreach ($order as $k) {
+            if (abs($comp[$k]['amount']) < 0.5) continue;
+            $inc = []; foreach ($comp[$k]['includes'] as $t => $a) $inc[$t] = round($a, 2);
+            $rows[] = ['component' => $k, 'amount' => round($comp[$k]['amount'], 2), 'pct_of_contract' => $pct($comp[$k]['amount'], $cv),
+                       'pct_of_cost' => $pct($comp[$k]['amount'], $cost), 'includes' => $inc];
+        }
+        $profit = $cv > 0 ? $cv - $cost : null;
+        if ($profit !== null) $rows[] = ['component' => 'Profit', 'amount' => round($profit, 2), 'pct_of_contract' => $pct($profit, $cv)];
+        return ['status' => 'ok', 'project' => $project['Name'], 'source' => 'Project Estimate (Resource View amounts) and project card contract value',
+                'contract_value' => $cv ?: null, 'estimated_cost' => round($cost, 2), 'components' => $rows,
+                'note' => 'pct_of_contract adds up to 100% with Profit. Quote pct_of_contract unless the user asks for shares of cost.'];
+    }
+
     private function toolGetProjectEstimate($db, $input)
     {
         $project = $this->resolveProject($db, $input['project_name'] ?? '');
@@ -2836,6 +2882,11 @@ class ChatbotController extends Controller
                 ],
             ],
             [
+                'name'        => 'get_cost_components',
+                'description' => 'Components of the project cost and their share of the contract value: Materials (materials, purchased inputs, consumables), Labour (sub-contractors, direct labour), Equipment (leased and owned), Overhead (support resources = project overhead and general expenses), Investments, and Profit (contract value minus estimated cost). Use for "what are the cost components", "cost breakdown in %", "how much is labour / material / overhead", "what is the profit margin".',
+                'input_schema' => ['type' => 'object', 'properties' => ['project_name' => ['type' => 'string']], 'required' => []],
+            ],
+            [
                 'name'        => 'get_resource_rates',
                 'description' => 'RESOURCE unit cost from the Project Estimate Resource View: for each resource (steel rods, cement, a crane, a labour gang...) its unit, estimated rate per resource unit, ACTUAL average rate of what has been procured up to today (GRN receipts at PO rates; sub-contractors from measurement books), total quantity and amount over the whole project, and the activities it is used in. Use for "what is the unit cost / rate of steel rods", "rate of cement", "cost of diesel per litre" - any question about a RESOURCE rather than an activity. Not for activity unit cost (use get_activity_costs / get_activity_unit_cost).',
                 'input_schema' => [
@@ -3080,6 +3131,7 @@ class ChatbotController extends Controller
             case 'get_iow_costs':             return $this->toolGetIowCosts($db, $input);
             case 'get_activity_costs':        return $this->toolGetActivityCosts($db, $input);
             case 'get_activity_unit_cost':    return $this->toolGetActivityUnitCost($db, $input);
+            case 'get_cost_components':       return $this->toolGetCostComponents($db, $input);
             case 'get_resource_rates':        return $this->toolGetResourceRates($db, $input);
             case 'get_resource_unit_cost':    return $this->toolGetResourceUnitCost($db, $input);
             case 'get_resource_consumption':  return $this->toolGetResourceConsumption($db, $input);
@@ -3158,6 +3210,7 @@ class ChatbotController extends Controller
             "ECWD = planned cost of the work done so far (not the total budget); ACWD = actual cost of the work done so far.\n" .
             "ACTIVITY vs RESOURCE unit cost - never mix them: an activity (e.g. Cutting and Bending of Reinforcement) is priced from several resources; a resource (e.g. steel rods, cement, a crane) is one input to it. " .
             "A question naming a resource ('unit cost of steel rods') = the resource's rate from get_resource_rates (Resource View), per resource unit. A question naming an activity = the activity unit cost (Activity View: get_activity_costs / get_activity_unit_cost). Never answer one with the other. " .
+            "COST COMPONENTS: a project's cost is Materials (materials, purchased inputs, consumables), Labour (sub-contractors, direct labour), Equipment, Overhead (support resources: project overhead and general expenses) and Investments, then Profit. For 'components of cost' or a % split, use get_cost_components and give each as Name - ₹x Cr (y%) of the contract value. " .
             "For either, give BOTH the estimated and the actual figure (resource: actual average rate procured to date; activity: actual unit cost via get_activity_unit_cost); if no actual exists yet, say so in a few words. " .
             "Activity unit cost: estimated_unit_cost / actual_unit_cost = cost per unit of activity output; if the user doesn't specify, give both, labelled. " .
             "Resource: est_unit_cost / act_unit_cost = planned / actual rate per resource unit (materials: weighted avg GRN price; subcontract: weighted avg MB rate); " .
