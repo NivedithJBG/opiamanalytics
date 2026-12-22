@@ -75,6 +75,7 @@ class ChatbotController extends Controller
      * One tidy-up step for EVERY tool result before Tom sees it (user 2026-12-22): fewer tokens, same figures.
      * - numbers rounded by size (>=100: 2 dp, >=1: 3 dp, below 1: 4 significant digits) so small rates/consumptions survive
      * - null, empty-string and empty-array fields dropped (zeros and false KEPT - they carry meaning, e.g. no actuals)
+     * - lists of 4+ records sent as {columns:[...], rows:[[...]]} (field names once, not per row)
      * - any list longer than 200 rows cut to 200 with a note (activity lists stay whole), so one huge query cannot flood the conversation
      */
     private function compactToolResult($v, $depth = 0)
@@ -94,11 +95,29 @@ class ChatbotController extends Controller
             if (!$isList && ($x === null || $x === '' || $x === [])) continue;
             $out[$k] = $x;
         }
-        if ($isList && count($out) > 200) {
-            $n = count($out);
-            return ['rows' => array_slice($out, 0, 200), 'note' => "Showing 200 of $n rows; ask a narrower question or use totals for the rest."];
+        if (!$isList) return $out;
+        $note = null;
+        if (count($out) > 200) {
+            $note = 'Showing 200 of ' . count($out) . ' rows; ask a narrower question or use totals for the rest.';
+            $out = array_slice($out, 0, 200);
         }
-        return $out;
+        // Table form: a list of 4+ records is sent as column names once + rows of values, instead of
+        // repeating every field name on every row (the bulk of the size of the large results).
+        $cols = [];
+        $records = count($out) >= 4;
+        foreach ($out as $row) {
+            if (!is_array($row) || ($row && array_keys($row) === range(0, count($row) - 1))) { $records = false; break; }
+            foreach ($row as $ck => $_) $cols[$ck] = true;
+        }
+        if ($records && $cols) {
+            $cols = array_keys($cols);
+            $rows = [];
+            foreach ($out as $row) { $r = []; foreach ($cols as $ck) $r[] = array_key_exists($ck, $row) ? $row[$ck] : null; $rows[] = $r; }
+            $out = ['columns' => $cols, 'rows' => $rows];
+            if ($note) $out['note'] = $note;
+            return $out;
+        }
+        return $note ? ['rows' => $out, 'note' => $note] : $out;
     }
 
     /**
@@ -3019,7 +3038,8 @@ class ChatbotController extends Controller
 
             "## TOOLS\n" .
             "Each tool runs the same calculation as the live dashboard panel it is named after. Pick the right tool(s) and base your reasoning on their figures. " .
-            "Use query_database (SELECT only) only when no other tool covers the question.\n" .
+            "Use query_database (SELECT only) only when no other tool covers the question. " .
+            "Lists in tool results come as {columns, rows}: each row is values in column order. Missing fields mean no value recorded.\n" .
             "ROI chain: check_roi_health flags green/amber/red for PUR, CDE, cost variance %, critical float and CCC, plus projected_roi_pct. " .
             "For an amber/red driver, explain the cause with get_cost_variance_drivers (cost) or diagnose_productivity_gap (PUR/CDE/float) - never guess a root cause. " .
             "CCC has no diagnosis tool: describe it as billing/collection taking longer than the C2C target. If check_roi_health returns no_data, say no thresholds exist; never estimate them. " .
