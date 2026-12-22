@@ -1563,7 +1563,7 @@ class ChatbotController extends Controller
         $pid = (int)$project['Project_Id'];
         $rows = $db->createCommand("
             SELECT pern.resource_Id AS rid, COALESCE(NULLIF(r.Name, ''), pern.display_name, '') AS name, COALESCE(r.Unit, '') AS unit,
-                   COALESCE(rt.Name, 'Other') AS type, pern.rate, pern.quantity AS per_unit, wa.activity_Name AS activity,
+                   COALESCE(rt.Name, 'Other') AS type, pern.rate, pern.quantity AS per_unit, wa.activity_Name AS activity, pern.task_ids,
                    COALESCE((SELECT MAX(sa.quantity) FROM scheduleactivities sa WHERE sa.activity_id = wa.id AND sa.projectId = :p1 AND sa.status = 0),
                             (SELECT MAX(pe.activity_qty) FROM pricing_estimate_new pe WHERE pe.activity_Id = wa.id AND pe.project_Id = :p2 AND pe.pricing_status = 0), 0) AS act_qty
             FROM pricing_estimate_resources_new pern
@@ -1572,13 +1572,32 @@ class ChatbotController extends Controller
             LEFT JOIN resourcetype rt ON rt.ResourceType_Id = pern.resourcetype_Id
             WHERE pern.project_id = :p4 AND pern.pricing_status = 0",
             [':p1' => $pid, ':p2' => $pid, ':p3' => $pid, ':p4' => $pid])->queryAll();
+        // Actual average rate of what has been procured to date (user 2026-12-22), whole project:
+        // goods = Σ(GRN qty × PO rate) ÷ Σ GRN qty (the GRN basis the dashboards use); sub-contract = Σ(MB rate × work done) ÷ Σ work done.
+        $grn = [];
+        foreach ($db->createCommand(
+            "SELECT por.resource_id AS rid, SUM(CAST(g.GRN_Quantity AS DECIMAL(15,4)) * por.rate) AS val, SUM(CAST(g.GRN_Quantity AS DECIMAL(15,4))) AS qty
+             FROM purchase_order_resources por
+             JOIN goods_received_note g ON g.GRN_Purchase_Order = por.order_id AND g.GRN_Item = por.resource_id
+             JOIN purchase_orders po ON po.order_id = por.order_id
+             WHERE po.project_id = :p AND po.delete_status = 0 AND por.delete_status = 0
+             GROUP BY por.resource_id", [':p' => $pid])->queryAll() as $g) $grn[(int)$g['rid']] = $g;
+        $taskVal = []; $taskQty = [];
+        foreach ($db->createCommand("SELECT entries FROM wo_measurement_book WHERE project_id = :p AND sent_status = 1 AND delete_status = 0", [':p' => $pid])->queryColumn() as $en) {
+            foreach (json_decode($en ?? '[]', true) ?: [] as $entry) foreach ($entry['tasks'] ?? [] as $t) {
+                $tid = (int)($t['task_id'] ?? 0); if (!$tid) continue;
+                $taskVal[$tid] = ($taskVal[$tid] ?? 0) + (float)($t['rate'] ?? 0) * (float)($t['work_done'] ?? 0);
+                $taskQty[$tid] = ($taskQty[$tid] ?? 0) + (float)($t['work_done'] ?? 0);
+            }
+        }
         $fn = strtolower(trim((string)($input['resource_name'] ?? ''))); $ft = strtolower(trim((string)($input['resource_type'] ?? '')));
         $res = [];
         foreach ($rows as $x) {
             if ($fn !== '' && strpos(strtolower($x['name']), $fn) === false) continue;
             if ($ft !== '' && strpos(strtolower($x['type']), $ft) === false) continue;
             $k = $x['rid'] ? 'r' . (int)$x['rid'] : 'n' . strtolower(trim($x['name']));
-            if (!isset($res[$k])) $res[$k] = ['resource' => $x['name'], 'type' => $x['type'], 'unit' => $x['unit'], 'quantity' => 0.0, 'amount' => 0.0, 'rates_seen' => [], 'used_in' => []];
+            if (!isset($res[$k])) $res[$k] = ['resource' => $x['name'], 'type' => $x['type'], 'unit' => $x['unit'], 'quantity' => 0.0, 'amount' => 0.0, 'rates_seen' => [], 'used_in' => [], 'rid' => (int)$x['rid'], 'tasks' => []];
+            foreach (array_filter(array_map('intval', explode(',', (string)$x['task_ids']))) as $tid) $res[$k]['tasks'][$tid] = true;
             $q = (float)$x['per_unit'] * (float)$x['act_qty'];
             $res[$k]['quantity'] += $q;
             $res[$k]['amount']   += (float)$x['rate'] * $q;
@@ -1589,16 +1608,24 @@ class ChatbotController extends Controller
         foreach ($res as $x) {
             if (abs($x['amount']) < 0.005 && abs($x['quantity']) < 0.0005) continue;
             $rates = array_keys($x['rates_seen']);
-            $out[] = ['resource' => $x['resource'], 'type' => $x['type'], 'unit' => $x['unit'],
+            $isSub = (bool)preg_match('/sub.?contract/i', $x['type']);
+            $actRate = null; $actQty = null; $basis = null;
+            if ($isSub) {
+                $v = 0.0; $q = 0.0; foreach (array_keys($x['tasks']) as $tid) { $v += $taskVal[$tid] ?? 0; $q += $taskQty[$tid] ?? 0; }
+                if ($q > 0) { $actRate = round($v / $q, 2); $actQty = round($q, 3); $basis = 'measurement books'; }
+            } elseif ($x['rid'] && isset($grn[$x['rid']]) && (float)$grn[$x['rid']]['qty'] > 0) {
+                $actRate = round((float)$grn[$x['rid']]['val'] / (float)$grn[$x['rid']]['qty'], 2); $actQty = round((float)$grn[$x['rid']]['qty'], 3); $basis = 'GRN receipts at PO rates';
+            }            $out[] = ['resource' => $x['resource'], 'type' => $x['type'], 'unit' => $x['unit'],
                       'estimated_rate' => $x['quantity'] > 0 ? round($x['amount'] / $x['quantity'], 2) : (count($rates) === 1 ? (float)$rates[0] : null),
                       'rate_differs_by_activity' => count($rates) > 1 ? array_map('floatval', $rates) : null,
                       'quantity' => round($x['quantity'], 3), 'amount' => round($x['amount'], 2),
+                      'actual_avg_rate' => $actRate, 'actual_qty_to_date' => $actQty, 'actual_basis' => $basis ?: 'nothing procured or measured yet',
                       'used_in_activities' => array_keys($x['used_in'])];
         }
         usort($out, function ($a, $b) { return $b['amount'] <=> $a['amount']; });
         if (!$out) return ['status' => 'no_data', 'reason' => 'No resource in the estimate matches that name.'];
         return ['status' => 'ok', 'project' => $project['Name'], 'source' => 'Project Estimate - Resource View (estimated rates)',
-                'note' => 'estimated_rate is per resource unit (e.g. per kg, per cum, per hour), NOT the unit cost of an activity.', 'resources' => $out];
+                'note' => 'Rates are per resource unit (e.g. per ton, per bag, per hour), NOT the unit cost of an activity. estimated_rate = estimate (Resource View); actual_avg_rate = average rate of what has been procured/measured up to today.', 'resources' => $out];
     }
 
     private function toolGetProjectEstimate($db, $input)
@@ -2810,7 +2837,7 @@ class ChatbotController extends Controller
             ],
             [
                 'name'        => 'get_resource_rates',
-                'description' => 'RESOURCE unit cost from the Project Estimate Resource View: for each resource (steel rods, cement, a crane, a labour gang...) its unit, estimated rate per resource unit, total quantity and amount over the whole project, and the activities it is used in. Use for "what is the unit cost / rate of steel rods", "rate of cement", "cost of diesel per litre" - any question about a RESOURCE rather than an activity. Not for activity unit cost (use get_activity_costs / get_activity_unit_cost).',
+                'description' => 'RESOURCE unit cost from the Project Estimate Resource View: for each resource (steel rods, cement, a crane, a labour gang...) its unit, estimated rate per resource unit, ACTUAL average rate of what has been procured up to today (GRN receipts at PO rates; sub-contractors from measurement books), total quantity and amount over the whole project, and the activities it is used in. Use for "what is the unit cost / rate of steel rods", "rate of cement", "cost of diesel per litre" - any question about a RESOURCE rather than an activity. Not for activity unit cost (use get_activity_costs / get_activity_unit_cost).',
                 'input_schema' => [
                     'type' => 'object',
                     'properties' => [
@@ -3131,6 +3158,7 @@ class ChatbotController extends Controller
             "ECWD = planned cost of the work done so far (not the total budget); ACWD = actual cost of the work done so far.\n" .
             "ACTIVITY vs RESOURCE unit cost - never mix them: an activity (e.g. Cutting and Bending of Reinforcement) is priced from several resources; a resource (e.g. steel rods, cement, a crane) is one input to it. " .
             "A question naming a resource ('unit cost of steel rods') = the resource's rate from get_resource_rates (Resource View), per resource unit. A question naming an activity = the activity unit cost (Activity View: get_activity_costs / get_activity_unit_cost). Never answer one with the other. " .
+            "For either, give BOTH the estimated and the actual figure (resource: actual average rate procured to date; activity: actual unit cost via get_activity_unit_cost); if no actual exists yet, say so in a few words. " .
             "Activity unit cost: estimated_unit_cost / actual_unit_cost = cost per unit of activity output; if the user doesn't specify, give both, labelled. " .
             "Resource: est_unit_cost / act_unit_cost = planned / actual rate per resource unit (materials: weighted avg GRN price; subcontract: weighted avg MB rate); " .
             "planned_consumption / actual_consumption = resource quantity per unit of output; est_cost / act_cost = their product.\n" .
