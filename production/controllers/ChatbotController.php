@@ -42,16 +42,63 @@ class ChatbotController extends Controller
     // -----------------------------------------------------------------------
     // Logging
     // -----------------------------------------------------------------------
-    private function logToolCall($sessionId, $toolName, $toolInput, $toolOutput)
+    private static $toolLogReady = false;
+
+    // Size log per tool call (user 2026-12-22): shows which tools send Tom the most data.
+    private function logToolCall($sessionId, $toolName, $toolInput, $toolOutput, $rawChars = 0, $sentChars = 0)
     {
         try {
-            Yii::$app->db->createCommand()->insert('chatbot_tool_logs', [
+            $db = Yii::$app->db;
+            if (!self::$toolLogReady) {
+                $db->createCommand("CREATE TABLE IF NOT EXISTS chatbot_tool_logs (
+                    id INT AUTO_INCREMENT PRIMARY KEY, created_at DATETIME NULL, session_id VARCHAR(32) NULL, tool_name VARCHAR(80) NULL,
+                    tool_input TEXT NULL, tool_output MEDIUMTEXT NULL, raw_chars INT NOT NULL DEFAULT 0, sent_chars INT NOT NULL DEFAULT 0,
+                    claude_reply TEXT NULL, KEY (session_id), KEY (tool_name))")->execute();
+                $cols = $db->createCommand("SHOW COLUMNS FROM chatbot_tool_logs")->queryColumn();
+                foreach (['created_at' => 'DATETIME NULL', 'raw_chars' => 'INT NOT NULL DEFAULT 0', 'sent_chars' => 'INT NOT NULL DEFAULT 0'] as $c => $def)
+                    if (!in_array($c, $cols)) $db->createCommand("ALTER TABLE chatbot_tool_logs ADD COLUMN $c $def")->execute();
+                self::$toolLogReady = true;
+            }
+            $db->createCommand()->insert('chatbot_tool_logs', [
+                'created_at'  => date('Y-m-d H:i:s'),
                 'session_id'  => $sessionId,
                 'tool_name'   => $toolName,
                 'tool_input'  => json_encode($toolInput,  JSON_UNESCAPED_UNICODE),
-                'tool_output' => json_encode($toolOutput, JSON_UNESCAPED_UNICODE),
+                'tool_output' => mb_substr(is_string($toolOutput) ? $toolOutput : json_encode($toolOutput, JSON_UNESCAPED_UNICODE), 0, 4000),
+                'raw_chars'   => (int)$rawChars,
+                'sent_chars'  => (int)$sentChars,
             ])->execute();
         } catch (\Exception $e) {}
+    }
+
+    /**
+     * One tidy-up step for EVERY tool result before Tom sees it (user 2026-12-22): fewer tokens, same figures.
+     * - numbers rounded by size (>=100: 2 dp, >=1: 3 dp, below 1: 4 significant digits) so small rates/consumptions survive
+     * - null, empty-string and empty-array fields dropped (zeros and false KEPT - they carry meaning, e.g. no actuals)
+     * - any list longer than 200 rows cut to 200 with a note (activity lists stay whole), so one huge query cannot flood the conversation
+     */
+    private function compactToolResult($v, $depth = 0)
+    {
+        if (is_float($v)) {
+            if (!is_finite($v)) return null;
+            $a = abs($v);
+            if ($a >= 100) $r = round($v, 2); elseif ($a >= 1) $r = round($v, 3); elseif ($a == 0) $r = 0.0;
+            else $r = round($v, max(0, 3 - (int)floor(log10($a))));
+            return ($r == floor($r) && abs($r) < 1e15) ? (int)$r : $r;
+        }
+        if (!is_array($v)) return $v;
+        $isList = array_keys($v) === range(0, count($v) - 1);
+        $out = [];
+        foreach ($v as $k => $x) {
+            $x = $this->compactToolResult($x, $depth + 1);
+            if (!$isList && ($x === null || $x === '' || $x === [])) continue;
+            $out[$k] = $x;
+        }
+        if ($isList && count($out) > 200) {
+            $n = count($out);
+            return ['rows' => array_slice($out, 0, 200), 'note' => "Showing 200 of $n rows; ask a narrower question or use totals for the rest."];
+        }
+        return $out;
     }
 
     /**
@@ -3220,12 +3267,15 @@ class ChatbotController extends Controller
 
                     try { $result = $this->executeTool($toolName, $toolInput); }
                     catch (\Throwable $e) { $result = ["status" => "error", "reason" => "This lookup failed (" . substr($e->getMessage(), 0, 160) . "). Try another tool or query_database."]; }   // a broken tool must not crash Tom (2026-12-21)
-                    $this->logToolCall($requestSessionId, $toolName, $toolInput, $result);
+                    $rawJson  = json_encode($result);
+                    $sentJson = json_encode($this->compactToolResult($result), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+                    if ($sentJson === false || $sentJson === '') $sentJson = $rawJson;
+                    $this->logToolCall($requestSessionId, $toolName, $toolInput, $sentJson, strlen((string)$rawJson), strlen($sentJson));
 
                     $toolResults[] = [
                         'type'        => 'tool_result',
                         'tool_use_id' => $toolUseId,
-                        'content'     => json_encode($result),
+                        'content'     => $sentJson,
                     ];
                 }
 
