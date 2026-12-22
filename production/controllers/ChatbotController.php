@@ -59,7 +59,7 @@ class ChatbotController extends Controller
      * Sonnet 5.5 rates in USD per million tokens - input 2, cache write (5 min) 2.50, cache read 0.20
      * (some sources say 0.10 - kept the higher one), output 10. INR at 86 per USD.
      */
-    const COST_USD_PER_MTOK = ['in' => 2.0, 'cw' => 2.5, 'cr' => 0.2, 'out' => 10.0];
+    const COST_USD_PER_MTOK = ['in' => 3.0, 'cw' => 3.75, 'cr' => 0.30, 'out' => 15.0];   // calibrated 2026-12-22 against the Claude Console bill ($4.15 for ~4M tokens)
     const COST_INR_PER_USD  = 86;
 
     private $usageLogged = false;
