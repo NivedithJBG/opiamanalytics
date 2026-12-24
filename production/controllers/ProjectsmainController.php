@@ -52,6 +52,8 @@ use app\models\PurchaseOrderActivities;
 
 class ProjectsmainController extends Controller
 {
+    public $cfCumAtLastBill = false;   // Project Expenditure popup: target cut-off = last bill raised
+
 	/**
 	 * @var string the default layout for the views. Defaults to '//layouts/column2', meaning
 	 * using two-column layout. See 'protected/views/layouts/column2.php'.
@@ -5969,7 +5971,10 @@ class ProjectsmainController extends Controller
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
         $pid = $this->_cfPid();
         if (!$pid) return ['error' => 'No project selected'];
+        // at=lastbill (the popup): target up to the last bill raised, the same date as the actual (user 2026-12-24).
+        $this->cfCumAtLastBill = ($_POST['at'] ?? '') === 'lastbill';
         $w = $this->actionCfwipcycles();
+        $this->cfCumAtLastBill = false;
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
         $db = Yii::$app->db; $tgt = [];
         foreach (($w['cum_items'] ?? []) as $wan => $cost) {
@@ -7149,6 +7154,9 @@ class ProjectsmainController extends Controller
         if ($billRaised && $acts) $doneBy = $db->createCommand("SELECT activity_id, SUM(currentqty) FROM schedule_progress_report_log
                 WHERE date(report_date) <= :d AND activity_id IN (" . implode(',', array_map(function($a){ return (int)$a['id']; }, $acts)) . ") GROUP BY activity_id", [':d' => $billRaised])->queryAll(\PDO::FETCH_KEY_PAIR);
         $brDay = $billRaised ? $dayOf($billRaised) : -100000000;
+        // Project Expenditure POPUP (user 2026-12-24): target up to the SAME date as the actual - the last bill raised -
+        // so each bill compares like with like: estimated cost of the work done by then (+ overhead days to then).
+        if ($this->cfCumAtLastBill) { $cutDay = $billRaised ? $brDay : -100000000; $lastBill = $billRaised ?: null; }
         foreach ($acts as $a) {
             $cd0 = max(1, (int)$a['duration']); $as0 = $dayOf($a['start_date']); $ohFrom = min($ohFrom, $as0);
             $doneQ = min((float)$a['quantity'], (float)($doneBy[(int)$a['id']] ?? 0));
@@ -7323,6 +7331,7 @@ class ProjectsmainController extends Controller
             ];
             $ohTotal = ($ohTotal ?? 0) + $qty * $rate;
             $ohDn = max(0, min($cutDay, $grid['total'] - 1) - $ohFrom + 1);
+            if ($this->cfCumAtLastBill && !$billRaised) $ohDn = 0;
             $cumItems[(int)$o['wan_id']] = ($cumItems[(int)$o['wan_id']] ?? 0) + ($perDay ? $rate * $ohDn : ($duration > 0 ? $qty * $rate * min($ohDn, $duration) / $duration : 0));
         }
 

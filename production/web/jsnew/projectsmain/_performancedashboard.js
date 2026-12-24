@@ -3368,11 +3368,12 @@ $(document).on('click', '#cf-projectexpenditure', function(e){
         });
         list.forEach(function(G){ G.members.sort(function(a, b){ return Math.max(b.amount, b.target) - Math.max(a.amount, a.target); }); });
         list.sort(function(a, b){ return Math.max(b.amount, b.target) - Math.max(a.amount, a.target); });
-        _cfShowCurrLiabBreakdown(list, 'Project Expenditure — target to the coming bill, actual to the last bill raised');
+        if (!tg.cut_off) { _cfShowCurrLiabBreakdown(list, 'Project Expenditure — cumulative actual vs target at each bill (no bill raised yet)'); return; }
+        _cfShowCurrLiabBreakdown(list, 'Project Expenditure — cumulative actual vs target up to the last bill (' + tg.cut_off.split('-').reverse().join('-') + ')');
     }
     $.ajax({ type: 'POST', url: '../financerequests/cfprojectexpenditurebreakdown', dataType: 'json',
         success: function(d){ act = (d && d.error === 'No') ? d : { accounts: [] }; show(); }, error: function(){ act = { accounts: [] }; show(); } });
-    $.ajax({ type: 'POST', url: '../projectsmain/cfprojexptargets', dataType: 'json',
+    $.ajax({ type: 'POST', url: '../projectsmain/cfprojexptargets', data: { at: 'lastbill' }, dataType: 'json',
         success: function(d){ tg = (d && d.error === 'No') ? d : { heads: [] }; show(); }, error: function(){ tg = { heads: [] }; show(); } });
 });
 $(document).on('click', '#cf-projexp-breakdown-close', function(){ $('#cf-projexp-breakdown-win').remove(); });
