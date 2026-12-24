@@ -7154,11 +7154,17 @@ class ProjectsmainController extends Controller
         if ($billRaised && $acts) $doneBy = $db->createCommand("SELECT activity_id, SUM(currentqty) FROM schedule_progress_report_log
                 WHERE date(report_date) <= :d AND activity_id IN (" . implode(',', array_map(function($a){ return (int)$a['id']; }, $acts)) . ") GROUP BY activity_id", [':d' => $billRaised])->queryAll(\PDO::FETCH_KEY_PAIR);
         $brDay = $billRaised ? $dayOf($billRaised) : -100000000;
-        // Project Expenditure POPUP (user 2026-12-24): target up to the SAME date as the actual - the last bill raised -
-        // so each bill compares like with like: estimated cost of the work done by then (+ overhead days to then).
+        // Project Expenditure dial + popup (user 2026-12-24): target up to the SAME date as the actual - the last bill raised -
+        // = the PLANNED cost of each head up to that date (schedule spread, + overhead days), not the cost of work done.
         if ($this->cfCumAtLastBill) { $cutDay = $billRaised ? $brDay : -100000000; $lastBill = $billRaised ?: null; }
         foreach ($acts as $a) {
             $cd0 = max(1, (int)$a['duration']); $as0 = $dayOf($a['start_date']); $ohFrom = min($ohFrom, $as0);
+            if ($this->cfCumAtLastBill) {
+                $pw = max(0, min($as0 + $cd0 - 1, $cutDay) - $as0 + 1);
+                $v = (float)$a['quantity'] * (float)$a['rate'] * $pw / $cd0;
+                if ($v > 0) $cumItems[(int)$a['wan_id']] = ($cumItems[(int)$a['wan_id']] ?? 0) + $v;
+                continue;
+            }
             $doneQ = min((float)$a['quantity'], (float)($doneBy[(int)$a['id']] ?? 0));
             // After the bill: the quantity still to do, spread over the activity's days left (work not done moves on).
             $rs = max($as0, $brDay + 1); $re = max($as0 + $cd0 - 1, $rs);
