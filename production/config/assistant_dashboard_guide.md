@@ -53,9 +53,9 @@ Crores (Cr = 1,00,00,000) or Lakhs (L = 1,00,000).
 - Contract Income: dial 0 → Estimate total revenue (Σ quantity × quoted rate). Yellow strip = cumulative planned
   bills up to the coming bill that has income (past bill targets are frozen once their date passes). Needle =
   bills actually raised (Contract Income ledger).
-- Project Expenditure: yellow strip = planned cumulative cost up to the coming billing date; after each bill
-  raised it resets to (quantity done × estimate rate) + remaining work re-spread. Needle = Finance expenses up to
-  the last bill raised (0 before the first bill). Investments (site office containers etc.) count as expenditure.
+- Project Expenditure (dial and popup): needle/bars = Finance expenses from the start up to the last bill raised;
+  yellow strip/target = estimated cost of the work done up to that SAME bill date (quantity done × estimate rate,
+  plus overhead days to that date). Both cumulative, both 0 before the first bill. Above target = cost has gone up. Investments (site office containers etc.) count as expenditure.
 - Contribution Margin = Contract Income − Project Expenditure, cumulative. Strip = planned cumulative margin up
   to the coming bill (often negative early: set-up cost before income). Right tip = planned total margin.
 - Current Assets, Current Liabilities: ledger totals. Net Working Capital = Current Assets − Current Liabilities.

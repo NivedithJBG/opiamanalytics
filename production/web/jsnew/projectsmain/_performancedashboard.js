@@ -3190,7 +3190,7 @@ function _cfDrawProjExpDial(){
     var maxV = targetCr > 0 ? targetCr * 2 : 1;
     var needleCol = (s.actual / maxV) <= 0.5 ? '#251840' : '#b5540a';
     // Cumulative dial (user 2026-12-12), like Contract Income: 0 to the estimate's total cost, yellow strip =
-    // planned cost from the start to the current cycle's end, needle = actual expenditure; gap deep
+    // estimated cost of work done up to the last bill raised (user 2026-12-24), needle = actual expenditure up to that same bill; gap deep
     // orange-red above the target (overspent), deep blue-green below.
     if (s.fullCr > 0) {
         el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
@@ -3222,7 +3222,8 @@ function renderCfProjExpDial(){
         }
     });
     _cfQueueAjax({
-        type: 'POST', url: '../projectsmain/cfprojexptargets', dataType: 'json',
+        // Same date for needle and yellow strip (user 2026-12-24): both cumulative to the last bill raised.
+        type: 'POST', url: '../projectsmain/cfprojexptargets', data: { at: 'lastbill' }, dataType: 'json',
         success: function(d){
             if (gen === _cfLoadGen && d && d.error === 'No') {
                 _cfProjExpState.cumTCr = (+d.cum_target || 0) / 10000000;
