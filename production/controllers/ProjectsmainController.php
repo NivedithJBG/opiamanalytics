@@ -5995,7 +5995,7 @@ class ProjectsmainController extends Controller
             if (!isset($sm[(int)$x['account_id']])) $sm[(int)$x['account_id']] = $x['name'];
         $rows = [];
         foreach ($tgt as $a => $v) $rows[] = ['id' => $a, 'name' => $a > 0 ? ($names[$a] ?? ('Account ' . $a)) : 'No account head', 'target' => round($v, 2), 'sub' => $sm[$a] ?? 'Others'];
-        return ['error' => 'No', 'heads' => $rows, 'cum_target' => round(array_sum($tgt), 2), 'total_cost' => (float)($w['total_cost'] ?? 0), 'cut_off' => $w['cum_cut_off'] ?? null];
+        return ['error' => 'No', 'heads' => $rows, 'cum_target' => round(array_sum($tgt), 2), 'total_cost' => (float)($w['total_cost'] ?? 0), 'cut_off' => $w['cum_cut_off'] ?? null, 'bill_raised' => !empty($w['cum_bill_raised'])];
     }
 
     public function actionCfwipaccounts()
@@ -7156,7 +7156,8 @@ class ProjectsmainController extends Controller
         $brDay = $billRaised ? $dayOf($billRaised) : -100000000;
         // Project Expenditure dial + popup (user 2026-12-24): target up to the SAME date as the actual - the last bill raised -
         // = the PLANNED cost of each head up to that date (schedule spread, + overhead days), not the cost of work done.
-        if ($this->cfCumAtLastBill) { $cutDay = $billRaised ? $brDay : -100000000; $lastBill = $billRaised ?: null; }
+        // No bill raised yet (user 2026-12-24): the plan up to the first bill date is still shown.
+        if ($this->cfCumAtLastBill && $billRaised) { $cutDay = $brDay; $lastBill = $billRaised; }
         foreach ($acts as $a) {
             $cd0 = max(1, (int)$a['duration']); $as0 = $dayOf($a['start_date']); $ohFrom = min($ohFrom, $as0);
             if ($this->cfCumAtLastBill) {
@@ -7337,7 +7338,6 @@ class ProjectsmainController extends Controller
             ];
             $ohTotal = ($ohTotal ?? 0) + $qty * $rate;
             $ohDn = max(0, min($cutDay, $grid['total'] - 1) - $ohFrom + 1);
-            if ($this->cfCumAtLastBill && !$billRaised) $ohDn = 0;
             $cumItems[(int)$o['wan_id']] = ($cumItems[(int)$o['wan_id']] ?? 0) + ($perDay ? $rate * $ohDn : ($duration > 0 ? $qty * $rate * min($ohDn, $duration) / $duration : 0));
         }
 
@@ -7380,6 +7380,7 @@ class ProjectsmainController extends Controller
             'current_items'  => $currentItems,
             'cum_items'      => array_map(function($v){ return round($v, 2); }, $cumItems),
             'cum_cut_off'    => $lastBill ?: null,
+            'cum_bill_raised' => $billRaised ? true : false,
             'total_cost'     => round($totalCost, 2),
         ];
     }

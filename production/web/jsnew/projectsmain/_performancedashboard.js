@@ -3369,8 +3369,9 @@ $(document).on('click', '#cf-projectexpenditure', function(e){
         });
         list.forEach(function(G){ G.members.sort(function(a, b){ return Math.max(b.amount, b.target) - Math.max(a.amount, a.target); }); });
         list.sort(function(a, b){ return Math.max(b.amount, b.target) - Math.max(a.amount, a.target); });
-        if (!tg.cut_off) { _cfShowCurrLiabBreakdown(list, 'Project Expenditure — cumulative actual vs target at each bill (no bill raised yet)'); return; }
-        _cfShowCurrLiabBreakdown(list, 'Project Expenditure — cumulative actual vs target up to the last bill (' + tg.cut_off.split('-').reverse().join('-') + ')');
+        var dt = tg.cut_off ? ' (' + String(tg.cut_off).substr(0, 10).split('-').reverse().join('-') + ')' : '';
+        if (!tg.bill_raised) { _cfShowCurrLiabBreakdown(list, 'Project Expenditure — no bill raised yet: planned cost up to the first bill' + dt); return; }
+        _cfShowCurrLiabBreakdown(list, 'Project Expenditure — cumulative actual vs target up to the last bill' + dt);
     }
     $.ajax({ type: 'POST', url: '../financerequests/cfprojectexpenditurebreakdown', dataType: 'json',
         success: function(d){ act = (d && d.error === 'No') ? d : { accounts: [] }; show(); }, error: function(){ act = { accounts: [] }; show(); } });
