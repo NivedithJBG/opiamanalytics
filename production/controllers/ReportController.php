@@ -37,6 +37,39 @@ class ReportController extends Controller
         return parent::beforeAction($action);
     }
 
+    // Reporting Cycle per activity (user 2026-12-26): how often its progress is reported.
+    const REPORTING_CYCLES = ['daily' => 'Daily', 'weekly' => 'Weekly', 'fortnightly' => 'Fortnightly', 'monthly' => 'Monthly', 'completed' => 'Completed'];
+
+    private function _ensureReportingCycleColumn()
+    {
+        static $done = false;
+        if ($done) return;
+        $db = Yii::$app->db;
+        if (!$db->createCommand("SHOW COLUMNS FROM scheduleactivities LIKE 'reporting_cycle'")->queryOne())
+            $db->createCommand("ALTER TABLE scheduleactivities ADD COLUMN reporting_cycle VARCHAR(12) NULL DEFAULT NULL")->execute();
+        $done = true;
+    }
+
+    private function _reportingCycleSelect($schedId, $value)
+    {
+        $h = '<select class="form-control input-sm reporting-cycle" data-id="' . (int)$schedId . '" style="min-width:115px;height:30px;padding:2px 6px;font-size:13px;">'
+           . '<option value="">Select</option>';
+        foreach (self::REPORTING_CYCLES as $k => $label) $h .= '<option value="' . $k . '"' . ($value === $k ? ' selected' : '') . '>' . $label . '</option>';
+        return $h . '</select>';
+    }
+
+    public function actionSavereportingcycle()
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+        $id = (int)($_POST['id'] ?? 0); $v = (string)($_POST['cycle'] ?? '');
+        if (!$id || ($v !== '' && !isset(self::REPORTING_CYCLES[$v]))) return ['error' => 'Yes', 'errortext' => 'Invalid cycle.'];
+        $pid = $this->getCurrentProjectId();
+        $this->_ensureReportingCycleColumn();
+        $n = Yii::$app->db->createCommand("UPDATE scheduleactivities SET reporting_cycle = :v WHERE id = :id AND projectId = :p",
+            [':v' => $v === '' ? null : $v, ':id' => $id, ':p' => (int)$pid])->execute();
+        return ['error' => 'No', 'updated' => $n];
+    }
+
     private function getCurrentProjectId()
     {
         $uid = Yii::$app->user->id;
@@ -165,6 +198,7 @@ class ReportController extends Controller
         </style>';
 
         $anyActivity = false;
+        $this->_ensureReportingCycleColumn();
 
         foreach ($workgroups as $wg) {
             $wgId   = $wg['Workgroup_Id'];
@@ -172,7 +206,7 @@ class ReportController extends Controller
 
             $activities = $db->createCommand("
                 SELECT wa.id AS wga_id, wa.activity_Name, wa.activity_Unit, sa.unit AS sa_unit,
-                       sa.id AS sched_id, sa.quantity, sa.completed_status,
+                       sa.id AS sched_id, sa.quantity, sa.completed_status, sa.reporting_cycle,
                        spr.start_date AS report_start_date,
                        spr.cumulated_qty,
                        spr.updated_at AS last_updated
@@ -196,6 +230,7 @@ class ReportController extends Controller
                 <th>B.Qty</th>
                 <th>Reported Qty</th>
                 <th>Last Updated</th>
+                <th>Reporting Cycle</th>
                 <th>Status</th>
                 <th>Action</th>
             </tr></thead><tbody>';
@@ -216,6 +251,7 @@ class ReportController extends Controller
                 $html .= '<td>' . $bQty . '</td>';
                 $html .= '<td>' . $cumQty . '</td>';
                 $html .= '<td>' . ($lastUpdated ?: '-') . '</td>';
+                $html .= '<td>' . $this->_reportingCycleSelect($schedId, (string)($act['reporting_cycle'] ?? '')) . '</td>';
                 $html .= '<td>' . $status . '</td>';
                 $html .= '<td style="white-space:nowrap;">';
 
@@ -253,7 +289,7 @@ class ReportController extends Controller
     private function _flatActivityList($projectid, $db)
     {
         $activities = $db->createCommand("
-            SELECT sa.id, sa.name, sa.unit, sa.quantity, sa.completed_status,
+            SELECT sa.id, sa.name, sa.unit, sa.quantity, sa.completed_status, sa.reporting_cycle,
                    spr.start_date AS report_start_date, spr.cumulated_qty, spr.updated_at AS last_updated
             FROM scheduleactivities sa
             LEFT JOIN schedule_progress_report spr ON spr.activity_id = sa.id
@@ -268,7 +304,7 @@ class ReportController extends Controller
         $html = '<table class="table table-bordered" style="font-size:13px;">
         <thead><tr style="background:#3c3c3c;color:#fff;">
             <th>#</th><th>Activity</th><th>Unit</th><th>B.Qty</th>
-            <th>Reported Qty</th><th>Last Updated</th><th>Action</th>
+            <th>Reported Qty</th><th>Last Updated</th><th>Reporting Cycle</th><th>Action</th>
         </tr></thead><tbody>';
 
         foreach ($activities as $k => $act) {
@@ -284,6 +320,7 @@ class ReportController extends Controller
             $html .= '<td>' . $bQty . '</td>';
             $html .= '<td>' . $cumQty . '</td>';
             $html .= '<td>' . ($this->formatDateDisplay($act['last_updated']) ?: '-') . '</td>';
+            $html .= '<td>' . $this->_reportingCycleSelect($id, (string)($act['reporting_cycle'] ?? '')) . '</td>';
             $html .= '<td>';
             if (!$completed) {
                 $html .= '<button type="button" class="btn btn-sm taskreport" '

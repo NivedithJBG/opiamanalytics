@@ -1639,3 +1639,12 @@ $(document).on('change','.res_trade_name',function(){
         var resrate=$(this).find(':selected').attr('data-resrate');
         $('#res_trade_rate_'+reslabourid).val(resrate);
     });
+
+// Reporting Cycle per activity (user 2026-12-26): saved as soon as it is chosen.
+$(document).on('change', '.reporting-cycle', function(){
+    var $s = $(this);
+    $s.css('border-color', '#f0ad4e');
+    $.ajax({ type: 'POST', url: '../report/savereportingcycle', dataType: 'json', data: { id: $s.data('id'), cycle: $s.val() },
+        success: function(d){ $s.css('border-color', (d && d.error === 'No') ? '#2e7d32' : '#c62828'); },
+        error: function(){ $s.css('border-color', '#c62828'); alert('Could not save the reporting cycle.'); } });
+});
