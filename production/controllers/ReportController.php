@@ -250,7 +250,7 @@ class ReportController extends Controller
             $html .= '<table class="iow-act-table">
             <thead><tr>
                 <th>#</th>
-                <th>Activity</th>
+                <th style="min-width:380px;width:34%;">Activity</th>
                 <th>Unit</th>
                 <th>B.Qty</th>
                 <th>Reported Qty</th>
@@ -331,7 +331,7 @@ class ReportController extends Controller
 
         $html = '<table class="table table-bordered" style="font-size:13px;">
         <thead><tr style="background:#3c3c3c;color:#fff;">
-            <th>#</th><th>Activity</th><th>Unit</th><th>B.Qty</th>
+            <th>#</th><th style="min-width:380px;width:34%;">Activity</th><th>Unit</th><th>B.Qty</th>
             <th>Reported Qty</th><th>Last Updated</th><th>Reporting Cycle</th><th>Assigned To</th><th>Action</th>
         </tr></thead><tbody>';
 

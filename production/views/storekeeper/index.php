@@ -164,6 +164,8 @@
     z-index: 999999;
 }
 .sk-tab-win.pw2-open { display: flex; }
+/* Report Progress window wider (user 2026-12-26): nearly the full screen width. */
+#sk-win-reportprogress { left: 30px; width: calc(100vw - 60px); max-width: 1700px; }
 .sk-tab-win-hdr {
     background: #1a0a2e; color: #fff; padding: 10px 16px;
     display: flex; align-items: center; justify-content: space-between;
