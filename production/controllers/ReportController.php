@@ -253,7 +253,7 @@ class ReportController extends Controller
                 <th style="min-width:300px;width:28%;">Activity</th>
                 <th>Unit</th>
                 <th style="min-width:110px;">B.Qty</th>
-                <th>Reported Qty</th>
+                <th style="min-width:130px;">Reported Qty</th>
                 <th>Last Updated</th>
                 <th>Reporting Cycle</th>
                 <th>Assigned To</th>
@@ -332,7 +332,7 @@ class ReportController extends Controller
         $html = '<table class="table table-bordered" style="font-size:13px;">
         <thead><tr style="background:#3c3c3c;color:#fff;">
             <th>#</th><th style="min-width:300px;width:28%;">Activity</th><th>Unit</th><th style="min-width:110px;">B.Qty</th>
-            <th>Reported Qty</th><th>Last Updated</th><th>Reporting Cycle</th><th>Assigned To</th><th>Action</th>
+            <th style="min-width:130px;">Reported Qty</th><th>Last Updated</th><th>Reporting Cycle</th><th>Assigned To</th><th>Action</th>
         </tr></thead><tbody>';
 
         foreach ($activities as $k => $act) {
