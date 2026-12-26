@@ -1648,3 +1648,12 @@ $(document).on('change', '.reporting-cycle', function(){
         success: function(d){ $s.css('border-color', (d && d.error === 'No') ? '#2e7d32' : '#c62828'); },
         error: function(){ $s.css('border-color', '#c62828'); alert('Could not save the reporting cycle.'); } });
 });
+
+// Assigned To (user 2026-12-26): the person who reports the activity and gets its reminders.
+$(document).on('change', '.activity-assignee', function(){
+    var $s = $(this);
+    $s.css('border-color', '#f0ad4e');
+    $.ajax({ type: 'POST', url: '../report/saveassignee', dataType: 'json', data: { id: $s.data('id'), user: $s.val() },
+        success: function(d){ $s.css('border-color', (d && d.error === 'No') ? '#2e7d32' : '#c62828'); },
+        error: function(){ $s.css('border-color', '#c62828'); alert('Could not save the person.'); } });
+});

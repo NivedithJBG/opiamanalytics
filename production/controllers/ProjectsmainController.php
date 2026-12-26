@@ -6364,9 +6364,10 @@ class ProjectsmainController extends Controller
         // Indent alerts reach the approver whatever project they have selected.
         $alerts = $db->createCommand(
             "SELECT n.notf_id AS id, n.type AS title, n.remarks AS text, n.status AS archived,
-                    IF(n.type = 'Indent for approval', p.Name, NULL) AS project FROM notifications n LEFT JOIN projects p ON p.Project_Id = n.itemid
+                    IF(n.type IN ('Indent for approval', 'Progress report due'), p.Name, NULL) AS project FROM notifications n LEFT JOIN projects p ON p.Project_Id = n.itemid
              WHERE (n.itemid = :p AND (n.type LIKE '%Health%' OR n.type = 'Progress report due')) OR (n.type = 'Indent for approval' AND n.assigned_user = :u AND n.status = 0)
-             ORDER BY n.status ASC, n.notf_id DESC LIMIT 50", [':p' => (int)$pid, ':u' => $uid]
+                OR (n.type = 'Progress report due' AND n.assigned_user = :u2)
+             ORDER BY n.status ASC, n.notf_id DESC LIMIT 50", [':p' => (int)$pid, ':u' => $uid, ':u2' => $uid]
         )->queryAll();
         // Indent alerts carry their indent rows (table with the approver's Approve button).
         if ($alerts) {
@@ -6496,11 +6497,11 @@ class ProjectsmainController extends Controller
         }
         try {
             if (!$dryRun) $db->createCommand("CREATE TABLE IF NOT EXISTS progress_report_alerts (sched_id INT NOT NULL PRIMARY KEY, notf_id INT NOT NULL, alert_date DATE NOT NULL)")->execute();
-            if (!$db->createCommand("SHOW COLUMNS FROM scheduleactivities LIKE 'reporting_cycle'")->queryOne()) return;
+            if (!$db->createCommand("SHOW COLUMNS FROM scheduleactivities LIKE 'assigned_user_id'")->queryOne()) return;
             $ist = new \DateTime('now', new \DateTimeZone('Asia/Kolkata'));
             $today = $asOf ?: $ist->format('Y-m-d'); $mayRaise = (int)$ist->format('G') >= 8;
             $rows = $db->createCommand(
-                "SELECT sa.id, sa.projectId, sa.name, sa.reporting_cycle AS cyc, DATE(sa.start_date) AS sd, DATE(sa.end_date) AS ed, sa.completed_status,
+                "SELECT sa.id, sa.projectId, sa.name, sa.reporting_cycle AS cyc, COALESCE(sa.assigned_user_id, 0) AS who, DATE(sa.start_date) AS sd, DATE(sa.end_date) AS ed, sa.completed_status,
                         (SELECT MAX(DATE(l.report_date)) FROM schedule_progress_report_log l WHERE l.activity_id = sa.id) AS last_rep,
                         COALESCE(NULLIF(wa.activity_Name, ''), sa.name) AS aname, p.Name AS pname
                  FROM scheduleactivities sa
@@ -6526,7 +6527,7 @@ class ProjectsmainController extends Controller
                 $late = (int)round((strtotime($today) - strtotime($dueDate)) / 86400);
                 $when = $late === 0 ? 'is due today' : 'is overdue by ' . $late . ' day' . ($late > 1 ? 's' : '') . ' (due ' . date('d-m-Y', strtotime($dueDate)) . ')';
                 $last = $r['last_rep'] ? ' Last reported ' . date('d-m-Y', strtotime($r['last_rep'])) . '.' : ' Not reported yet.';
-                $due[(int)$r['id']] = [(int)$r['projectId'], $r['aname'] . ' (' . $r['pname'] . '): ' . $what . ' ' . $when . '.' . $last];
+                $due[(int)$r['id']] = [(int)$r['projectId'], $r['aname'] . ' (' . $r['pname'] . '): ' . $what . ' ' . $when . '.' . $last, (int)$r['who']];
             }
             if ($dryRun) return $due;
             $open = [];
@@ -6540,12 +6541,12 @@ class ProjectsmainController extends Controller
             foreach ($due as $sid => $d) {
                 $a = $open[$sid] ?? null;
                 if ($a && $a['alert_date'] === $today) {   // today's reminder exists: keep its text current
-                    $db->createCommand()->update('notifications', ['remarks' => $d[1]], ['notf_id' => (int)$a['notf_id']])->execute();
+                    $db->createCommand()->update('notifications', ['remarks' => $d[1], 'assigned_user' => $d[2]], ['notf_id' => (int)$a['notf_id']])->execute();
                     continue;
                 }
                 if (!$mayRaise) continue;
                 if ($a) $db->createCommand()->delete('notifications', ['notf_id' => (int)$a['notf_id'], 'type' => 'Progress report due'])->execute();
-                $db->createCommand()->insert('notifications', ['itemid' => $d[0], 'type' => 'Progress report due', 'user_id' => 0, 'assigned_user' => 0,
+                $db->createCommand()->insert('notifications', ['itemid' => $d[0], 'type' => 'Progress report due', 'user_id' => 0, 'assigned_user' => $d[2],
                     'status' => 0, 'assigned_dep' => 0, 'remarks' => $d[1]])->execute();
                 $nid = (int)$db->getLastInsertID();
                 $db->createCommand("REPLACE INTO progress_report_alerts (sched_id, notf_id, alert_date) VALUES (:s, :n, :d)", [':s' => $sid, ':n' => $nid, ':d' => $today])->execute();

@@ -47,6 +47,9 @@ class ReportController extends Controller
         $db = Yii::$app->db;
         if (!$db->createCommand("SHOW COLUMNS FROM scheduleactivities LIKE 'reporting_cycle'")->queryOne())
             $db->createCommand("ALTER TABLE scheduleactivities ADD COLUMN reporting_cycle VARCHAR(12) NULL DEFAULT NULL")->execute();
+        // Assigned To (user 2026-12-26): the person who reports this activity and gets its reminders.
+        if (!$db->createCommand("SHOW COLUMNS FROM scheduleactivities LIKE 'assigned_user_id'")->queryOne())
+            $db->createCommand("ALTER TABLE scheduleactivities ADD COLUMN assigned_user_id INT NULL DEFAULT NULL")->execute();
         $done = true;
     }
 
@@ -56,6 +59,28 @@ class ReportController extends Controller
            . '<option value="">Select</option>';
         foreach (self::REPORTING_CYCLES as $k => $label) $h .= '<option value="' . $k . '"' . ($value === $k ? ' selected' : '') . '>' . $label . '</option>';
         return $h . '</select>';
+    }
+
+    private $_users = null;
+    private function _assignSelect($schedId, $value)
+    {
+        if ($this->_users === null) $this->_users = Yii::$app->db->createCommand("SELECT id, username FROM user WHERE status = 1 ORDER BY username")->queryAll();
+        $h = '<select class="form-control input-sm activity-assignee" data-id="' . (int)$schedId . '" style="min-width:120px;height:30px;padding:2px 6px;font-size:13px;">'
+           . '<option value="">Not assigned</option>';
+        foreach ($this->_users as $u) $h .= '<option value="' . (int)$u['id'] . '"' . ((int)$value === (int)$u['id'] ? ' selected' : '') . '>' . htmlspecialchars($u['username']) . '</option>';
+        return $h . '</select>';
+    }
+
+    public function actionSaveassignee()
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+        $id = (int)($_POST['id'] ?? 0); $u = (int)($_POST['user'] ?? 0);
+        $db = Yii::$app->db;
+        if (!$id || ($u && !$db->createCommand("SELECT id FROM user WHERE id = :u AND status = 1", [':u' => $u])->queryScalar())) return ['error' => 'Yes', 'errortext' => 'Invalid person.'];
+        $this->_ensureReportingCycleColumn();
+        $n = $db->createCommand("UPDATE scheduleactivities SET assigned_user_id = :u WHERE id = :id AND projectId = :p",
+            [':u' => $u ?: null, ':id' => $id, ':p' => (int)$this->getCurrentProjectId()])->execute();
+        return ['error' => 'No', 'updated' => $n];
     }
 
     public function actionSavereportingcycle()
@@ -206,7 +231,7 @@ class ReportController extends Controller
 
             $activities = $db->createCommand("
                 SELECT wa.id AS wga_id, wa.activity_Name, wa.activity_Unit, sa.unit AS sa_unit,
-                       sa.id AS sched_id, sa.quantity, sa.completed_status, sa.reporting_cycle,
+                       sa.id AS sched_id, sa.quantity, sa.completed_status, sa.reporting_cycle, sa.assigned_user_id,
                        spr.start_date AS report_start_date,
                        spr.cumulated_qty,
                        spr.updated_at AS last_updated
@@ -231,6 +256,7 @@ class ReportController extends Controller
                 <th>Reported Qty</th>
                 <th>Last Updated</th>
                 <th>Reporting Cycle</th>
+                <th>Assigned To</th>
                 <th>Status</th>
                 <th>Action</th>
             </tr></thead><tbody>';
@@ -252,6 +278,7 @@ class ReportController extends Controller
                 $html .= '<td>' . $cumQty . '</td>';
                 $html .= '<td>' . ($lastUpdated ?: '-') . '</td>';
                 $html .= '<td>' . $this->_reportingCycleSelect($schedId, (string)($act['reporting_cycle'] ?? '')) . '</td>';
+                $html .= '<td>' . $this->_assignSelect($schedId, $act['assigned_user_id'] ?? 0) . '</td>';
                 $html .= '<td>' . $status . '</td>';
                 $html .= '<td style="white-space:nowrap;">';
 
@@ -288,8 +315,9 @@ class ReportController extends Controller
 
     private function _flatActivityList($projectid, $db)
     {
+        $this->_ensureReportingCycleColumn();
         $activities = $db->createCommand("
-            SELECT sa.id, sa.name, sa.unit, sa.quantity, sa.completed_status, sa.reporting_cycle,
+            SELECT sa.id, sa.name, sa.unit, sa.quantity, sa.completed_status, sa.reporting_cycle, sa.assigned_user_id,
                    spr.start_date AS report_start_date, spr.cumulated_qty, spr.updated_at AS last_updated
             FROM scheduleactivities sa
             LEFT JOIN schedule_progress_report spr ON spr.activity_id = sa.id
@@ -304,7 +332,7 @@ class ReportController extends Controller
         $html = '<table class="table table-bordered" style="font-size:13px;">
         <thead><tr style="background:#3c3c3c;color:#fff;">
             <th>#</th><th>Activity</th><th>Unit</th><th>B.Qty</th>
-            <th>Reported Qty</th><th>Last Updated</th><th>Reporting Cycle</th><th>Action</th>
+            <th>Reported Qty</th><th>Last Updated</th><th>Reporting Cycle</th><th>Assigned To</th><th>Action</th>
         </tr></thead><tbody>';
 
         foreach ($activities as $k => $act) {
@@ -321,6 +349,7 @@ class ReportController extends Controller
             $html .= '<td>' . $cumQty . '</td>';
             $html .= '<td>' . ($this->formatDateDisplay($act['last_updated']) ?: '-') . '</td>';
             $html .= '<td>' . $this->_reportingCycleSelect($id, (string)($act['reporting_cycle'] ?? '')) . '</td>';
+            $html .= '<td>' . $this->_assignSelect($id, $act['assigned_user_id'] ?? 0) . '</td>';
             $html .= '<td>';
             if (!$completed) {
                 $html .= '<button type="button" class="btn btn-sm taskreport" '
