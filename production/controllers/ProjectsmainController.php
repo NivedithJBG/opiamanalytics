@@ -6336,6 +6336,8 @@ class ProjectsmainController extends Controller
             @file_put_contents($flag, $ist->format('Y-m-d'));
             try { self::cfPushDuePlans(); } catch (\Throwable $e) { Yii::warning('Due push failed: ' . $e->getMessage()); }
         }
+        // Progress-report reminders (user 2026-12-26) are raised/cleared before the new alerts are pushed.
+        try { self::cfSyncProgressReminders(); } catch (\Throwable $e) { Yii::warning('Progress reminder sync failed: ' . $e->getMessage()); }
         // New messages and alerts are pushed to phones (first refresh that sees them).
         try { self::cfPushNewItems(); } catch (\Throwable $e) { Yii::warning('Message/alert push failed: ' . $e->getMessage()); }
         try { self::cfPushSnoozedNotes(); } catch (\Throwable $e) { Yii::warning('Snoozed note push failed: ' . $e->getMessage()); }
@@ -6363,7 +6365,7 @@ class ProjectsmainController extends Controller
         $alerts = $db->createCommand(
             "SELECT n.notf_id AS id, n.type AS title, n.remarks AS text, n.status AS archived,
                     IF(n.type = 'Indent for approval', p.Name, NULL) AS project FROM notifications n LEFT JOIN projects p ON p.Project_Id = n.itemid
-             WHERE (n.itemid = :p AND n.type LIKE '%Health%') OR (n.type = 'Indent for approval' AND n.assigned_user = :u AND n.status = 0)
+             WHERE (n.itemid = :p AND (n.type LIKE '%Health%' OR n.type = 'Progress report due')) OR (n.type = 'Indent for approval' AND n.assigned_user = :u AND n.status = 0)
              ORDER BY n.status ASC, n.notf_id DESC LIMIT 50", [':p' => (int)$pid, ':u' => $uid]
         )->queryAll();
         // Indent alerts carry their indent rows (table with the approver's Approve button).
@@ -6475,6 +6477,82 @@ class ProjectsmainController extends Controller
     // the people concerned — whatever created them (chatbot ROI health check,
     // future message screen ...). Messages go to their recipient; an alert goes
     // to its assigned user, else its owner, else everyone with notifications on.
+    /**
+     * Progress-report reminders (user 2026-12-26). Each activity's Reporting Cycle (Report Progress window) sets
+     * when its report is due: the end of each period counted from its last report, or from its planned start if
+     * it has none yet (Daily = that day, Weekly = 7th day, Fortnightly = 14th, Monthly = same date next month -1).
+     * "Completed" = due on the planned end date, until the activity is marked complete.
+     * While due or overdue the activity has ONE open alert in the bell; a fresh one is raised each day (so it is
+     * pushed to phones again) until the activity is reported. Reporting (or completing) it clears the alert.
+     * New alerts are raised only after 8 AM IST; clearing happens at any time. Runs from the 2-minute bell refresh.
+     */
+    public static function cfSyncProgressReminders($asOf = null, $dryRun = false)   // $asOf/$dryRun: tests only (no writes)
+    {
+        $db = Yii::$app->db;
+        if (!$dryRun) {
+        $file = Yii::getAlias('@runtime') . '/progress_reminders.lock';
+        $fh = @fopen($file, 'c+');
+        if (!$fh || !flock($fh, LOCK_EX | LOCK_NB)) { if ($fh) fclose($fh); return; }
+        }
+        try {
+            if (!$dryRun) $db->createCommand("CREATE TABLE IF NOT EXISTS progress_report_alerts (sched_id INT NOT NULL PRIMARY KEY, notf_id INT NOT NULL, alert_date DATE NOT NULL)")->execute();
+            if (!$db->createCommand("SHOW COLUMNS FROM scheduleactivities LIKE 'reporting_cycle'")->queryOne()) return;
+            $ist = new \DateTime('now', new \DateTimeZone('Asia/Kolkata'));
+            $today = $asOf ?: $ist->format('Y-m-d'); $mayRaise = (int)$ist->format('G') >= 8;
+            $rows = $db->createCommand(
+                "SELECT sa.id, sa.projectId, sa.name, sa.reporting_cycle AS cyc, DATE(sa.start_date) AS sd, DATE(sa.end_date) AS ed, sa.completed_status,
+                        (SELECT MAX(DATE(l.report_date)) FROM schedule_progress_report_log l WHERE l.activity_id = sa.id) AS last_rep,
+                        COALESCE(NULLIF(wa.activity_Name, ''), sa.name) AS aname, p.Name AS pname
+                 FROM scheduleactivities sa
+                 JOIN projects p ON p.Project_Id = sa.projectId AND p.Status = 0
+                 LEFT JOIN workgroup_activities_new wa ON wa.id = sa.activity_id
+                 WHERE sa.status = 0 AND sa.reporting_cycle IS NOT NULL AND sa.reporting_cycle <> ''")->queryAll();
+            $due = [];   // sched_id => [project, text]
+            foreach ($rows as $r) {
+                if ((int)$r['completed_status'] === 1 || !$r['sd'] || $r['sd'] === '0000-00-00' || $r['sd'] > $today) continue;
+                $cyc = $r['cyc'];
+                if ($cyc === 'completed') {
+                    if (!$r['ed'] || $r['ed'] === '0000-00-00') continue;
+                    $dueDate = $r['ed'];
+                    $what = 'completion report';
+                } else {
+                    $base = $r['last_rep'] ?: date('Y-m-d', strtotime($r['sd'] . ' -1 day'));
+                    $step = ['daily' => '+1 day', 'weekly' => '+7 days', 'fortnightly' => '+14 days', 'monthly' => '+1 month'][$cyc] ?? null;
+                    if (!$step) continue;
+                    $dueDate = date('Y-m-d', strtotime($base . ' ' . $step));
+                    $what = $cyc . ' progress report';
+                }
+                if ($dueDate > $today) continue;
+                $late = (int)round((strtotime($today) - strtotime($dueDate)) / 86400);
+                $when = $late === 0 ? 'is due today' : 'is overdue by ' . $late . ' day' . ($late > 1 ? 's' : '') . ' (due ' . date('d-m-Y', strtotime($dueDate)) . ')';
+                $last = $r['last_rep'] ? ' Last reported ' . date('d-m-Y', strtotime($r['last_rep'])) . '.' : ' Not reported yet.';
+                $due[(int)$r['id']] = [(int)$r['projectId'], $r['aname'] . ' (' . $r['pname'] . '): ' . $what . ' ' . $when . '.' . $last];
+            }
+            if ($dryRun) return $due;
+            $open = [];
+            foreach ($db->createCommand("SELECT sched_id, notf_id, alert_date FROM progress_report_alerts")->queryAll() as $a) $open[(int)$a['sched_id']] = $a;
+            // Clear: reported, completed, cycle removed, or not due any more.
+            foreach ($open as $sid => $a) {
+                if (isset($due[$sid])) continue;
+                $db->createCommand()->delete('notifications', ['notf_id' => (int)$a['notf_id'], 'type' => 'Progress report due'])->execute();
+                $db->createCommand()->delete('progress_report_alerts', ['sched_id' => $sid])->execute();
+            }
+            foreach ($due as $sid => $d) {
+                $a = $open[$sid] ?? null;
+                if ($a && $a['alert_date'] === $today) {   // today's reminder exists: keep its text current
+                    $db->createCommand()->update('notifications', ['remarks' => $d[1]], ['notf_id' => (int)$a['notf_id']])->execute();
+                    continue;
+                }
+                if (!$mayRaise) continue;
+                if ($a) $db->createCommand()->delete('notifications', ['notf_id' => (int)$a['notf_id'], 'type' => 'Progress report due'])->execute();
+                $db->createCommand()->insert('notifications', ['itemid' => $d[0], 'type' => 'Progress report due', 'user_id' => 0, 'assigned_user' => 0,
+                    'status' => 0, 'assigned_dep' => 0, 'remarks' => $d[1]])->execute();
+                $nid = (int)$db->getLastInsertID();
+                $db->createCommand("REPLACE INTO progress_report_alerts (sched_id, notf_id, alert_date) VALUES (:s, :n, :d)", [':s' => $sid, ':n' => $nid, ':d' => $today])->execute();
+            }
+        } finally { if (!$dryRun) { flock($fh, LOCK_UN); fclose($fh); } }
+    }
+
     // Runs from the 2-minute notification refresh and the daily job; the first
     // run only records where it starts, so old items are not pushed.
     public static function cfPushNewItems()
@@ -6501,7 +6579,7 @@ class ProjectsmainController extends Controller
             foreach ($db->createCommand(
                 "SELECT n.notf_id, n.type, n.remarks, n.user_id, n.assigned_user, p.Name AS project FROM notifications n
                  LEFT JOIN projects p ON p.Project_Id = n.itemid
-                 WHERE n.notf_id > :i AND (n.type LIKE '%Health%' OR n.type = 'Indent for approval') ORDER BY n.notf_id", [':i' => (int)$st['alert']])->queryAll() as $a) {
+                 WHERE n.notf_id > :i AND (n.type LIKE '%Health%' OR n.type = 'Indent for approval' OR n.type = 'Progress report due') ORDER BY n.notf_id", [':i' => (int)$st['alert']])->queryAll() as $a) {
                 $to = (int)$a['assigned_user'] ?: (int)$a['user_id'];
                 if ($a['type'] === 'Indent for approval') $users = array_filter([(int)$a['assigned_user']]);   // the approver only
                 elseif ($to) $users = [$to];
