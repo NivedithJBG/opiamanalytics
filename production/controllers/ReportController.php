@@ -38,7 +38,7 @@ class ReportController extends Controller
     }
 
     // Reporting Cycle per activity (user 2026-12-26): how often its progress is reported.
-    const REPORTING_CYCLES = ['daily' => 'Daily', 'weekly' => 'Weekly', 'fortnightly' => 'Fortnightly', 'monthly' => 'Monthly', 'completed' => 'Completed'];
+    const REPORTING_CYCLES = ['daily' => 'Daily', 'weekly' => 'Weekly', 'fortnightly' => 'Fortnightly', 'monthly' => 'Monthly', 'completed' => 'On Completion'];
 
     private function _ensureReportingCycleColumn()
     {
