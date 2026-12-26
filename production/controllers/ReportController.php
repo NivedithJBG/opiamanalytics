@@ -284,7 +284,7 @@ class ReportController extends Controller
 
                 if (!$completed) {
                     $html .= '<button type="button" class="btn btn-sm taskreport" '
-                           . 'style="background:#1b5e20;border-color:#0d3d10;color:#fff;" '
+                           . 'style="background:#424242;border-color:#2b2b2b;color:#fff;" '
                            . 'data-id="' . $schedId . '" '
                            . 'data-toggle="modal" data-target="#taskReportPopup" '
                            . 'title="Report Progress">Report Progress</button> ';
@@ -353,7 +353,7 @@ class ReportController extends Controller
             $html .= '<td>';
             if (!$completed) {
                 $html .= '<button type="button" class="btn btn-sm taskreport" '
-                       . 'style="background:#1b5e20;border-color:#0d3d10;color:#fff;" '
+                       . 'style="background:#424242;border-color:#2b2b2b;color:#fff;" '
                        . 'data-id="' . $id . '" '
                        . 'data-toggle="modal" data-target="#taskReportPopup" '
                        . 'title="Report Progress">Report Progress</button> ';
