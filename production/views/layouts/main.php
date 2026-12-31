@@ -2652,7 +2652,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
      tab has been opened (remembered in this browser). Other code can add an item
      with window.cfNotify('messages' | 'alerts' | 'action_plans', title, text). -->
 <style>
-#nt-btn{position:fixed;bottom:42px;right:128px;z-index:2147469000;width:28px;height:28px;border-radius:50%;background:#e8a800;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
+#nt-btn{position:fixed;bottom:42px;right:128px;z-index:2147469000;width:28px;height:28px;border-radius:50%;background:#5c3d8f;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
 #nt-btn.nt-alert{background:#d84a30}
 #nt-btn.nt-msg{background:#1565c0}
 #nt-badge{position:absolute;top:-6px;right:-6px;min-width:14px;height:14px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:#fff;color:#d84a30;font:700 9px/14px Nunito,Arial,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);display:none}
@@ -2677,10 +2677,10 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
 #nt-rs{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#8a94a6 50%,#8a94a6 60%,transparent 60%,transparent 72%,#8a94a6 72%,#8a94a6 82%,transparent 82%)}
 @media(max-width:600px){#nt-btn{width:28px;height:28px;bottom:38px;right:120px}}
 /* Notes button (user 2026-12-31): one Notes icon beside the bell on every screen, showing all notes. */
-#gnu-btn{position:fixed;bottom:42px;right:164px;z-index:2147469000;width:28px;height:28px;border-radius:50%;background:#8a94a6;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s;padding:0}
-#gnu-btn:hover{background:#6f7a8e}
-#gnu-btn.gnu-has{background:#0f5c52}
-#gnu-badge{position:absolute;top:-6px;right:-6px;min-width:14px;height:14px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:#fff;color:#0f5c52;font:700 9px/14px Nunito,Arial,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);display:none}
+#gnu-btn{position:fixed;bottom:42px;right:164px;z-index:2147469000;width:28px;height:28px;border-radius:50%;background:#e8a800;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s;padding:0}
+#gnu-btn:hover{background:#c98f00}
+#gnu-btn.gnu-has{background:#e8a800}
+#gnu-badge{position:absolute;top:-6px;right:-6px;min-width:14px;height:14px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:#fff;color:#8a6400;font:700 9px/14px Nunito,Arial,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);display:none}
 @media(max-width:600px){#gnu-btn{width:28px;height:28px;bottom:38px;right:156px}}
 /* WhatsApp button, left of the bell: opens WhatsApp (app on phone/iPad, WhatsApp Web on a PC) to pick a contact */
 #wa-btn{position:fixed;bottom:24px;right:132px;z-index:100000;width:44px;height:44px;border-radius:50%;background:#25d366;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:0;text-decoration:none}
