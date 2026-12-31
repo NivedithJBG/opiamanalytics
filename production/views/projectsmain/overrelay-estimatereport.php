@@ -835,7 +835,7 @@
           + '<td class="er-num">' + fmtNum(it.rate) + '</td>'
           + '<td class="er-num">' + fmtNum(it.amount) + '</td>'
           + '<td class="er-num er-editable er-qtd-cell" title="Click to enter the quoted rate">' + fmtNum(it.qtd_rate) + '</td>'
-          + '<td class="er-num er-editable er-rev-cell" title="Click to enter the revenue (sets Qtd Rate = Revenue / Quantity)">' + fmtNum(it.revenue) + '</td>'
+          + '<td class="er-num" title="Revenue = Quantity x Qtd Rate (calculated)">' + fmtNum(it.revenue) + '</td>'
           + _erMarginTd(it.revenue, it.amount)
           + '<td class="er-num">' + fmtNum(it.work_done_qty) + '</td>'
           + '<td class="er-num">' + fmtNum(it.actual_rate) + '</td>'
@@ -868,6 +868,17 @@
 
     $sheet.html(html).show();
     $empty.hide();
+    // After an edit the reload comes back to the edited activity, with its Sub Group heading in view (user 2026-12-31).
+    if (window._erFocusWan) {
+      var _fw = window._erFocusWan; window._erFocusWan = null;
+      var _row = $sheet.find('tr.er-act-row[data-wanid="' + _fw + '"]').first();
+      if (_row.length) {
+        var _head = _row.prevAll('tr.er-sub-row, tr.er-iow-row').first();
+        (_head.length ? _head[0] : _row[0]).scrollIntoView({ block: 'start' });
+        _row.children('td').css('background', '#fff3c4');
+        setTimeout(function(){ _row.children('td').css('background', ''); }, 2500);
+      }
+    }
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -886,6 +897,7 @@
     // Quoted rate: same store as the Project Cost popup's Qtd Rate (cf_dashboard_targets
     // qtd_rate_<wan_id>); Revenue = Qty x Qtd Rate, Margin = Revenue - Cost on reload.
     if ($td.hasClass('er-qtd-cell') || $td.hasClass('er-rev-cell')) {
+      window._erFocusWan = wanId;
       var isRev = $td.hasClass('er-rev-cell');
       $td.html('<input type="number" step="0.01" min="0" value="' + esc(value.replace(/,/g, '')) + '">');
       var $q = $td.find('input').focus().select(), done = false;
@@ -913,6 +925,7 @@
       return;
     }
     var isQty = $td.hasClass('er-qty-cell');
+    window._erFocusWan = wanId;
     $td.html('<input type="' + (isQty ? 'number' : 'text') + '" ' + (isQty ? 'step="0.01" min="0"' : '') + ' value="' + esc(value) + '">');
     var $input = $td.find('input').focus().select();
 
