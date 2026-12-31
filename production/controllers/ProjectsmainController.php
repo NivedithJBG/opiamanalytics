@@ -6892,6 +6892,26 @@ class ProjectsmainController extends Controller
         Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
         $pid = $this->_cfPid();
         if (!$pid) return ['error' => 'Yes', 'errortext' => 'No project selected.'];
+        // kind=all (universal Notes button): Gantt and Estimate notes together, each tagged k.
+        if (($_POST['kind'] ?? '') === 'all') {
+            $all = [];
+            foreach (['gantt', 'estimate'] as $k) {
+                $_POST['kind'] = $k; self::_gnEnsure();
+                foreach (Yii::$app->db->createCommand(
+                    "SELECT id, note_text AS text, created_at, images, files FROM " . self::_gnTable() . "
+                     WHERE project_id = :p AND user_id = :u AND done = 0",
+                    [':p' => $pid, ':u' => (int)Yii::$app->user->Id])->queryAll() as $r) {
+                    $r['k'] = $k;
+                    $r['imgs'] = array_map(function ($n, $u) { return ['n' => $n, 'u' => $u]; }, self::gnImgList($r['images']), self::gnImgUrls($r['images']));
+                    $r['files'] = self::gnFileList($r['files']); unset($r['images']);
+                    $all[] = $r;
+                }
+            }
+            $_POST['kind'] = 'all';
+            usort($all, function ($a, $b) { return strcmp((string)$b['created_at'], (string)$a['created_at']); });
+            $pname = (string)Yii::$app->db->createCommand("SELECT Name FROM projects WHERE Project_Id = :p", [':p' => $pid])->queryScalar();
+            return ['error' => 'No', 'notes' => $all, 'project' => $pname];
+        }
         self::_gnEnsure();
         $rows = Yii::$app->db->createCommand(
             "SELECT id, note_text AS text, created_at, images, files FROM " . self::_gnTable() . "

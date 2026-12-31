@@ -106,7 +106,7 @@ $subDomain = array_shift(($HTTP_HOST));
     <!-- <link href="<//?php echo Yii::$app->request->baseUrl; ?>/cssnew/style.css?v=1.18" rel="stylesheet"> -->
     <link href="<?php echo Yii::$app->request->baseUrl; ?>/cssnew/developer.css?v=1.18" rel="stylesheet">
   <!--   <link href="<//?php echo Yii::$app->request->baseUrl; ?>/cssnew/developer1.css" rel="stylesheet"> -->
-    <link href="<?php echo Yii::$app->request->baseUrl; ?>/cssnew/developer2.css?v=20261105a" rel="stylesheet">
+    <link href="<?php echo Yii::$app->request->baseUrl; ?>/cssnew/developer2.css?v=20261223a" rel="stylesheet">
     <link href="<?php echo Yii::$app->request->baseUrl; ?>/cssnew/developer3.css" rel="stylesheet">
 
     <link href="<?php echo Yii::$app->request->baseUrl; ?>/cssnew/developer4.css" rel="stylesheet">
@@ -2091,7 +2091,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
     /* Every popup window open on screen (user 2026-12-21): its title, the text it shows (tables, labels,
        averages) and the figures of its charts (svg[data-cbchart]). Topmost window first. */
     function cbOpenWindows(){
-        var skip = { 'cb-win':1, 'cb-btn':1, 'nt-btn':1, 'wa-btn':1 }, wins = [];
+        var skip = { 'cb-win':1, 'cb-btn':1, 'nt-btn':1, 'gnu-btn':1, 'wa-btn':1 }, wins = [];
         Array.prototype.forEach.call(document.body.querySelectorAll('body > *, body > * > *'), function(el){
             if (skip[el.id] || el.closest('#cb-win')) return;
             var cs = window.getComputedStyle(el);
@@ -2676,6 +2676,12 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
 .nt-appr{background:#1a0a2e;color:#fff;border:none;border-radius:10px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer}
 #nt-rs{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#8a94a6 50%,#8a94a6 60%,transparent 60%,transparent 72%,#8a94a6 72%,#8a94a6 82%,transparent 82%)}
 @media(max-width:600px){#nt-btn{width:42px;height:42px;bottom:30px;right:132px}}
+/* Notes button (user 2026-12-31): one Notes icon beside the bell on every screen, showing all notes. */
+#gnu-btn{position:fixed;bottom:34px;right:196px;z-index:100000;width:44px;height:44px;border-radius:50%;background:#8a94a6;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s;padding:0}
+#gnu-btn:hover{background:#6f7a8e}
+#gnu-btn.gnu-has{background:#0f5c52}
+#gnu-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#fff;color:#0f5c52;font:700 11px/18px Nunito,Arial,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);display:none}
+@media(max-width:600px){#gnu-btn{width:42px;height:42px;bottom:30px;right:184px}}
 /* WhatsApp button, left of the bell: opens WhatsApp (app on phone/iPad, WhatsApp Web on a PC) to pick a contact */
 #wa-btn{position:fixed;bottom:24px;right:132px;z-index:100000;width:44px;height:44px;border-radius:50%;background:#25d366;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;padding:0;text-decoration:none}
 #wa-btn:hover{background:#1ebe5b}
@@ -2698,6 +2704,7 @@ document.addEventListener('click', function(e){
 });
 </script>
 <a id="wa-btn" href="https://web.whatsapp.com/" title="WhatsApp"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.91A9.85 9.85 0 0 0 12.04 2zm0 18.15h-.01a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.22 8.22 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24a8.2 8.2 0 0 1 8.24 8.25c0 4.54-3.7 8.23-8.24 8.23zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.16.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-1.99-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.12-.15.16-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.86.85-.86 2.07 0 1.22.89 2.4 1.01 2.56.12.17 1.75 2.67 4.24 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.22-.16-.47-.28z"/></svg></a>
+<button type="button" id="gnu-btn" title="Notes"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm10 1.5V8h3.5zM7 11v1.6h10V11zm0 3.4V16h10v-1.6zm0 3.4v1.6h7v-1.6z"/></svg><span id="gnu-badge"></span></button>
 <button type="button" id="nt-btn" title="Notifications"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg><span id="nt-badge"></span></button>
 <div id="nt-win">
   <div id="nt-hdr"><span>Notifications</span><span style="display:flex;align-items:center;gap:10px;"><button type="button" id="nt-push-icon" title="Turn on notifications for this device" style="display:none;background:none;border:1px solid rgba(255,255,255,.5);border-radius:12px;color:#fff;font-size:11px;cursor:pointer;padding:1px 8px;line-height:16px;">&#128276;+</button><button type="button" id="nt-close" title="Close">&times;</button></span></div>
@@ -6379,7 +6386,6 @@ window.loadIowGroupOptions = function(selectEl, cb){
   <div id="gantt-win-body">
     <div id="gantt-win-loading">Loading Gantt chart&hellip;</div>
   </div>
-  <button type="button" id="gn-btn" class="gn-fab" title="Notes">&#128221;</button>
 </div>
 
 <script>
@@ -6460,6 +6466,21 @@ $(document).on('click', '#gantt-win-min', function(e){
      notes. Each note is a strip; the tick removes it. -->
 <div id="gn-win" class="gn-win">
   <div class="gn-hdr"><span>Notes</span><span class="gn-hdr-r"><button type="button" class="gn-sendall" title="Send all notes to my phone">&#128276; Send all</button><button type="button" class="gn-close" title="Close">&times;</button></span></div>
+  <div class="gn-form">
+    <textarea class="gn-text" rows="2" placeholder="Write a note&hellip;"></textarea>
+    <div class="gn-form-btns">
+      <button type="button" class="gn-pic" title="Add pictures from the gallery or camera">&#128247; Photo</button>
+      <button type="button" class="gn-pic gn-att" title="Attach files: PDF, Word, Excel, PowerPoint, CSV, text, ZIP, drawings">&#128206; File</button>
+      <button type="button" class="gn-add">Add</button>
+    </div>
+    <input type="file" class="gn-file" accept="image/*" multiple hidden>
+    <input type="file" class="gn-file gn-afile" accept=".pdf,.doc,.docx,.xls,.xlsx,.xlsm,.ppt,.pptx,.csv,.txt,.zip,.rar,.7z,.dwg,.dxf" multiple hidden>
+  </div>
+  <div class="gn-pend"></div>
+  <div class="gn-list"></div>
+</div>
+<div id="gnu-win" class="gn-win">
+  <div class="gn-hdr"><span>Notes &mdash; <span class="gnu-proj"></span></span><span class="gn-hdr-r"><button type="button" class="gn-close" title="Close">&times;</button></span></div>
   <div class="gn-form">
     <textarea class="gn-text" rows="2" placeholder="Write a note&hellip;"></textarea>
     <div class="gn-form-btns">
@@ -6589,7 +6610,7 @@ function gnSetup(cfg){
     post('ganttnotes', {}, { success:function(d){
       var n = (d && d.notes) || [];
       $list.html(n.length ? n.map(function(x){
-        return '<div class="gn-strip" data-id="' + x.id + '"><div class="gn-strip-text"><span class="gn-t">' + esc(x.text) + '</span>'
+        return '<div class="gn-strip" data-id="' + x.id + '"' + (x.k ? ' data-k="' + esc(x.k) + '"' : '') + '><div class="gn-strip-text">' + (x.k ? '<span style="display:inline-block;font-size:10px;font-weight:700;color:#fff;background:' + (x.k === 'estimate' ? '#3d6a8f' : '#5c3d8f') + ';border-radius:3px;padding:0 5px;margin-right:6px;vertical-align:1px;">' + (x.k === 'estimate' ? 'Estimate' : 'Gantt') + '</span>' : '') + '<span class="gn-t">' + esc(x.text) + '</span>'
           + ((x.imgs || []).length ? '<div class="gn-imgs">' + x.imgs.map(function(p, k){ return '<div class="gn-th" data-n="' + esc(p.n) + '"><img src="' + esc(p.u) + '" data-k="' + k + '" alt=""></div>'; }).join('') + '</div>' : '')
           + ((x.files || []).length ? '<div class="gn-files">' + x.files.map(function(f){ return chip(f.name, f.s, f.u).replace('<a class="gn-chip"', '<a class="gn-chip" data-p="' + esc(f.p) + '" data-s="' + f.s + '"'); }).join('') + '</div>' : '')
           + '<span class="gn-strip-date">' + esc((x.created_at || '').slice(0, 16)) + '</span></div>'
@@ -6598,6 +6619,7 @@ function gnSetup(cfg){
           + '<button type="button" class="gn-tick gn-edit" title="Edit">&#9998;</button>'
           + '<button type="button" class="gn-tick gn-done" title="Done">&#10003;</button></div>';
       }).join('') : EMPTY);
+      if (cfg.onLoad) cfg.onLoad(n.length);
     } });
   }
   // The note box grows with the text, so the whole note is visible while typing.
@@ -6667,7 +6689,7 @@ function gnSetup(cfg){
     gnLightbox(all, +$(this).data('k'));
   });
   // Keep Notes above its owner window (which raises itself on tap, e.g. on iPad).
-  function toTop(){ var g = document.getElementById(cfg.owner); var z = g ? (parseInt(window.getComputedStyle(g).zIndex, 10) || 100000) : 100000; win.style.zIndex = Math.max(z, 100000) + 50; }
+  function toTop(){ if (cfg.topZ) { win.style.zIndex = cfg.topZ; return; } var g = document.getElementById(cfg.owner); var z = g ? (parseInt(window.getComputedStyle(g).zIndex, 10) || 100000) : 100000; win.style.zIndex = Math.max(z, 100000) + 50; }
   $(document).on('click', '#' + cfg.btn, function(e){ e.stopPropagation(); if (win.classList.contains('gn-open')) { win.classList.remove('gn-open'); return; } toTop(); win.classList.add('gn-open'); load(); $text.focus(); });
   $w.on('mousedown touchstart', toTop);
   $(document).on('mousedown touchstart', '#' + cfg.owner, function(){ if (win.classList.contains('gn-open')) setTimeout(toTop, 0); });
@@ -6678,13 +6700,13 @@ function gnSetup(cfg){
   $w.on('click', '.gn-done', function(){
     var strip = $(this).closest('.gn-strip'), id = strip.data('id');
     strip.fadeOut(200, function(){ strip.remove(); if (!$list.find('.gn-strip').length) $list.html(EMPTY); });
-    post('ganttnotedone', { id:id });
+    post('ganttnotedone', { id:id, kind:strip.data('k') || cfg.kind });
   });
   // Send a note on WhatsApp: opens WhatsApp with the note typed in (the app on a
   // phone/iPad, WhatsApp Web on a PC); the user picks the teammate and sends.
   $w.on('click', '.gn-wa', function(){
     var strip = $(this).closest('.gn-strip');
-    var proj = $.trim($('#' + cfg.projName).text());
+    var proj = $.trim(cfg.projText ? cfg.projText() : $('#' + cfg.projName).text());
     var msg = (proj ? cfg.label + ' - ' + proj + '\n' : '') + strip.find('.gn-t').text()
       + strip.find('.gn-imgs img').map(function(){ return '\n' + this.src; }).get().join('')
       + strip.find('.gn-files a.gn-chip').map(function(){ return '\n' + this.href; }).get().join('');
@@ -6718,7 +6740,7 @@ function gnSetup(cfg){
   // Send a note to the user's own phone as a notification (same format as an action plan).
   $w.on('click', '.gn-push', function(){
     var b = $(this).prop('disabled', true);
-    post('ganttnotesend', { id:b.closest('.gn-strip').data('id') }, {
+    post('ganttnotesend', { id:b.closest('.gn-strip').data('id'), kind:b.closest('.gn-strip').data('k') || cfg.kind }, {
       success:function(d){ b.prop('disabled', false);
         if (!d || d.error !== 'No') { alert((d && d.errortext) || 'Could not send.'); return; }
         $('<div>').text('Sent to your phone.').css({ position:'fixed', left:'50%', top:'30%', transform:'translate(-50%,-50%)', background:'#0f5c52', color:'#fff', padding:'12px 22px', borderRadius:'8px', fontSize:'15px', fontWeight:700, zIndex:300000, boxShadow:'0 8px 24px rgba(0,0,0,.3)' })
@@ -6773,7 +6795,7 @@ function gnSetup(cfg){
     if (!t && !keep.length && !add.length && !keepf.length && !addf.length) return;
     if (keep.length + add.length > 8) { alert('Up to 8 pictures per note.'); return; }
     if (keepf.length + addf.length > 8) { alert('Up to 8 files per note.'); return; }
-    send('ganttnoteedit', { id:strip.data('id'), text:t, keep:JSON.stringify(keep), keepf:JSON.stringify(keepf) }, add, load, $(this), addf);
+    send('ganttnoteedit', { id:strip.data('id'), kind:strip.data('k') || cfg.kind, text:t, keep:JSON.stringify(keep), keepf:JSON.stringify(keepf) }, add, load, $(this), addf);
   });
   // Close with the owner window.
   $(document).on('click', '#' + cfg.ownerClose, function(){ win.classList.remove('gn-open'); });
@@ -6793,6 +6815,22 @@ function gnSetup(cfg){
 }
 gnSetup({ win:'gn-win', btn:'gn-btn', kind:'gantt', owner:'gantt-win', ownerClose:'gantt-win-close', projName:'gantt-win-proj-name', label:'Note' });
 gnSetup({ win:'en-win', btn:'en-btn', kind:'estimate', owner:'estreport-win', ownerClose:'estreport-win-close', projName:'estreport-win-proj-name', label:'Estimate note' });
+// Universal Notes (beside the bell, every screen): the selected project's Gantt and
+// Estimate notes together, each tagged; a note added here is kept as a Gantt note.
+(function(){
+  function projText(){ return $.trim($('#gantt-win-proj-name').text()) || $.trim($('.gnu-proj').first().text()); }
+  gnSetup({ win:'gnu-win', btn:'gnu-btn', kind:'all', owner:'', ownerClose:'', projName:'', label:'Note', topZ:2147470000, projText:projText,
+    onLoad:function(n){ var b = document.getElementById('gnu-badge'); b.textContent = n; b.style.display = n ? 'block' : 'none'; $('#gnu-btn').toggleClass('gnu-has', n > 0); } });
+  function count(){
+    $.ajax({ type:'POST', url:'../projectsmain/ganttnotes', dataType:'json', data:{ kind:'all' }, success:function(d){
+      var n = (d && d.notes) ? d.notes.length : 0, b = document.getElementById('gnu-badge');
+      if (b) { b.textContent = n; b.style.display = n ? 'block' : 'none'; } $('#gnu-btn').toggleClass('gnu-has', n > 0);
+      if (d && d.project) $('.gnu-proj').text(d.project);
+    } });
+  }
+  $(count);
+  setInterval(count, 120000);
+})();
 </script>
 
 <script>
@@ -7542,7 +7580,7 @@ gnSetup({ win:'en-win', btn:'en-btn', kind:'estimate', owner:'estreport-win', ow
      (header, dashboard, round buttons) and backdrops are left alone. ── */
   var _popups = [];               /* every element ever treated as a window */
   function _isBackdrop(el){ return /(^|\s)modal-backdrop(\s|$)/.test(typeof el.className === 'string' ? el.className : '') || /(-bk|backdrop)$/i.test(el.id || ''); }
-  var _skip = { 'win-dock':1, 'cb-btn':1, 'nt-btn':1, 'wa-btn':1 };
+  var _skip = { 'win-dock':1, 'cb-btn':1, 'nt-btn':1, 'gnu-btn':1, 'wa-btn':1 };
   function _shown(el){
     if(!el.getClientRects().length) return false;
     var cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden';
