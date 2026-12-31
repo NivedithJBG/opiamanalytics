@@ -4399,8 +4399,6 @@ document.addEventListener('click', function(e){
         var displayName = $row.data('name');
         if(typeof window.pdocViewFile === 'function'){
             window.pdocViewFile(filename, displayName, CWBS_BOQ_FILE_BASE + filename);
-            cwbsSplitWithBoq();
-            setTimeout(cwbsSplitWithBoq, 120);   // after the viewer finishes opening
         }
     });
     // Two halves of the screen below the toolbar: BOQ viewer left, Create WBS right.
