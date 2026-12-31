@@ -2677,7 +2677,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
 #nt-rs{position:absolute;right:0;bottom:0;width:18px;height:18px;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,transparent 50%,#8a94a6 50%,#8a94a6 60%,transparent 60%,transparent 72%,#8a94a6 72%,#8a94a6 82%,transparent 82%)}
 @media(max-width:600px){#nt-btn{width:42px;height:42px;bottom:30px;right:132px}}
 /* Notes button (user 2026-12-31): one Notes icon beside the bell on every screen, showing all notes. */
-#gnu-btn{position:fixed;bottom:34px;right:196px;z-index:100000;width:44px;height:44px;border-radius:50%;background:#8a94a6;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s;padding:0}
+#gnu-btn{position:fixed;bottom:34px;right:196px;z-index:2147469000;width:44px;height:44px;border-radius:50%;background:#8a94a6;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s;padding:0}
 #gnu-btn:hover{background:#6f7a8e}
 #gnu-btn.gnu-has{background:#0f5c52}
 #gnu-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#fff;color:#0f5c52;font:700 11px/18px Nunito,Arial,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);display:none}
