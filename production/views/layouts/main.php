@@ -526,7 +526,7 @@ $subDomain = array_shift(($HTTP_HOST));
         #pdoc-viewer-popup {
             display:none; flex-direction:column;
             position:fixed;
-            width:680px; height:760px; min-width:320px; min-height:280px;
+            width:calc(100vw - 60px); height:calc(100vh - 60px); min-width:320px; min-height:280px;
             z-index:100100;
             background:#fff; border-radius:10px; overflow:hidden;
             box-shadow:0 12px 48px rgba(0,0,0,0.4);
@@ -4094,7 +4094,7 @@ document.addEventListener('click', function(e){
             // around the page since the PDF is handed off to the browser's
             // own internal viewer inside the iframe, outside our DOM/CSS
             // reach. This is the one lever PHP/CSS has over it.
-            $body.html('<iframe src="'+url+'#toolbar=0&navpanes=0&scrollbar=0" style="width:100%;height:100%;border:none;display:block;"></iframe>');
+            $body.html('<iframe src="'+url+'#toolbar=0&navpanes=0&scrollbar=0&view=FitH" style="width:100%;height:100%;border:none;display:block;"></iframe>');
         } else if(['jpg','jpeg','png','gif','bmp','webp','svg'].indexOf(ext)>=0){
             $body.html('<img src="'+url+'" alt="'+displayName+'" style="max-width:100%;max-height:100%;object-fit:contain;display:block;margin:auto;">');
         } else {
@@ -4127,6 +4127,9 @@ document.addEventListener('click', function(e){
         } else {
             $vp.addClass('pdoc-open');
         }
+        // Opens large every time (user 2026-12-31): nearly the full screen, centred, so the file reads easily.
+        (function(){ var ww = $(window).width(), wh = $(window).height(), w = Math.min(1500, ww - 60), h = wh - 60;
+          $vp.css({ width:w, height:h, left:Math.max(0, (ww - w) / 2), top:30, right:'auto', bottom:'auto', transform:'none' }); })();
     }
 
     var PDOC_UPLOAD_URL = '<?php echo \yii\helpers\Url::to(["/projects/pdocupload"]); ?>';
