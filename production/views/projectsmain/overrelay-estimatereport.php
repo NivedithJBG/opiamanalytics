@@ -805,7 +805,12 @@
       var _subName = {}, _subTot = {};
       (sec.subgroups || []).forEach(function(sg){ _subName[sg.id] = sg.name; _subTot[sg.id] = sg; });
       var _curSub = 0, _shownSubs = {};
+      // A Sub Group holding every activity of its IOW Group has no subtotal of its own:
+      // it would only repeat the group subtotal (user 2026-12-31).
+      var _subCnt = {}, _nItems = (sec.items || []).length;
+      (sec.items || []).forEach(function(it){ var k = it.subgroup_id || 0; _subCnt[k] = (_subCnt[k] || 0) + 1; });
       var _subTotalRow = function(sid){
+        if (_subCnt[sid] === _nItems) return '';
         var sg = _subTot[sid];
         return '<tr class="er-subtotal-row er-sub-subtotal">'
           + '<td colspan="5" style="text-align:right;">Subtotal — ' + esc(sg.name) + '</td>'
