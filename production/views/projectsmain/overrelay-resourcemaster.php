@@ -132,7 +132,8 @@ $resourceGroups = ResourceGroup::find()->where(['status' => 0])->orderBy(['RG_so
     <select id="searchresourcegroup" style="display:none;margin-left:4px;width:160px;border-radius:20px;height:32px;border:1px solid #b2dfdb;padding:0 10px;font-size:13px;">
       <option value="0">All Groups</option>
     </select>
-    <button id="rl-resource-search-btn" style="display:none;height:32px;padding:0 12px;border-radius:20px;background:#00796b;color:#fff;border:none;cursor:pointer;font-size:13px;"><span class="icon-search5"></span></button>
+    <input type="text" id="rl-res-search" placeholder="&#128269; Search resources&hellip;" autocomplete="off" style="display:none;margin-left:8px;width:280px;border-radius:20px;height:32px;border:1px solid #b2dfdb;padding:0 14px;font-size:13px;">
+    <button id="rl-resource-search-btn" style="display:none !important;height:32px;padding:0 12px;border-radius:20px;background:#00796b;color:#fff;border:none;cursor:pointer;font-size:13px;"><span class="icon-search5"></span></button>
   </div>
 
   <div id="reslib-body">
@@ -460,11 +461,16 @@ $resourceGroups = ResourceGroup::find()->where(['status' => 0])->orderBy(['RG_so
 
   document.getElementById('rl-list-btn').addEventListener('click', function(e){
     e.preventDefault();
-    $('#searchresourcetype').show();
-    $('#searchresourcegroup').show();
-    $('#rl-resource-search-btn').show();
+    $('#rl-res-search').show().focus();
     setTimeout(function(){ $('#listresource').trigger('click'); }, 100);
   });
+  // Typing in the search box filters the list by resource name (as you type).
+  var _rlSearchT = null;
+  $(document).on('input', '#rl-res-search', function(){
+    clearTimeout(_rlSearchT);
+    _rlSearchT = setTimeout(function(){ $('#listresource').trigger('click'); }, 300);
+  });
+  $(document).on('keydown', '#rl-res-search', function(e){ if (e.which === 13) { e.preventDefault(); clearTimeout(_rlSearchT); $('#listresource').trigger('click'); } });
   $(document).on('click','#rl-resource-search-btn', function(){
     setTimeout(function(){ $('#listresource').trigger('click'); }, 100);
   });
@@ -725,8 +731,9 @@ $resourceGroups = ResourceGroup::find()->where(['status' => 0])->orderBy(['RG_so
       $('.preloader-resource').show();
       $.ajax({ type:'POST', url:'../resources/search', dataType:'json',
         data:{
-          restypeid:  $('#searchresourcetype').val() || 0,
-          resgroupid: $('#searchresourcegroup').val() || 0
+          restypeid:  0,
+          resgroupid: 0,
+          resourcename: $.trim($('#rl-res-search').val() || '')
         },
         success:function(d){
           $('.preloader-resource').hide();
