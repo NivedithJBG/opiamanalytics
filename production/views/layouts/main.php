@@ -2652,11 +2652,11 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
      tab has been opened (remembered in this browser). Other code can add an item
      with window.cfNotify('messages' | 'alerts' | 'action_plans', title, text). -->
 <style>
-#nt-btn{position:fixed;bottom:34px;right:140px;z-index:100000;width:44px;height:44px;border-radius:50%;background:#8a94a6;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
+#nt-btn{position:fixed;bottom:34px;right:140px;z-index:2147469000;width:44px;height:44px;border-radius:50%;background:#8a94a6;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
 #nt-btn.nt-alert{background:#d84a30}
 #nt-btn.nt-msg{background:#1565c0}
 #nt-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#fff;color:#d84a30;font:700 11px/18px Nunito,Arial,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);display:none}
-#nt-win{position:fixed;right:24px;bottom:80px;width:600px;height:520px;min-width:280px;min-height:220px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);z-index:100600;background:#f0f2f7;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.45);display:none;flex-direction:column;overflow:hidden;font-family:Nunito,Arial,sans-serif}
+#nt-win{position:fixed;right:24px;bottom:80px;width:600px;height:520px;min-width:280px;min-height:220px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);z-index:2147470000;background:#f0f2f7;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.45);display:none;flex-direction:column;overflow:hidden;font-family:Nunito,Arial,sans-serif}
 #nt-hdr{flex:none;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,#37475a,#26313f);color:#fff;padding:8px 12px;cursor:move;user-select:none;touch-action:none;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
 #nt-close{background:none;border:none;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:0 2px}
 #nt-tabs{flex:none;display:flex;background:#fff;border-bottom:1px solid #c8d0e0}
