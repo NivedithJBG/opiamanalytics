@@ -2655,6 +2655,8 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
 #nt-btn{position:fixed;bottom:42px;right:128px;z-index:2147469000;width:28px;height:28px;border-radius:50%;background:#5c3d8f;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
 #nt-btn.nt-alert{background:#d84a30}
 #nt-btn.nt-msg{background:#1565c0}
+#nt-btn,#gnu-btn{padding:0 !important;box-sizing:border-box !important;line-height:0;width:28px !important;height:28px !important;min-width:28px !important;min-height:28px !important;max-width:28px;max-height:28px;margin:0 !important;border:none !important}
+#nt-btn svg,#gnu-btn svg{flex:none;display:block;width:13px !important;height:13px !important}
 #nt-badge{position:absolute;top:-6px;right:-6px;min-width:14px;height:14px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:#fff;color:#d84a30;font:700 9px/14px Nunito,Arial,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);display:none}
 #nt-win{position:fixed;right:24px;bottom:80px;width:600px;height:520px;min-width:280px;min-height:220px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);z-index:2147470000;background:#f0f2f7;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.45);display:none;flex-direction:column;overflow:hidden;font-family:Nunito,Arial,sans-serif}
 #nt-hdr{flex:none;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,#37475a,#26313f);color:#fff;padding:8px 12px;cursor:move;user-select:none;touch-action:none;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
