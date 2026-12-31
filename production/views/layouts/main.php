@@ -6693,7 +6693,7 @@ function gnSetup(cfg){
   function toTop(){ if (cfg.topZ) { win.style.zIndex = cfg.topZ; return; } var g = document.getElementById(cfg.owner); var z = g ? (parseInt(window.getComputedStyle(g).zIndex, 10) || 100000) : 100000; win.style.zIndex = Math.max(z, 100000) + 50; }
   $(document).on('click', '#' + cfg.btn, function(e){ e.stopPropagation(); if (win.classList.contains('gn-open')) { win.classList.remove('gn-open'); return; } toTop(); win.classList.add('gn-open'); load(); $text.focus(); });
   $w.on('mousedown touchstart', toTop);
-  $(document).on('mousedown touchstart', '#' + cfg.owner, function(){ if (win.classList.contains('gn-open')) setTimeout(toTop, 0); });
+  if (cfg.owner) $(document).on('mousedown touchstart', '#' + cfg.owner, function(){ if (win.classList.contains('gn-open')) setTimeout(toTop, 0); });
   $w.on('click', '.gn-close', function(){ win.classList.remove('gn-open'); });
   $add.on('click', add);
   $text.on('input', fit);
@@ -6799,7 +6799,7 @@ function gnSetup(cfg){
     send('ganttnoteedit', { id:strip.data('id'), kind:strip.data('k') || cfg.kind, text:t, keep:JSON.stringify(keep), keepf:JSON.stringify(keepf) }, add, load, $(this), addf);
   });
   // Close with the owner window.
-  $(document).on('click', '#' + cfg.ownerClose, function(){ win.classList.remove('gn-open'); });
+  if (cfg.ownerClose) $(document).on('click', '#' + cfg.ownerClose, function(){ win.classList.remove('gn-open'); });
   // Drag by the header (mouse and touch).
   var drag = null;
   window.bindDragTouch(hdr, 'mousedown', function(e){
