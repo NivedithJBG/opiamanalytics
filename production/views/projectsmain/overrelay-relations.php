@@ -849,7 +849,8 @@
       });
     } else if(pTarget.actId !== undefined){
       $rows = $all.filter(function(){
-        return String($(this).data('precact')) === String(pTarget.actId);
+        return String($(this).data('precact')) === String(pTarget.actId)
+            || String($(this).data('depact'))  === String(pTarget.actId);
       });
     } else {
       _relReveal();
@@ -938,12 +939,23 @@
       // blank row isn't buried in the full unfiltered list. The "Show
       // all relationships" link (added once, same as _jumpToEdit's)
       // brings them back on demand.
+      // Show BOTH directions for this activity (user 2026-12-31): links coming
+      // in (it is the dependent) and links going out (it is the precedent),
+      // each under its own heading.
       var $existing = $table.find('tbody tr[data-id]');
-      $existing.filter(function(){ return String($(this).data('precact')) !== String(actId); }).hide();
+      var $in  = $existing.filter(function(){ return String($(this).data('depact'))  === String(actId); });
+      var $out = $existing.filter(function(){ return String($(this).data('precact')) === String(actId); });
+      $existing.hide(); $in.show(); $out.show();
       $table.find('tbody tr td[colspan]').closest('tr').remove();
-      $table.find('tbody .rl2-gap-row').remove();
-      $table.find('tbody').prepend($row);
-      if($existing.filter(function(){ return this.style.display !== 'none'; }).length) $row.after('<tr class="rl2-gap-row"><td colspan="7" style="height:18px;padding:0;border:none;background:linear-gradient(#fff 8px,#5c3d8f 8px,#5c3d8f 10px,#fff 10px);"></td></tr>');
+      $table.find('tbody .rl2-gap-row, tbody .rl2-sec-row').remove();
+      function secRow(t, n){ return $('<tr class="rl2-sec-row"><td colspan="7" style="background:#ede7f6;color:#4a2f7a;font-weight:600;font-size:13px;padding:6px 10px;border-top:2px solid #5c3d8f;">' + t + ' (' + n + ')' + (n ? '' : ' <span style="font-weight:400;color:#888;">&mdash; none</span>') + '</td></tr>'); }
+      var $tb = $table.find('tbody');
+      $tb.prepend($row);
+      var $hIn = secRow('&#8601; Coming in &mdash; activities this one depends on', $in.length);
+      var $hOut = secRow('&#8599; Going out &mdash; activities that depend on this one', $out.length);
+      $row.after($hIn); $hIn.after($in);
+      $in.last().length ? $in.last().after($hOut) : $hIn.after($hOut);
+      $hOut.after($out);
       _relReveal();
       $row[0].scrollIntoView({ block: 'center' });
 
@@ -953,6 +965,7 @@
           .on('click', 'a', function(e){
             e.preventDefault();
             $existing.show();
+            $table.find('tbody .rl2-sec-row').remove();
             $('#rel-live-showall').remove();
           });
       }
