@@ -2652,7 +2652,7 @@ body.cb-ask-app #cb-hdr{cursor:default !important;border-radius:0 !important}
      tab has been opened (remembered in this browser). Other code can add an item
      with window.cfNotify('messages' | 'alerts' | 'action_plans', title, text). -->
 <style>
-#nt-btn{position:fixed;bottom:42px;right:128px;z-index:2147469000;width:28px;height:28px;border-radius:50%;background:#5c3d8f;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
+#nt-btn{position:fixed;bottom:42px;right:128px;z-index:2147469000;width:28px;height:28px;border-radius:50%;background:#ff4500;color:#fff;border:none;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
 #nt-btn.nt-alert{background:#d84a30}
 #nt-btn.nt-msg{background:#1565c0}
 #nt-btn,#gnu-btn{padding:0 !important;box-sizing:border-box !important;line-height:0;width:28px !important;height:28px !important;min-width:28px !important;min-height:28px !important;max-width:28px;max-height:28px;margin:0 !important;border:none !important}
