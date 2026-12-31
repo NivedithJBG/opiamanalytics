@@ -496,7 +496,7 @@ $subDomain = array_shift(($HTTP_HOST));
         #pdoc-viewer-popup {
             display:none; flex-direction:column;
             position:fixed;
-            width:calc(100vw - 60px); height:calc(100vh - 60px); min-width:320px; min-height:280px;
+            width:70vw; height:85vh; min-width:320px; min-height:280px;
             z-index:100100;
             background:#fff; border-radius:10px; overflow:hidden;
             box-shadow:0 12px 48px rgba(0,0,0,0.4);
@@ -3082,8 +3082,8 @@ if($action=='login')
             $vp.addClass('pdoc-open');
         }
         // Opens large every time (user 2026-12-31): nearly the full screen, centred, so the file reads easily.
-        (function(){ var ww = $(window).width(), wh = $(window).height(), w = Math.min(1500, ww - 60), h = wh - 60;
-          $vp.css({ width:w, height:h, left:Math.max(0, (ww - w) / 2), top:30, right:'auto', bottom:'auto', transform:'none' }); })();
+        (function(){ var ww = $(window).width(), wh = $(window).height(), w = Math.round(ww * 0.70), h = Math.round(wh * 0.85);
+          $vp.css({ width:w, height:h, left:Math.max(0, (ww - w) / 2), top:Math.max(10, (wh - h) / 2), right:'auto', bottom:'auto', transform:'none' }); })();
     }
 
     var PDOC_UPLOAD_URL = '<?php echo \yii\helpers\Url::to(["/projects/pdocupload"]); ?>';
