@@ -918,8 +918,14 @@ $(document).on('change', '#estworktypelistss1', function(){
 // It keeps copying unless the task box was changed by hand to something else; an empty
 // task box (new window, after a save) always takes the activity's value again.
 function alTaskSync(){
-    if (window._alEditMode || $('#editingActivityId').val()) return;   // editing an existing activity: leave its tasks alone
     var $p = $('#alAddActivityPopup');
+    if (window._alEditMode || $('#editingActivityId').val()) {
+        // Editing an existing activity: a single task's name follows the activity name (user 2027-01-01); other fields are left alone.
+        var $tn = $p.find('.task-name');
+        var an = ($p.find('#estactivityname1').val() || '').trim();
+        if ($tn.length === 1 && an) $tn.val(an);
+        return;
+    }
     [['#estactivityname1', '.task-name'], ['#estactivityunit1', '.task-unit']].forEach(function(m){
         var src = $p.find(m[0]), t = $p.find(m[1]).first();
         if (!src.length || !t.length) return;

@@ -21461,6 +21461,11 @@ public function actionActivitymusterprocess()
         //echo $sql;exit;
         $command=$connection->createCommand($sql);
         $dataReader=$command->query();
+        // A single-task activity: the task name follows the activity name (user 2027-01-01).
+        $aid = (int)$_POST['activityid'];
+        if (trim((string)$_POST['activityname']) !== '' && (int)$connection->createCommand("SELECT COUNT(*) FROM activity_tasks WHERE activity_id = :a", [':a' => $aid])->queryScalar() === 1) {
+            $connection->createCommand("UPDATE activity_tasks SET task_name = :n WHERE activity_id = :a", [':n' => trim($_POST['activityname']), ':a' => $aid])->execute();
+        }
         $arr=array('error'=>'No','Id'=>$_POST['activityid'],'activityname'=>$_POST['activityname']);
         return json_encode($arr);
     }
@@ -21493,6 +21498,11 @@ public function actionActivitymusterprocess()
             'activity_unit' => $_POST['estactivityunit'][0],
             'working_hours' => $workingHours,
         ], 'activity_id = ' . $activityId)->execute();
+        // A single-task activity: the task name follows the activity name (user 2027-01-01).
+        if (!empty($_POST['task_name']) && is_array($_POST['task_name'])) {
+            $filled = array_keys(array_filter($_POST['task_name'], function($n){ return trim((string)$n) !== ''; }));
+            if (count($filled) === 1 && trim((string)($_POST['estactivityname'][0] ?? '')) !== '') $_POST['task_name'][$filled[0]] = trim($_POST['estactivityname'][0]);
+        }
         $submittedIds = [];
         $prodChanged = [];   // library task id => new productivity
         if (!empty($_POST['task_name'])) {

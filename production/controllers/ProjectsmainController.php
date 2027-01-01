@@ -671,6 +671,9 @@ class ProjectsmainController extends Controller
         if (!$saId) return ['error' => 'No sa_id'];
         if (!$qty)  return ['error' => 'Qty is required'];
         if ($name === '') return ['error' => 'Activity name is required'];
+        // A single-task activity: the task name follows the activity name (user 2027-01-01).
+        $filled = array_keys(array_filter($tasks, function($t){ return trim($t['name'] ?? '') !== ''; }));
+        if (count($filled) === 1) $tasks[$filled[0]]['name'] = $name;
 
         // Ownership check — the row must belong to the current project.
         $sa = $db->createCommand(
