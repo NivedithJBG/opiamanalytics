@@ -1938,7 +1938,7 @@ if($action=='login')
 <!-- ── Chatbot ─────────────────────────────────────────────────────────── -->
 <style>
 /* FAB button */
-#cb-btn{position:fixed;bottom:24px;right:24px;z-index:100000;width:190px;height:44px;border-radius:22px;padding:0 16px;white-space:nowrap;font-family:Arial,sans-serif;font-weight:600;background:#1a2540;color:#fff;border:none;font-size:14px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
+#cb-btn{position:fixed;bottom:24px;right:24px;z-index:2147469000;width:190px;height:44px;border-radius:22px;padding:0 16px;white-space:nowrap;font-family:Arial,sans-serif;font-weight:600;background:#1a2540;color:#fff;border:none;font-size:14px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;transition:background .2s}
 #cb-btn:hover{background:#2d3f6e}
 #cb-btn.cb-eng{width:auto;height:auto;padding:0;border-radius:0;background:transparent;border:none;box-shadow:none;flex-direction:column;align-items:center;gap:4px;bottom:12px;right:14px;overflow:visible}
 #cb-btn.cb-eng:hover{background:transparent}
