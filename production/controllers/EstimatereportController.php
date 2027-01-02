@@ -168,7 +168,7 @@ class EstimatereportController extends Controller
             // qty either) use wan_id instead — same actionCostdashboardactivity
             // call, matching the fallback path the Manage Cost popup already
             // uses for these ("Cost Per Day" dial).
-            $workDoneQty = 0.0; $eAmount = 0.0; $aAmount = 0.0; $actualRate = $rate;
+            $workDoneQty = 0.0; $eAmount = 0.0; $aAmount = 0.0; $actualRate = $rate; $ucRan = false;
             $resources = [];
             // Estimate-only activities (Project Overhead etc. — no
             // scheduleactivities row) are identified specifically by
@@ -182,7 +182,7 @@ class EstimatereportController extends Controller
                 $_POST = $r['sched_id'] ? ['actid' => (int)$r['sched_id']] : ['wan_id' => (int)$r['activity_row_id']];
                 $cd = json_decode($costCtrl->actionCostdashboardactivity(), true) ?: [];
                 $workDoneQty = (float)($cd['last_report_qty'] ?? 0);
-                $estUCTotal = 0.0; $actUCTotal = 0.0; $hasActual = false;
+                $estUCTotal = 0.0; $actUCTotal = 0.0; $hasActual = false; $ucRan = true;
                 foreach (($cd['items'] ?? []) as $it) {
                     $estUC  = (float)($it['rate'] ?? 0);
                     $plannedCons = (float)($it['planned_consumption'] ?? 0);
@@ -256,6 +256,8 @@ class EstimatereportController extends Controller
                 'e_amount'        => $eAmount,
                 'a_amount'        => $aAmount,
                 'actual_rate'     => $actualRate,
+                'est_uc'          => $ucRan ? $estUCTotal : $rate,   // estimated unit cost (resources), for the over-estimate check
+                'has_actual'      => $ucRan && $hasActual,
                 'qtd_rate'        => $qRate,
                 'revenue'         => $revenue,
                 'margin'          => $revenue - $amount,

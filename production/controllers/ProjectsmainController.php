@@ -7416,8 +7416,9 @@ class ProjectsmainController extends Controller
         foreach ($ohRows as $o) {
             $rate = (float)$o['rate']; $qty = (float)$o['quantity'];
             $perDay = in_array(strtolower(trim((string)$o['unit'])), ['day', 'days', 'dys', 'dy'], true);
-            // Planned overhead days = project card duration (user 2026-12-13), spread evenly over the schedule.
-            if ($perDay && $cardDays > 0) { $qty = (float)$cardDays; $perDay = false; }
+            // Planned overhead days = the Gantt's B. Duration (user 2027-01-02; project card without a schedule), spread evenly.
+            if (!isset($ohBDays)) { $gsO = self::cfGanttSpan($pid); $ohBDays = $gsO ? $gsO['b_days'] : $cardDays; }
+            if ($perDay && $ohBDays > 0) { $qty = (float)$ohBDays; $perDay = false; }
             for ($k = 1; $k <= $n; $k++) {
                 $bars[$k] += $perDay ? $rate * $cycDays($k) : ($duration > 0 ? $qty * $rate * $cycDays($k) / $duration : 0);
                 $oq = (float)($qtd['qtd_rate_' . $o['wan_id']] ?? 0);
@@ -7544,6 +7545,24 @@ class ProjectsmainController extends Controller
             'proj_end_date' => $endDay,
             'actual_start'  => $actualStart ? substr($actualStart, 0, 10) : '',
         ];
+    }
+
+    // Project Cost cycle popup (user 2027-01-02): each activity's Actual Rate and estimated unit
+    // cost, the same figures as the Project Estimate window, keyed by project activity (wan_id).
+    public function actionCfcycleactuals()
+    {
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $pid = $this->_cfPid();
+        if (!$pid) return ['error' => 'No project selected'];
+        $orig = $_POST; $_POST = ['projectid' => $pid];
+        $est = json_decode((new \app\controllers\EstimatereportController('estimatereport', Yii::$app))->actionGet(), true) ?: [];
+        $_POST = $orig;
+        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+        $out = [];
+        foreach (($est['sections'] ?? []) as $sec) foreach (($sec['items'] ?? []) as $it) {
+            $out[(int)$it['wan_id']] = ['actual_rate' => (float)$it['actual_rate'], 'est_uc' => (float)($it['est_uc'] ?? $it['rate']), 'has_actual' => !empty($it['has_actual'])];
+        }
+        return ['error' => 'No', 'items' => $out];
     }
 
     // Cashflow dashboard, VALUE DRIVERS: Project Cost panel.

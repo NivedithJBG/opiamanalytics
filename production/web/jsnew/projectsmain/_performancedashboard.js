@@ -849,20 +849,27 @@ function _cfShowCostCyclePopup(d){
     var items = d.current_items || [];
     function n2(v){ return (+v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     function esc(s){ return $('<div>').text(s == null ? '' : String(s)).html(); }
-    // Grouped by IOW group (items arrive in the project's group order), each with a subtotal.
-    var total = 0, rows = '', grp = null, sub = 0, no = 0;
+    // Same columns as the Project Estimate, for this cycle (user 2027-01-02). All cells white (no
+    // entry here: the Qtd Rate comes from the Project Estimate). Actual Rate comes from the
+    // estimate's figures (cfcycleactuals, filled in after opening); a row turns orange when its
+    // actual cost in the cycle is above the estimated cost of the work done in the cycle.
+    var total = 0, rows = '', grp = null, sub = 0, subRev = 0, subAny = false, no = 0, totRev = 0, totAny = false;
+    function mg(rv, c){ var m = rv - c; return '<td style="' + (m < 0 ? 'color:#d84a30;' : '') + '">' + n2(m) + '</td>'; }
     function closeGroup(){
         if (grp === null) return;
-        rows += '<tr><td colspan="7" style="text-align:right;font-weight:700;color:#081142;">Subtotal &mdash; ' + esc(grp) + '</td><td style="font-weight:700;color:#081142;">' + n2(sub) + '</td><td></td><td class="cf-rv-sub" data-g="' + (window._cfCostGroups.length - 1) + '" style="font-weight:700;color:#081142;"></td><td></td></tr>';
+        var g = window._cfCostGroups.length - 1;
+        rows += '<tr><td colspan="6" style="text-align:right;font-weight:700;color:#081142;">Subtotal &mdash; ' + esc(grp) + '</td><td style="font-weight:700;color:#081142;">' + n2(sub) + '</td><td></td>'
+            + '<td style="font-weight:700;color:#081142;">' + (subAny ? n2(subRev) : '-') + '</td>' + (subAny ? mg(subRev, sub).replace('<td style="', '<td style="font-weight:700;') : '<td>-</td>')
+            + '<td></td><td></td><td class="cf-ac-sub" data-g="' + g + '" style="font-weight:700;color:#081142;"></td></tr>';
     }
     // Group sections kept for the Activities popup (group heading click).
     window._cfCostGroups = [];
     items.forEach(function(it){
         if (it.group !== grp) {
             closeGroup();
-            grp = it.group; sub = 0;
+            grp = it.group; sub = 0; subRev = 0; subAny = false;
             window._cfCostGroups.push({ iow_name: grp, items: [] });
-            rows += '<tr class="cf-cc-grp" data-grp="' + (window._cfCostGroups.length - 1) + '" style="cursor:pointer;" title="Show the activities and their resource allocation"><td colspan="11" style="text-align:left;font-weight:700;background:#e8ecf3;color:#081142;">' + esc(grp) + '</td></tr>';
+            rows += '<tr class="cf-cc-grp" data-grp="' + (window._cfCostGroups.length - 1) + '" style="cursor:pointer;" title="Show the activities and their resource allocation"><td colspan="13" style="text-align:left;font-weight:700;background:#e8ecf3;color:#081142;">' + esc(grp) + '</td></tr>';
         }
         window._cfCostGroups[window._cfCostGroups.length - 1].items.push({
             wan_id: it.wan_id, sched_id: it.sched_id, lib_activity_id: it.lib_activity_id,
@@ -871,27 +878,35 @@ function _cfShowCostCyclePopup(d){
         no++;
         sub += +it.cost || 0;
         total += +it.cost || 0;
-        rows += '<tr class="cf-cc-row" data-g="' + (window._cfCostGroups.length - 1) + '" data-schedid="' + (+it.sched_id || 0) + '" style="cursor:pointer;" title="Open the Cost Dashboard"><td>' + no + '</td><td class="cf-cc-name" data-wan="' + (+it.wan_id || 0) + '" style="text-align:left;">' + esc(it.name) + '</td><td>' + esc(it.unit) + '</td>'
-            + '<td>' + n2(it.quantity) + '</td><td>' + n2(it.cycle_qty) + '</td><td>' + n2(it.done_cycle) + '</td><td>' + n2(it.rate) + '</td>'
+        var hasQ = it.qtd_rate !== null && it.qtd_rate !== undefined;
+        var rev = hasQ ? (+it.qtd_rate || 0) * (it.bill_qty !== undefined ? +it.bill_qty || 0 : +it.cycle_qty || 0) : 0;
+        if (hasQ) { subRev += rev; totRev += rev; subAny = totAny = true; }
+        rows += '<tr class="cf-cc-row" data-g="' + (window._cfCostGroups.length - 1) + '" data-wan="' + (+it.wan_id || 0) + '" data-done="' + (+it.done_cycle || 0) + '" data-schedid="' + (+it.sched_id || 0) + '" style="cursor:pointer;" title="Open the Cost Dashboard"><td>' + no + '</td><td class="cf-cc-name" data-wan="' + (+it.wan_id || 0) + '" style="text-align:left;cursor:help;">' + esc(it.name) + '</td><td>' + esc(it.unit) + '</td>'
+            + '<td>' + n2(it.quantity) + '</td><td>' + n2(it.cycle_qty) + '</td><td>' + n2(it.rate) + '</td>'
             + '<td style="font-weight:700;">' + n2(it.cost) + '</td>'
-            // Quoted rate: typed here for now (to be filled from the BOQ later).
-            + '<td style="padding:2px 4px;"><input type="text" inputmode="decimal" class="cf-qtd-in" data-wan="' + (+it.wan_id || 0) + '" data-rq="' + (it.bill_qty !== undefined ? +it.bill_qty || 0 : +it.cycle_qty || 0) + '" value="' + (it.qtd_rate === null || it.qtd_rate === undefined ? '' : (+it.qtd_rate).toFixed(2)) + '" placeholder="-" title="Quoted rate (from the BOQ, or type it here and press Enter)" style="width:72px;box-sizing:border-box;text-align:right;border:1px solid #b8c2d3;border-radius:3px;padding:3px 5px;font:inherit;background:#fffbe6;"></td>'
-            + '<td class="cf-rv"></td><td>-</td></tr>';
+            + '<td title="Quoted rate, from the Project Estimate">' + (hasQ ? n2(it.qtd_rate) : '-') + '</td>'
+            + '<td>' + (hasQ ? n2(rev) : '-') + '</td>' + (hasQ ? mg(rev, +it.cost || 0) : '<td>-</td>')
+            + '<td>' + n2(it.done_cycle) + '</td><td class="cf-ar">&hellip;</td><td class="cf-ac">&hellip;</td></tr>';
     });
     closeGroup();
-    if (!items.length) rows = '<tr><td colspan="11" style="text-align:center;color:#666;padding:12px;">' + ((d.cycles || []).length ? 'No activities in the current billing cycle.' : 'Set Project Duration and Billing Cycle to see the cycle.') + '</td></tr>';
+    if (!items.length) rows = '<tr><td colspan="13" style="text-align:center;color:#666;padding:12px;">' + ((d.cycles || []).length ? 'No activities in the current billing cycle.' : 'Set Project Duration and Billing Cycle to see the cycle.') + '</td></tr>';
     var th = 'style="background:#4a4f57;color:#fff;padding:6px 8px;font-weight:700;white-space:nowrap;"';
-    var html = '<div id="cf-costcycle-win" style="position:fixed;z-index:100300;left:50%;top:14vh;transform:translateX(-50%);width:990px;max-width:96vw;max-height:72vh;display:flex;flex-direction:column;background:#fff;border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,.45);font-family:Nunito,Arial,sans-serif;font-size:12px;color:#111;">'
+    var html = '<div id="cf-costcycle-win" style="position:fixed;z-index:100300;left:50%;top:14vh;transform:translateX(-50%);width:1240px;max-width:97vw;max-height:72vh;display:flex;flex-direction:column;background:#fff;border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,.45);font-family:Nunito,Arial,sans-serif;font-size:12px;color:#111;">'
         + '<div id="cf-costcycle-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;background:#1a0a2e;color:#fff;padding:8px 12px;border-radius:6px 6px 0 0;cursor:move;user-select:none;touch-action:none;">'
         // Same label and value as this cycle's bar in the WIP popup (month, lakhs).
         + '<span style="font-weight:700;">PROJECT COST &middot; Cycle ' + (d.current_cycle || '') + (cyc.end_label ? ' (' + esc(cyc.end_label) + ')' : '')
-        + ' &middot; ' + ((+cyc.target || 0) / 100000).toFixed(2) + ' Lakhs' + (cyc.start_date ? ' &middot; ' + esc(_cfDMonY(cyc.start_date)) + ' to ' + esc(_cfDMonY(cyc.end_date)) : cyc.end_date ? ' &middot; ends ' + esc(_cfDMonY(cyc.end_date)) : '') + '</span>'
+        + ' &middot; ' + _cfLCLong((+cyc.target || 0) / 100000) + (cyc.start_date ? ' &middot; ' + esc(_cfDMonY(cyc.start_date)) + ' to ' + esc(_cfDMonY(cyc.end_date)) : cyc.end_date ? ' &middot; ends ' + esc(_cfDMonY(cyc.end_date)) : '') + '</span>'
         + '<button type="button" id="cf-costcycle-close" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer;line-height:1;">&times;</button></div>'
         + '<div style="flex:1;min-height:0;overflow:auto;padding:8px 10px;">'
         + '<table style="width:100%;border-collapse:collapse;text-align:right;">'
-        + '<thead><tr><th ' + th + '>#</th><th style="background:#4a4f57;color:#fff;padding:6px 8px;font-weight:700;text-align:left;">Activity</th><th ' + th + '>Unit</th><th ' + th + ' title="Estimated quantity">E. Quantity</th><th ' + th + ' title="Quantity planned in this cycle">Cycle Qnty</th><th ' + th + ' title="Quantity done in this cycle (progress report)">W.Done Qty</th><th ' + th + '>Rate</th><th ' + th + '>Cost in cycle</th><th ' + th + ' title="Quoted Rate">Qtd Rate</th><th ' + th + ' title="(E. Quantity &minus; Cycle Qnty) &times; Qtd Rate">Revenue/Cycle</th><th ' + th + '>Margin</th></tr></thead>'
+        + '<thead><tr><th ' + th + '>#</th><th style="background:#4a4f57;color:#fff;padding:6px 8px;font-weight:700;text-align:left;">Activity</th><th ' + th + '>Unit</th>'
+        + '<th ' + th + ' title="Estimated quantity (Project Estimate)">Quantity</th><th ' + th + ' title="Quantity planned in this cycle">Cycle Qty</th><th ' + th + '>Rate</th>'
+        + '<th ' + th + '>Cost in cycle</th><th ' + th + ' title="Quoted Rate, from the Project Estimate">Qtd Rate</th><th ' + th + ' title="Quantity in the cycle\'s billing period x Qtd Rate">Revenue in cycle</th><th ' + th + ' title="Revenue in cycle - Cost in cycle">Margin</th>'
+        + '<th ' + th + ' title="Quantity done in this cycle (progress report)">Work Done</th><th ' + th + ' title="Actual rate, as in the Project Estimate">Actual Rate</th><th ' + th + ' title="Work Done x Actual Rate">Actual Cost</th></tr></thead>'
         + '<tbody>' + rows + '</tbody>'
-        + '<tfoot><tr><td colspan="7" style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">Total</td><td style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">' + n2(total) + '</td><td style="border-top:2px solid #4a4f57;"></td><td id="cf-rv-tot" style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;"></td><td style="border-top:2px solid #4a4f57;"></td></tr></tfoot>'
+        + '<tfoot><tr><td colspan="6" style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">Total</td><td style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">' + n2(total) + '</td><td style="border-top:2px solid #4a4f57;"></td>'
+        + '<td style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;">' + (totAny ? n2(totRev) : '-') + '</td><td style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;' + (totAny && totRev - total < 0 ? 'color:#d84a30;' : '') + '">' + (totAny ? n2(totRev - total) : '-') + '</td>'
+        + '<td style="border-top:2px solid #4a4f57;"></td><td style="border-top:2px solid #4a4f57;"></td><td id="cf-ac-tot" style="padding:6px 8px;font-weight:700;border-top:2px solid #4a4f57;"></td></tr></tfoot>'
         + '</table></div>'
         + '<div style="flex:none;padding:4px 12px 8px;color:#5a6e8c;font-size:11px;">Cost in cycle = (Quantity &minus; Quantity done) &times; Rate &times; (remaining activity days in this cycle &divide; remaining activity days).</div>'
         + '</div>';
@@ -899,7 +914,20 @@ function _cfShowCostCyclePopup(d){
     $('#cf-costcycle-win td').css({ padding: '5px 8px', borderBottom: '1px solid #b8c2d3', borderRight: '1px solid #b8c2d3' });
     $('#cf-costcycle-win th').css({ borderRight: '1px solid #6b7280' });
     $('#cf-costcycle-win tr > :last-child').css({ borderRight: 'none' });
-    _cfCostRevenue();
+    $('#cf-costcycle-win').append('<style>#cf-costcycle-win tr.cf-over td{background:#ffd8b0;}</style>');
+    // Actual Rate / Actual Cost from the Project Estimate's figures; orange when over the estimate.
+    $.ajax({ type: 'POST', url: '../projectsmain/cfcycleactuals', dataType: 'json', success: function(r){
+        var map = (r && r.items) || {}, subs = {}, tot = 0;
+        $('#cf-costcycle-win tr.cf-cc-row').each(function(){
+            var m = map[$(this).data('wan')], done = +$(this).data('done') || 0, g = $(this).data('g');
+            var ar = m ? +m.actual_rate || 0 : 0, ac = done * ar;
+            $(this).find('.cf-ar').text(m ? n2(ar) : '-'); $(this).find('.cf-ac').text(n2(ac));
+            subs[g] = (subs[g] || 0) + ac; tot += ac;
+            if (m && done > 0 && m.has_actual && ar > (+m.est_uc || 0) + 0.005) $(this).addClass('cf-over').attr('title', 'Actual cost in this cycle is above the estimated cost of the work done - click to open the Cost Dashboard');
+        });
+        $('#cf-costcycle-win .cf-ac-sub').each(function(){ $(this).text(n2(subs[$(this).data('g')] || 0)); });
+        $('#cf-ac-tot').text(n2(tot));
+    }, error: function(){ $('#cf-costcycle-win .cf-ar, #cf-costcycle-win .cf-ac').text('-'); } });
     // Drag by the header (mouse and touch).
     var win = document.getElementById('cf-costcycle-win'), drag = null;
     function start(x, y){ var r = win.getBoundingClientRect(); win.style.transform = 'none'; win.style.left = r.left + 'px'; win.style.top = r.top + 'px'; drag = { sx: x, sy: y, ox: r.left, oy: r.top }; }
