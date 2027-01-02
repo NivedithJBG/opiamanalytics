@@ -1119,6 +1119,11 @@ function _cfShowResourcesPopup(d){
     $('#cf-rescycle-win th').css({ borderRight: '1px solid #6b7280' });
     $('#cf-rescycle-win tr > :last-child').css({ borderRight: 'none' });
     var win = document.getElementById('cf-rescycle-win'), drag = null;
+    // Width to fit every column (user 2027-01-02): the table's own width + the scroll box's padding
+    // and scrollbar, at most 98% of the screen; kept centred.
+    (function(){ var tb = win.querySelector('table'), sc = tb && tb.parentElement; if (!tb) return;
+        var w = Math.min(Math.ceil(tb.scrollWidth) + 20 + (sc ? sc.offsetWidth - sc.clientWidth : 0) + 4, Math.floor(window.innerWidth * 0.98));
+        win.style.width = w + 'px'; win.style.minWidth = '0'; })();
     if (window._cfResKeep) {   // re-opened after a term was changed: same place, same scroll
         var kp = window._cfResKeep; window._cfResKeep = null;
         win.style.transform = 'none'; win.style.left = kp.l + 'px'; win.style.top = kp.t + 'px';
