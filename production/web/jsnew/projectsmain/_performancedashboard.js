@@ -149,6 +149,11 @@ $(document).on('click', '#cd-c4 .brow[data-aid]', function(){
 // positive magnitudes (dial panels treat everything as absolute value,
 // per earlier explicit request — negative underlying balances should
 // not display a minus sign).
+// A Lakhs figure as text: 100 Lakhs and above is shown in Crores (user 2027-01-02).
+function _cfLC(lakhs, dp){ var v = +lakhs || 0; dp = dp == null ? 2 : dp; return Math.abs(v) >= 99.995 ? (v / 100).toFixed(dp) + ' Cr' : v.toFixed(dp) + ' L'; }
+
+function _cfLCLong(lakhs){ var v = +lakhs || 0; return Math.abs(v) >= 99.995 ? (v / 100).toFixed(2) + ' Crores' : v.toFixed(2) + ' Lakhs'; }
+
 function _cfFmtMoney(rupees){
     var v = Math.abs(+rupees || 0);
     if (v >= 10000000) {
@@ -756,7 +761,7 @@ function _cfResourceBarHtml(est, purch, used, stock){
 // the target value for the rest. Crores.
 // Cumulated cycle-wise up to the current cycle (user 2026-12-20). Lakhs.
 function _cfResourceTotalBar(t, a, n, cyc){
-    var lk = function(v){ return (+v).toFixed(2) + ' L'; };
+    var lk = function(v){ return _cfLC(v); };
     var tc = t / 100000, ac = Math.abs(a - t) < 1000 ? tc : a / 100000, g = ac - tc;
     var upto = cyc ? ' (to cycle ' + cyc + ')' : '';
     return _cfDurationBarHtml(tc, ac, 'Target' + upto + ': ' + lk(tc), 'Actual: ' + lk(ac) + (n ? '' : ' (estimate)'), (g > 0 ? '+' : '') + lk(g === 0 ? 0 : g), lk);
@@ -1706,11 +1711,12 @@ function _cfInvestDialSvg(target, actual, aboveGood, tiMode, maxCrIn){   // tiMo
     // unit the user chose by using this box is never second-guessed.
     var fmt = { unit: 'Lakhs' };
     var divisor = 100;
+    if (Math.abs((actual || 0) * 100) >= 99.995) { fmt = { unit: 'Crores' }; divisor = 1; }   // 100 L and above in Crores (user 2027-01-02)
     var svg = '<svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;overflow:visible;">'
         + arcPath
         + gapPath
         + targetLine
-        + (tiMode && targetCr > 0 ? (function(){ var lr = r + sw / 2 + 6, lx = cx + lr * Math.cos(ta), ly = cy - lr * Math.sin(ta), anc = lx < cx - 12 ? 'end' : (lx > cx + 12 ? 'start' : 'middle'); return '<text x="' + lx.toFixed(1) + '" y="' + (ly - (anc === 'middle' ? 2 : 0)).toFixed(1) + '" text-anchor="' + anc + '"'; })() + ' font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">' + (targetCr * divisor).toFixed(2) + ' L</text>' : '')
+        + (tiMode && targetCr > 0 ? (function(){ var lr = r + sw / 2 + 6, lx = cx + lr * Math.cos(ta), ly = cy - lr * Math.sin(ta), anc = lx < cx - 12 ? 'end' : (lx > cx + 12 ? 'start' : 'middle'); return '<text x="' + lx.toFixed(1) + '" y="' + (ly - (anc === 'middle' ? 2 : 0)).toFixed(1) + '" text-anchor="' + anc + '"'; })() + ' font-size="18" font-weight="700" fill="#333" font-family="Barlow Condensed,Arial">' + _cfLC(targetCr * 100) + '</text>' : '')
         + '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx + '" y2="' + ny + '" stroke="#333" stroke-width="5" stroke-linecap="round"/>'
         + '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#555"/><circle cx="' + cx + '" cy="' + cy + '" r="2.5" fill="#dce3ef"/>'
         + '<text x="' + cx + '" y="' + (cy - 30) + '" text-anchor="middle" font-size="24" font-weight="700" fill="#000" font-family="Barlow Condensed,Arial">' + (actual * divisor).toFixed(2) + '</text>'
@@ -1736,7 +1742,7 @@ function _cfDrawInvestDial(){
     var divisor = 100;
     var targetCell = s.editing
         ? '<input class="cf-invest-input" data-field="target" type="number" step="any" value="' + s.target + '" style="width:54px;font-size:13px;padding:0 3px;border:1px solid #b0bec5;border-radius:2px;color:#5a5a5a;font-weight:700;">'
-        : '<span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + (targetCr * divisor).toFixed(2) + '</span>';
+        : '<span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + _cfLC(targetCr * 100) + '</span>';
     // Actual legend colour always matches whichever arc half the needle
     // is currently pointing into (dark blue up to target, orange beyond).
     var maxV = targetCr > 0 ? targetCr * 2 : 1;
@@ -1744,7 +1750,7 @@ function _cfDrawInvestDial(){
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + _cfInvestDialSvg(s.target, s.actual)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (s.actual * divisor).toFixed(2) + '</span></span>'
+        + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + _cfLC(s.actual * 100) + '</span></span>'
         + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: ' + targetCell + ' <button class="cf-invest-pencil" title="Edit Target" style="background:none;border:none;cursor:pointer;padding:0 2px;font-size:12px;">&#9998;</button></span>'
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
@@ -1802,15 +1808,15 @@ function _cfDrawNetInvDial(){
     // Current cycle: needle = actual, yellow band = target; above target green-blue, below red-orange.
     var needleCol = s.actual > targetCr ? '#d84a30' : '#2ba899';   // more tied up than planned = orange-red
     el.style.position = 'relative';
-    el.innerHTML = (s.average !== null && s.average !== undefined ? '<div style="position:absolute;top:4px;right:8px;font-family:Barlow Condensed,Arial;font-size:13px;color:#111;z-index:1;" title="Average Investment over the project: each cycle&#39;s Total Investment before the client&#39;s payment, actual for completed cycles, projected for the rest, weighted by days">Avg: <b>' + ((+s.average || 0) / 100000).toFixed(2) + ' L</b></div>' : '')   // user 2026-12-12
+    el.innerHTML = (s.average !== null && s.average !== undefined ? '<div style="position:absolute;top:4px;right:8px;font-family:Barlow Condensed,Arial;font-size:13px;color:#111;z-index:1;" title="Average Investment over the project: each cycle&#39;s Total Investment before the client&#39;s payment, actual for completed cycles, projected for the rest, weighted by days">Avg: <b>' + _cfLC((+s.average || 0) / 100000) + '</b></div>' : '')   // user 2026-12-12
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + _cfInvestDialSvg(s.target, s.actual, false, true, (+s.maxRupees || 0) / 10000000)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (s.actual * divisor).toFixed(2) + ' L</span></span>'
-        + '<span style="font-size:13px;color:#111;">Max: <span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + ((+s.maxRupees || 0) / 100000).toFixed(2) + ' L</span></span>'   // full dial = maximum projected investment (user 2026-12-12)
+        + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + _cfLC(s.actual * 100) + '</span></span>'
+        + '<span style="font-size:13px;color:#111;">Max: <span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + _cfLC((+s.maxRupees || 0) / 100000) + '</span></span>'   // full dial = maximum projected investment (user 2026-12-12)
         + '</div>'
         // Legend for the yellow strip (user 2026-12-12).
-        + '<div style="width:100%;text-align:center;font-family:Barlow Condensed,Arial;font-size:13px;color:#111;padding:2px 8px 0;box-sizing:border-box;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border:1px solid #000;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Cycle Target: <b>' + (targetCr * divisor).toFixed(2) + ' L</b></div>'
+        + '<div style="width:100%;text-align:center;font-family:Barlow Condensed,Arial;font-size:13px;color:#111;padding:2px 8px 0;box-sizing:border-box;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border:1px solid #000;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Cycle Target: <b>' + _cfLC(targetCr * 100) + '</b></div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
 
@@ -1954,13 +1960,13 @@ function _cfNetInvCycleBarsHtml(cyc){
     if (aPts.length > 1) g += '<polyline points="' + aPts.map(function(p){ return p.x.toFixed(1) + ',' + p.y; }).join(' ') + '" fill="none" stroke="#7a8799" stroke-width="2" stroke-dasharray="5 4"/>';
     cyc.forEach(function(c, i){
         var v = tot(c), cx = X(i), cy = Y(v), cur = !!c.current;
-        g += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy + '" r="5" fill="#3a4a5f"><title>Target Average Investment ' + L(v) + ' L (running average; this cycle ' + L(+c.tavg_cycle || 0) + ' L = Advances & Deposits target ' + L(+c.adv || 0) + ' + cycle cost ' + L(+c.wip || 0) + ' x (1/2 + collection days / ' + (c.days || '-') + ' days))</title></circle>'
+        g += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy + '" r="5" fill="#3a4a5f"><title>Target Average Investment ' + _cfLC(v / 100000) + ' (running average; this cycle ' + _cfLC((+c.tavg_cycle || 0) / 100000) + ' = Advances & Deposits target ' + L(+c.adv || 0) + ' + cycle cost ' + L(+c.wip || 0) + ' x (1/2 + collection days / ' + (c.days || '-') + ' days))</title></circle>'
             + '<text x="' + cx.toFixed(1) + '" y="' + (cy - 8) + '" text-anchor="middle" font-size="10" fill="#555">' + L(v) + '</text>'
             + '<text x="' + cx.toFixed(1) + '" y="' + (base + 16) + '" text-anchor="middle" font-size="11" fill="#111"' + (cur ? ' font-weight="700"' : '') + '>' + lbl(c) + '</text>';
     });
     aPts.forEach(function(p){
         var a = +p.c.avg_actual || 0, v = tot(p.c), col = a < v ? GB : RO;   // green only when below the target average (less money tied up)
-        var tip = 'Actual Average Investment ' + L(a) + ' L (Total Investment averaged by days since the first transaction), target average ' + L(v) + ' L';
+        var tip = 'Actual Average Investment ' + _cfLC(a / 100000) + ' (Total Investment averaged by days since the first transaction), target average ' + _cfLC(v / 100000);
         g += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y + '" r="6" fill="' + col + '" stroke="#fff" stroke-width="1.5"><title>' + tip + '</title></circle>'
             + '<text x="' + (p.x + 9).toFixed(1) + '" y="' + (p.y + 4) + '" font-size="12" font-weight="700" fill="' + col + '">' + L(a) + '</text>';
     });
@@ -2039,7 +2045,7 @@ function _cfShowNetInvCycles(cycles, info){
     function statBox(title, v, note){
         return '<div style="border:1px solid #dde2e9;border-radius:6px;padding:8px 10px;text-align:center;">'
             + '<div style="font-size:12px;font-weight:700;color:#081142;text-transform:uppercase;letter-spacing:.3px;">' + title + '</div>'
-            + '<div style="font-size:18px;font-weight:700;color:#000;line-height:1.2;margin-top:2px;">' + (v === null ? '-' : (v / 100000).toFixed(2) + ' L') + '</div>'
+            + '<div style="font-size:18px;font-weight:700;color:#000;line-height:1.2;margin-top:2px;">' + (v === null ? '-' : _cfLC(v / 100000)) + '</div>'
             + '<div style="font-size:11px;color:#5a6e8c;">' + note + '</div></div>';
     }
     var html = '<div id="cf-netinv-breakdown-win" style="position:fixed;left:' + left + 'px;top:' + topP + 'px;width:' + winW + 'px;height:' + winH + 'px;min-width:' + MIN_W + 'px;min-height:' + MIN_H + 'px;background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.35);z-index:200600;display:flex;flex-direction:column;overflow:hidden;">'
@@ -2283,7 +2289,7 @@ function _cfInvestBreakdownChartHtml(accounts, chartH, unitMode, compact){
         var col = acct.color || (acct.noGap ? (acct.deep ? '#3a4a5f' : '#0d3f7a') : _cfInvestBarColours[j % _cfInvestBarColours.length]);   // Project Expenditure dark grey, WIP one navy colour (user 2026-12-13)
         var hasMembers = acct.members && acct.members.length;
         barsHtml += '<div class="cf-breakdown-bar-col" data-idx="' + j + '" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:' + chartH + 'px;' + colCss + ';position:relative;' + (hasMembers ? 'cursor:pointer;' : '') + '">'
-            + '<div style="font-size:' + FS + 'px;font-weight:700;color:#251840;margin-bottom:4px;white-space:nowrap;">' + (acct.target == null ? fmt.value.toFixed(2) : (acct.amount > 0 ? ((+acct.amount || 0) / 100000).toFixed(2) + ' L / ' : '') + ((+acct.target || 0) / 100000).toFixed(2) + ' L') + '</div>'   // target heads: target (actual / target once paid)
+            + '<div style="font-size:' + FS + 'px;font-weight:700;color:#251840;margin-bottom:4px;white-space:nowrap;">' + (acct.target == null ? fmt.value.toFixed(2) : (acct.amount > 0 ? _cfLC((+acct.amount || 0) / 100000) + ' / ' : '') + _cfLC((+acct.target || 0) / 100000)) + '</div>'   // target heads: target (actual / target once paid)
             + (acct.target == null ? '<div style="width:70%;max-width:34px;height:' + barPx.toFixed(1) + 'px;background:' + col + ';border-radius:2px 2px 0 0;"></div>'
                : (function(){   // WIP head with a target (user 2026-12-11): base up to the lower of actual/target,
                      // orange-red above the target when over, blue-green up to the target when under; yellow target line.
@@ -2439,7 +2445,7 @@ function _cfIndianComma(n){
         t.style.width = ''; t.style.minWidth = ''; t.style.maxWidth = '';
         t.innerHTML = '<div style="display:flex;justify-content:space-between;gap:16px;font-size:14px;font-weight:700;color:#251840;margin-bottom:6px;">'
             + '<span>' + $('<div>').text(g.name).html() + '</span>'
-            + '<span>' + (g.amount / 100000).toFixed(2) + ' L / ' + (g.target / 100000).toFixed(2) + ' L</span></div>'
+            + '<span>' + _cfLC(g.amount / 100000) + ' / ' + _cfLC(g.target / 100000) + '</span></div>'
             + '<div id="cf-wipgrp-tip-chart" style="min-width:0;padding-top:22px;">' + r.body + '</div>';
         t.style.display = 'block';
         _cfFitChartWins();
@@ -2880,7 +2886,7 @@ function _cfDrawCurrLiabDial2(){
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + _cfCurrLiabDialSvg2(s.actual)
         + '<div style="display:flex;justify-content:center;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:#4a4f57;font-weight:700;">' + (s.actual * divisor).toFixed(2) + '</span></span>'
+        + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:#4a4f57;font-weight:700;">' + _cfLC(s.actual * 100) + '</span></span>'
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
@@ -3158,6 +3164,7 @@ function _cfProjExpDialSvg(targetCr, actual){
     // unit the user chose by using this box is never second-guessed.
     var fmt = { unit: 'Lakhs' };
     var divisor = 100;
+    if (Math.abs((actual || 0) * 100) >= 99.995) { fmt = { unit: 'Crores' }; divisor = 1; }   // 100 L and above in Crores (user 2027-01-02)
     var svg = '<svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;">'
         + arcPath
         + gapPath
@@ -3201,8 +3208,8 @@ function _cfDrawProjExpDial(){
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + _cfProjExpDialSvg(targetCr, s.actual)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + (s.actual * divisor).toFixed(2) + '</span></span>'
-        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: <span style="font-size:13px;color:#251840;font-weight:700;">' + (targetCr * divisor).toFixed(2) + '</span></span>'
+        + '<span style="font-size:13px;color:#111;">Actual: <span style="font-size:13px;color:' + needleCol + ';font-weight:700;">' + _cfLC(s.actual * 100) + '</span></span>'
+        + '<span style="font-size:13px;color:#111;"><span style="display:inline-block;width:14px;height:5px;background:#ffff00;border-radius:1px;margin-right:4px;vertical-align:middle;"></span>Target: <span style="font-size:13px;color:#251840;font-weight:700;">' + _cfLC(targetCr * 100) + '</span></span>'
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
@@ -3435,6 +3442,7 @@ function _cfWipDialSvg(target, currentWip){
     // unit the user chose by using this box is never second-guessed.
     var fmt = { unit: 'Lakhs' };
     var divisor = 100;
+    if (Math.abs((currentWip || 0) * 100) >= 99.995) { fmt = { unit: 'Crores' }; divisor = 1; }   // 100 L and above in Crores (user 2027-01-02)
     var svg = '<svg width="140" height="82" viewBox="0 -10 210 108" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="display:block;">'
         + arcPath
         + gapPath
@@ -3469,7 +3477,7 @@ function _cfDrawWipDial(){
     var divisor = 100; // state values are already in Crores; 1 Crore = 100 Lakhs
     var targetCell = s.editing
         ? '<input class="cf-wip-input" data-field="target" type="number" step="any" value="' + s.target + '" style="width:54px;font-size:13px;padding:0 3px;border:1px solid #b0bec5;border-radius:2px;color:#081142;font-weight:700;">'
-        : '<span style="font-size:13px;color:#081142;font-weight:700;">' + (targetCr * divisor).toFixed(2) + '</span>';
+        : '<span style="font-size:13px;color:#081142;font-weight:700;">' + _cfLC(targetCr * 100) + '</span>';
     // Actual (C.WIP) legend colour always matches whichever arc half the
     // needle is currently pointing into (grey up to target, orange
     // beyond).
@@ -3785,13 +3793,13 @@ function _cfDrawFreeCashDial(){
     var targetRupees = _cfEnteredToRupees(s.target);
     var targetCell = s.editing
         ? '<input class="cf-freecash-input" data-field="target" type="number" step="any" value="' + (+s.target || 0) + '" style="width:60px;font-size:13px;padding:0 3px;border:1px solid #b0bec5;border-radius:2px;color:#5a5a5a;font-weight:700;"> <span style="font-size:11px;color:#888;">Lakhs</span>'
-        : '<span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + lk(targetRupees) + ' Lakhs</span>';
+        : '<span style="font-size:13px;color:#5a5a5a;font-weight:700;">' + _cfLCLong(targetRupees / 100000) + '</span>';
     var needleCol = s.value >= targetRupees ? '#2ba899' : '#d84a30';
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + _cfInvestDialSvg(s.target, s.value / 10000000, true)
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
         // Target and its pencil removed (user 2026-12-13): actual only.
-        + '<span style="font-size:13px;color:#111;margin:0 auto;">Actual: <span style="color:' + needleCol + ';font-weight:700;">' + lk(s.value) + ' Lakhs</span></span>'
+        + '<span style="font-size:13px;color:#111;margin:0 auto;">Actual: <span style="color:' + needleCol + ';font-weight:700;">' + _cfLCLong(s.value / 100000) + '</span></span>'
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
@@ -3896,7 +3904,7 @@ function renderCfCapEffDial(){
             _cfCapEffState.value = d.value === null || d.value === undefined ? null : +d.value;
             if (d.target !== null && d.target !== undefined) _cfCapEffState.target = +d.target;
             _cfCapEffState.tipT = 'Target: fixed from the initial projection' + (d.fixed_on ? ' on ' + _cfDMonY(d.fixed_on) : '') + '; it does not change.';
-            _cfCapEffState.tip = 'Actual per year: Contract Income (scaled to a year) ' + ((+d.contract_income || 0) / 100000).toFixed(2) + ' L / Average Investment to date ' + ((+d.average_investment || 0) / 100000).toFixed(2) + ' L\n' + _cfCapEffState.tipT;
+            _cfCapEffState.tip = 'Actual per year: Contract Income (scaled to a year) ' + _cfLC((+d.contract_income || 0) / 100000) + ' / Average Investment to date ' + _cfLC((+d.average_investment || 0) / 100000) + '\n' + _cfCapEffState.tipT;
             _cfDrawCapEffDial();
         } });
 }
@@ -4132,7 +4140,7 @@ $(document).on('click', '#cf-billsreceivable', function(e){
         success: function(d){
             if (!d || d.error !== 'No') return;
             var t = 'Work In Progress — Payments' + (d.last_bill ? ' since the bill of ' + d.last_bill : '');
-            if (Math.abs(+d.other_received || 0) >= 0.01) t += ' (less other receipts ' + ((+d.other_received) / 100000).toFixed(2) + ' L)';
+            if (Math.abs(+d.other_received || 0) >= 0.01) t += ' (less other receipts ' + _cfLC((+d.other_received) / 100000) + ')';
             // Sub group bars (sum of their heads' actual and target); hover shows the heads (user 2026-12-11).
             var acc = d.accounts || [], grp = {}, list = [];
             if (acc.some(function(a){ return a.target != null; })) {
@@ -4367,10 +4375,10 @@ function _cfBillsRecvBarsHtml(){
         var x = xOf(i), t = +c.target || 0, a = +c.actual || 0, has = reached(c, i);
         // The higher value is labelled above its point, the other below.
         var tUp = !has || t >= a;
-        out += '<circle cx="' + x.toFixed(1) + '" cy="' + yOf(t).toFixed(1) + '" r="4" fill="' + TC + '"><title>Target ' + L(t) + ' L</title></circle>'
+        out += '<circle cx="' + x.toFixed(1) + '" cy="' + yOf(t).toFixed(1) + '" r="4" fill="' + TC + '"><title>Target ' + _cfLC(t / 100000) + '</title></circle>'
             + '<text x="' + x.toFixed(1) + '" y="' + (yOf(t) + (tUp ? -10 : 19)).toFixed(1) + '" text-anchor="middle" font-size="11" fill="' + TC + '">' + L(t) + '</text>';
         if (has) {
-            out += '<circle cx="' + x.toFixed(1) + '" cy="' + yOf(a).toFixed(1) + '" r="5" fill="' + (a >= t ? AC : '#d84a30') + '"><title>Actual ' + L(a) + ' L</title></circle>'
+            out += '<circle cx="' + x.toFixed(1) + '" cy="' + yOf(a).toFixed(1) + '" r="5" fill="' + (a >= t ? AC : '#d84a30') + '"><title>Actual ' + _cfLC(a / 100000) + '</title></circle>'
                 + '<text x="' + x.toFixed(1) + '" y="' + (yOf(a) + (tUp ? 19 : -10)).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="' + (a >= t ? AC : '#d84a30') + '">' + L(a) + '</text>';
         }
         out += '<line x1="' + x.toFixed(1) + '" y1="' + base + '" x2="' + x.toFixed(1) + '" y2="' + (base + 5) + '" stroke="#555"/>'
@@ -5085,7 +5093,7 @@ function _cfBankNetBarsSvg(cyc, bankNow){
         + '<text x="' + ((padL + W - padR) / 2) + '" y="' + (H - 4) + '" text-anchor="middle" font-size="12" fill="#081142" font-weight="700">Billing cycle (period)</text>';
     cyc.forEach(function(c, i){
         var v = vals[i], x = xOf(i), yV = yOf(v), y0 = yOf(0), col = RED;
-        var tip = 'Investment ' + L(inv(c)) + ' L - bank balance at start ' + L(startBal(i)) + ' L = overdraft required ' + L(v) + ' L';
+        var tip = 'Investment ' + _cfLC(inv(c) / 100000) + ' - bank balance at start ' + _cfLC(startBal(i) / 100000) + ' = overdraft required ' + _cfLC(v / 100000);
         var hgt = Math.abs(y0 - yV), yTxt = v >= 0 ? Math.min(yV + 15, y0 - 4) : Math.max(yV - 6, y0 + 13);
         out += '<rect x="' + (x - bw / 2).toFixed(1) + '" y="' + Math.min(yV, y0).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, hgt).toFixed(1) + '" fill="' + col + '">'
             + '<title>' + tip + '</title></rect>'
@@ -5256,10 +5264,10 @@ window.cbScreenProviders.push(function(){
     var d = window._cfBankTblData || {}, rows = _cfBankTableRows(d), cols = _cfBankTableCols(rows);
     if (!rows.length) return '';
     var lines = ['Window open: Bank - Projected cash flow by billing cycle (figures in Lakhs; the chart plots Fund Required, the lowest balance of each cycle before the bill is received).',
-        'Project card inputs: Mobilisation advance ' + ((+d.mob_advance || 0) / 100000).toFixed(2) + ' L (interest ' + ((+d.mob_interest || 0) / 100000).toFixed(2) + ' L)'
-        + ', Other advances ' + ((+d.other_advances || 0) / 100000).toFixed(2) + ' L'
-        + ', Overdraft limit ' + ((+d.od_limit || 0) / 100000).toFixed(2) + ' L at ' + (+d.od_rate || 0) + '% p.a. on working capital used'
-        + ', Opening balance (incl. advances) ' + ((+d.bank_now || 0) / 100000).toFixed(2) + ' L.',
+        'Project card inputs: Mobilisation advance ' + _cfLC((+d.mob_advance || 0) / 100000) + ' (interest ' + _cfLC((+d.mob_interest || 0) / 100000) + ')'
+        + ', Other advances ' + _cfLC((+d.other_advances || 0) / 100000)
+        + ', Overdraft limit ' + _cfLC((+d.od_limit || 0) / 100000) + ' at ' + (+d.od_rate || 0) + '% p.a. on working capital used'
+        + ', Opening balance (incl. advances) ' + _cfLC((+d.bank_now || 0) / 100000) + '.',
         'Formulas: Fund Required = Opening balance - Cash outflow; Net amount = Bill amount - Total deductions; Surplus/(Shortfall) = Net amount + Retention released - Cash outflow - Interest on WC used; Bank position = Opening balance + Surplus/(Shortfall).',
         ['#', 'Billing Cycle'].concat(cols.map(function(c){ return c.t; })).join(' | ')];
     rows.forEach(function(r){ lines.push([r.n, r.end].concat(cols.map(function(c){ return (Math.round(r[c.k] * 100) / 100).toFixed(2); })).join(' | ') + (r.over ? ' | (Fund Required beyond the overdraft limit)' : '')); });
@@ -5398,6 +5406,8 @@ function _cfDrawDial(elId, metricKey, unit, unitFontSize, reverseColors){
         var divisor = 100; // targetCr/actual are Crores-scale; 1 Crore = 100 Lakhs
         targetDisp = targetCr * divisor;
         actualDisp = actual * divisor;
+        // 100 Lakhs and above in Crores (user 2027-01-02).
+        if (Math.max(Math.abs(targetDisp), Math.abs(actualDisp)) >= 99.995) { dispUnit = 'Crores'; targetDisp /= 100; actualDisp /= 100; }
     }
     // Editing always types in Lakhs (the input box's fixed convention —
     // see _cfEnteredToRupees) even when the resolved display elsewhere
