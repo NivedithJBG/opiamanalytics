@@ -1066,7 +1066,7 @@ function _cfShowResourcesPopup(d){
         if (v && v[1] === 'actual') return '<td style="color:' + TCOL.actual + ';font-weight:700;" title="Actual - carried forward from ' + esc(v[2]) + ord + '">' + num + unit + '</td>';
         var tip = v ? 'Typed' + (t.kind === 'other' ? '' : ' - the cash flow uses this value') : t.kind === 'other' ? 'Not entered - type a value' : (f === 'credit' ? 'Not entered - paid on ' + (t.kind === 'subcon' ? 'the bill' : 'delivery') : f === 'lot' ? 'Not entered - each cycle\'s quantity is ' + (t.kind === 'subcon' ? 'billed at the end of the cycle' : 'delivered at the start of the cycle') : 'Not entered') + ' - type a value';
         return '<td style="padding:2px 4px;"><input type="text" inputmode="decimal" class="cf-term" data-rid="' + r.resource_id + '" data-f="' + f + '" data-v="' + (v ? v[0] : '') + '" value="' + num + '" title="' + tip + ord + '"'
-            + ' style="width:70px;text-align:right;border:1px solid #c8d0e0;border-radius:3px;padding:2px 4px;font:700 12px Nunito,Arial,sans-serif;color:' + (v ? TCOL[v[1]] : '#333') + ' !important;-webkit-text-fill-color:' + (v ? TCOL[v[1]] : '#333') + ';background:#fff;">' + (unit && v ? '<span style="color:#8a97ad;font-size:10px;margin-left:2px;">' + unit.trim() + '</span>' : '') + '</td>';
+            + ' style="width:60px;text-align:right;border:1px solid #c8d0e0;border-radius:3px;padding:2px 4px;font:700 12px Nunito,Arial,sans-serif;color:' + (v ? TCOL[v[1]] : '#333') + ' !important;-webkit-text-fill-color:' + (v ? TCOL[v[1]] : '#333') + ';background:#fff;">' + (unit && v ? '<span style="color:#8a97ad;font-size:10px;margin-left:2px;">' + unit.trim() + '</span>' : '') + '</td>';
     }
     function closeGroup(){
         if (grp === null) return;
@@ -1093,7 +1093,7 @@ function _cfShowResourcesPopup(d){
     if (!res.length) rows = '<tr><td colspan="' + NC + '" style="text-align:center;color:#666;padding:12px;">No resources allocated to the activities of this cycle.</td></tr>';
     var th = 'style="background:#4a4f57;color:#fff;padding:6px 8px;font-weight:700;white-space:nowrap;"';
     function h(t, tip){ return '<th ' + th + (tip ? ' title="' + tip + '"' : '') + '>' + t + '</th>'; }
-    var html = '<div id="cf-rescycle-win" style="position:fixed;z-index:100300;left:50%;top:12vh;transform:translateX(-50%);width:1180px;max-width:96vw;max-height:76vh;display:flex;flex-direction:column;background:#fff;border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,.45);font-family:Nunito,Arial,sans-serif;font-size:12px;color:#111;">'
+    var html = '<div id="cf-rescycle-win" style="position:fixed;z-index:100300;left:50%;top:12vh;transform:translateX(-50%);width:max-content;min-width:min(1180px, 98vw);max-width:98vw;max-height:76vh;display:flex;flex-direction:column;background:#fff;border-radius:6px;box-shadow:0 8px 32px rgba(0,0,0,.45);font-family:Nunito,Arial,sans-serif;font-size:12px;color:#111;">'
         + '<div id="cf-rescycle-hdr" style="flex:none;display:flex;justify-content:space-between;align-items:center;background:#1a0a2e;color:#fff;padding:8px 12px;border-radius:6px 6px 0 0;cursor:move;user-select:none;touch-action:none;">'
         + '<span style="font-weight:700;">PROJECT RESOURCES &middot; Cycle ' + (d.current_cycle || '') + (cyc.end_label ? ' (' + esc(cyc.end_label) + ')' : '')
         + ' &middot; ' + (total / 100000).toFixed(2) + ' Lakhs' + (cyc.start_date ? ' &middot; ' + esc(_cfDMonY(cyc.start_date)) + ' to ' + esc(_cfDMonY(cyc.end_date)) : cyc.end_date ? ' &middot; ends ' + esc(_cfDMonY(cyc.end_date)) : '') + '</span>'
@@ -1115,7 +1115,7 @@ function _cfShowResourcesPopup(d){
         + '<span style="margin-left:auto;"><button type="button" id="cf-rescycle-save" disabled title="Save the changed values and re-work the cash flow" style="background:#2ba899;color:#fff;border:none;border-radius:14px;padding:5px 22px;min-width:80px;font-size:12px;font-weight:700;cursor:pointer;opacity:.45;">Save</button></span></div>'
         + '</div>';
     $('body').append(html);
-    $('#cf-rescycle-win td').css({ padding: '5px 8px', borderBottom: '1px solid #b8c2d3', borderRight: '1px solid #b8c2d3', whiteSpace: 'nowrap' });
+    $('#cf-rescycle-win td').css({ padding: '5px 6px', borderBottom: '1px solid #b8c2d3', borderRight: '1px solid #b8c2d3', whiteSpace: 'nowrap' });
     $('#cf-rescycle-win th').css({ borderRight: '1px solid #6b7280' });
     $('#cf-rescycle-win tr > :last-child').css({ borderRight: 'none' });
     var win = document.getElementById('cf-rescycle-win'), drag = null;
