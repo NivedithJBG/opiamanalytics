@@ -4683,8 +4683,8 @@ function _cfDrawBankDial(){
     el.innerHTML = '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>'
         + dial.html
         + '<div style="display:flex;justify-content:space-between;align-items:center;font-family:Barlow Condensed,Arial;padding:0 8px;width:100%;box-sizing:border-box;">'
-        + '<span style="font-size:13px;color:#111;">Overdraft: <span style="font-size:13px;color:#d84a30;font-weight:700;">' + (-Math.abs(+s.odLimit || 0) / divisor).toFixed(2) + '</span></span>'
-        + (s.closingBal !== null && s.closingBal !== undefined ? '<span style="font-size:13px;color:#111;">Target: <span style="font-size:13px;color:' + (s.closingBal < 0 ? '#d84a30' : '#2ba899') + ';font-weight:700;">' + (s.closingBal / divisor).toFixed(2) + '</span></span>' : '<span></span>')   // projected end balance of the project
+        + '<span style="font-size:13px;color:#111;">Overdraft: <span style="font-size:13px;color:#d84a30;font-weight:700;">' + _cfLC(-Math.abs(+s.odLimit || 0) / 100000) + '</span></span>'
+        + (s.closingBal !== null && s.closingBal !== undefined ? '<span style="font-size:13px;color:#111;">Target: <span style="font-size:13px;color:' + (s.closingBal < 0 ? '#d84a30' : '#2ba899') + ';font-weight:700;">' + _cfLC(s.closingBal / 100000) + '</span></span>' : '<span></span>')   // projected end balance of the project
         + '</div>'
         + '<div style="width:100%;height:2px;background:#fff;border-top:1px solid #d8dde6;flex:none;"></div>';
 }
