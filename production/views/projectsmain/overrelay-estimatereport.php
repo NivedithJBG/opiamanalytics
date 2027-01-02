@@ -129,9 +129,12 @@
 #estreport-win .er-table tr.er-grand-row td { font-size:12px; padding:4px 7px; }
 #estreport-win .er-sheet-hdr h2 { font-size:15px; }
 #estreport-win .er-sheet-hdr .er-sheet-sub { font-size:10px; }
-/* Entry fields (Unit, Quantity, Qtd Rate) in a light tint; text cursor (user 2027-01-02). */
-.er-table td.er-editable, .er-table tbody tr:hover td.er-editable{cursor:text;background:#f0f1f3;}
-.er-table td.er-editable:hover, .er-table tbody tr:hover td.er-editable:hover{background:#e4e6ea;outline:1px dashed #9aa3ae;outline-offset:-2px;}
+/* Activity rows (user 2027-01-02): read-only cells very light grey (click opens the row's popup),
+   entry fields (Unit, Quantity, Qtd Rate) white with a text cursor. */
+.er-table tr.er-act-row td { background:#f4f5f7; }
+.er-table tbody tr.er-act-row:hover td { background:#eceef1; }
+.er-table td.er-editable, .er-table tbody tr:hover td.er-editable{cursor:text;background:#fff;}
+.er-table td.er-editable:hover, .er-table tbody tr:hover td.er-editable:hover{background:#fff;outline:1px dashed #9aa3ae;outline-offset:-2px;}
 .er-table td.er-editable input{
   width:100%;box-sizing:border-box;border:1px solid #7ba3d0;border-radius:3px;
   padding:2px 4px;font-size:12px;font-family:inherit;
@@ -141,7 +144,7 @@
 
 /* Activity whose actual cost is above the estimate: whole row orange (user 2027-01-02). */
 .er-table tr.er-over td, .er-table tbody tr.er-over:hover td { background:#ffd8b0; }
-.er-table tr.er-over td.er-editable { background:#f0f1f3; }
+.er-table tr.er-over td.er-editable { background:#fff; }
 
 #estreport-empty { text-align:center; color:#aaa; padding:30px 0; font-size:13px; }
 
