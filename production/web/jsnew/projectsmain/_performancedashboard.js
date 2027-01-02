@@ -1082,7 +1082,7 @@ function _cfShowResourcesPopup(d){
         window._cfResRows = window._cfResRows || [];
         if (no === 1) window._cfResRows = [];
         window._cfResRows.push(r);
-        rows += '<tr class="cf-res-row" data-i="' + (no - 1) + '" style="cursor:pointer;" title="Click for the Lead Time / Lot Size / Credit Period dials"><td>' + no + '</td><td style="text-align:left;"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span class="cf-res-name" data-i="' + (no - 1) + '" style="cursor:default;border-bottom:1px dotted #8a97ad;">' + esc(r.name) + '</span>'
+        rows += '<tr class="cf-res-row" data-i="' + (no - 1) + '" style="cursor:pointer;" title="Click for the Lead Time / Lot Size / Credit Period dials"><td>' + no + '</td><td style="text-align:left;"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><span class="cf-res-name" data-i="' + (no - 1) + '" style="cursor:help;border-bottom:1px dotted #8a97ad;">' + esc(r.name) + '</span>'
             + '<button type="button" class="cf-res-order" data-i="' + (no - 1) + '"' + (r.order_pending ? ' title="Order pending' + (r.order_by ? ' - to be placed by ' + esc(r.order_by) : '') + '"' : '') + ' style="flex:none;background:' + (r.order_pending ? '#1e88e5' : '#3d6a8f') + ';color:#fff;border:none;border-radius:12px;padding:2px 12px;font-size:11px;font-weight:700;cursor:pointer;">Order</button></div></td><td>' + esc(r.unit) + '</td>'
             + '<td>' + n2(r.est_qty) + '</td><td>' + n2(r.cycle_qty) + '</td>' + rateCell(r)
             + '<td style="font-weight:700;">' + n2(r.cost) + '</td>'
@@ -1118,6 +1118,9 @@ function _cfShowResourcesPopup(d){
     $('#cf-rescycle-win td').css({ padding: '5px 6px', borderBottom: '1px solid #b8c2d3', borderRight: '1px solid #b8c2d3', whiteSpace: 'nowrap' });
     $('#cf-rescycle-win th').css({ borderRight: '1px solid #6b7280' });
     $('#cf-rescycle-win tr > :last-child').css({ borderRight: 'none' });
+    // Read-only cells very light grey, entry cells (Rate, Lead Time, Lot Size, Credit Period) white (user 2027-01-02);
+    // a click on the row opens the dials (hand cursor), the resource name shows its popup (help cursor).
+    $('#cf-rescycle-win').append('<style>#cf-rescycle-win tr.cf-res-row td{background:#f4f5f7;}#cf-rescycle-win tr.cf-res-row:hover td{background:#eceef1;}#cf-rescycle-win tr.cf-res-row.cf-res-sel td{background:#e1e9f6;}#cf-rescycle-win tr.cf-res-row td:has(input){background:#fff;cursor:text;}</style>');
     var win = document.getElementById('cf-rescycle-win'), drag = null;
     // Width to fit every column (user 2027-01-02): the table's own width + the scroll box's padding
     // and scrollbar, at most 98% of the screen; kept centred.
@@ -1367,7 +1370,7 @@ $(document).on('click', '#cf-rescycle-win .cf-res-row', function(e){
     if ($(e.target).closest('input,button,a').length) return;
     var r = (window._cfResRows || [])[+this.getAttribute('data-i')];
     if (!r || !r.resource_id) return;
-    $('#cf-rescycle-win .cf-res-row').css('background', ''); $(this).css('background', '#eef3fb');
+    $('#cf-rescycle-win .cf-res-row').removeClass('cf-res-sel'); $(this).addClass('cf-res-sel');
     $.ajax({ type: 'POST', url: '../projectsmain/cfresourcedials', dataType: 'json', data: { resource_id: r.resource_id },
         success: function(d){ if (d && d.error === 'No') _cfShowResDials(d, r); else alert((d && d.errortext) || 'Could not load the dials.'); } });
 });
@@ -1442,7 +1445,7 @@ function _cfShowResDials(d, r){
         .on('mouseup.cfdial touchend.cfdial', function(){ drag = null; })
         .on('touchmove.cfdial', function(e){ var t = e.originalEvent.touches; if (drag && t && t.length === 1) move(t[0].clientX, t[0].clientY); });
 }
-$(document).on('click', '#cf-resdial-close', function(){ $('#cf-resdial-win').remove(); $(document).off('.cfdial'); $('#cf-rescycle-win .cf-res-row').css('background', ''); });
+$(document).on('click', '#cf-resdial-close', function(){ $('#cf-resdial-win').remove(); $(document).off('.cfdial'); $('#cf-rescycle-win .cf-res-row').removeClass('cf-res-sel'); });
 $(document).on('click', '.cf-res-order', function(e){
     e.stopPropagation();
     var r = (window._cfResRows || [])[+$(this).data('i')];
