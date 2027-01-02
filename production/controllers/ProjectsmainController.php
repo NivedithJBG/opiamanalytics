@@ -5378,6 +5378,24 @@ class ProjectsmainController extends Controller
         return [substr($r['a'], 0, 10), substr($r['b'], 0, 10)];
     }
 
+    // Planned days (user 2027-01-02): the Gantt's baseline span - each activity's planned start
+    // (act_start_date) and planned duration (old_duration), not moved by delays. Project Overhead
+    // is estimated on these days; its actual cost uses the live schedule (cfScheduleDays).
+    public static function cfPlannedDays($pid)
+    {
+        $r = Yii::$app->db->createCommand(
+            "SELECT MIN(COALESCE(NULLIF(s.act_start_date, '0000-00-00'), s.start_date)) a,
+                    MAX(DATE_ADD(COALESCE(NULLIF(s.act_start_date, '0000-00-00'), s.start_date), INTERVAL GREATEST(COALESCE(NULLIF(s.old_duration, 0), s.duration, 1), 1) - 1 DAY)) b
+             FROM scheduleactivities s
+             WHERE s.projectId = :p AND s.status = 0 AND s.quantity > 0
+               AND COALESCE(NULLIF(s.act_start_date, '0000-00-00'), s.start_date) IS NOT NULL
+               AND COALESCE(NULLIF(s.act_start_date, '0000-00-00'), s.start_date) <> '0000-00-00'
+               AND s.iow_group_id IN (SELECT iow_group_id FROM iow_group_order WHERE project_id = :p2)",
+            [':p' => (int)$pid, ':p2' => (int)$pid])->queryOne();
+        if (!$r || !$r['a'] || !$r['b']) return null;
+        return (int)round((strtotime(substr($r['b'], 0, 10)) - strtotime(substr($r['a'], 0, 10))) / 86400) + 1;
+    }
+
     public static function cfScheduleDays($pid)
     {
         $r = Yii::$app->db->createCommand(

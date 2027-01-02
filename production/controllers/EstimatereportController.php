@@ -134,16 +134,18 @@ class EstimatereportController extends Controller
             if ($r['activity_row_id'] === null) continue;
 
             $qty    = (float)$r['quantity'];
-            // Project Overhead in Days (user 2026-12-13): planned quantity = the project card
-            // duration; its actual cost uses the schedule's days until real expenses exist.
+            // Project Overhead in Days: planned quantity = the Gantt's planned days (baseline span,
+            // user 2027-01-02; the project card duration when there is no schedule); its actual cost
+            // uses the live schedule's days.
             $ohActDays = null;
             if (!$r['sched_id'] && in_array(strtolower(trim((string)$r['unit'])), ['day', 'days', 'dys', 'dy'], true)) {
                 if (!isset($schedDays)) $schedDays = \app\controllers\ProjectsmainController::cfScheduleDays($projectId);
                 if (!isset($cardDays)) $cardDays = (int)$db->createCommand("SELECT duration FROM projects WHERE Project_Id = :p", [':p' => $projectId])->queryScalar();
                 // Actual: the schedule's forecast days, so finishing early shows a saving (user 2026-12-13).
                 $ohActDays = $schedDays ?: ($cardDays > 0 ? $cardDays : null);
-                if ($cardDays > 0 && abs($cardDays - $qty) > 0.001) {
-                    $qty = (float)$cardDays;
+                if (!isset($planDays)) $planDays = \app\controllers\ProjectsmainController::cfPlannedDays($projectId) ?: ($cardDays > 0 ? $cardDays : null);
+                if ($planDays > 0 && abs($planDays - $qty) > 0.001) {
+                    $qty = (float)$planDays;
                     // keep the stored quantity in step, so every other screen uses the same days
                     $db->createCommand("UPDATE pricing_estimate_new SET activity_qty = :q WHERE activity_Id = :w AND project_Id = :p AND pricing_status = 0",
                         [':q' => $qty, ':w' => (int)$r['activity_row_id'], ':p' => $projectId])->execute();
