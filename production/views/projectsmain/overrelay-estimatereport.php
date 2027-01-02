@@ -139,6 +139,10 @@
 .er-table td.er-editable.er-num input{text-align:right;}
 .er-table tbody tr:not(.er-iow-row):not(.er-subtotal-row):not(.er-grand-row):hover td { background:#f7f8f9; }
 
+/* Activity whose actual cost is above the estimate: whole row orange (user 2027-01-02). */
+.er-table tr.er-over td, .er-table tbody tr.er-over:hover td { background:#ffd8b0; }
+.er-table tr.er-over td.er-editable { background:#f0f1f3; }
+
 #estreport-empty { text-align:center; color:#aaa; padding:30px 0; font-size:13px; }
 
 /* ── Resource breakdown tooltip (hover on activity name) ─────────── */
@@ -833,7 +837,9 @@
         _erResourcesByRow.push(it.resources || []);
         _erSchedIdByRow.push(it.sched_id || 0);
         _erWanIdByRow.push(it.wan_id || 0);
-        html += '<tr class="er-act-row" data-wanid="' + it.wan_id + '" data-schedid="' + (it.sched_id || 0) + '" data-rowidx="' + rowIdx + '">'
+        // Over the estimate (user 2027-01-02): actual cost above the estimated cost of the same work done.
+        var _over = (+it.a_amount || 0) > 0 && (+it.a_amount || 0) > (+it.e_amount || 0) + 0.5;
+        html += '<tr class="er-act-row' + (_over ? ' er-over' : '') + '"' + (_over ? ' title="Actual cost is above the estimated cost of the work done"' : '') + ' data-wanid="' + it.wan_id + '" data-schedid="' + (it.sched_id || 0) + '" data-rowidx="' + rowIdx + '">'
           + '<td class="er-sl">' + (sl++) + '</td>'
           + '<td class="er-act-name" data-rowidx="' + rowIdx + '">' + esc(it.activity_name) + '</td>'
           + '<td class="er-editable er-unit-cell" title="Click to edit">' + esc(it.unit) + '</td>'
