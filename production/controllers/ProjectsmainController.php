@@ -5378,24 +5378,6 @@ class ProjectsmainController extends Controller
         return [substr($r['a'], 0, 10), substr($r['b'], 0, 10)];
     }
 
-    // Planned days (user 2027-01-02): the Gantt's baseline span - each activity's planned start
-    // (act_start_date) and planned duration (old_duration), not moved by delays. Project Overhead
-    // is estimated on these days; its actual cost uses the live schedule (cfScheduleDays).
-    public static function cfPlannedDays($pid)
-    {
-        $r = Yii::$app->db->createCommand(
-            "SELECT MIN(COALESCE(NULLIF(s.act_start_date, '0000-00-00'), s.start_date)) a,
-                    MAX(DATE_ADD(COALESCE(NULLIF(s.act_start_date, '0000-00-00'), s.start_date), INTERVAL GREATEST(COALESCE(NULLIF(s.old_duration, 0), s.duration, 1), 1) - 1 DAY)) b
-             FROM scheduleactivities s
-             WHERE s.projectId = :p AND s.status = 0 AND s.quantity > 0
-               AND COALESCE(NULLIF(s.act_start_date, '0000-00-00'), s.start_date) IS NOT NULL
-               AND COALESCE(NULLIF(s.act_start_date, '0000-00-00'), s.start_date) <> '0000-00-00'
-               AND s.iow_group_id IN (SELECT iow_group_id FROM iow_group_order WHERE project_id = :p2)",
-            [':p' => (int)$pid, ':p2' => (int)$pid])->queryOne();
-        if (!$r || !$r['a'] || !$r['b']) return null;
-        return (int)round((strtotime(substr($r['b'], 0, 10)) - strtotime(substr($r['a'], 0, 10))) / 86400) + 1;
-    }
-
     public static function cfScheduleDays($pid)
     {
         $r = Yii::$app->db->createCommand(
@@ -5411,8 +5393,10 @@ class ProjectsmainController extends Controller
 
     public static function cfEffectiveDuration($pid, $base, $duration)
     {
-        // Project card duration everywhere (user 2026-12-13): cycles run to the project
-        // card end (start date + duration - 1), not the schedule end.
+        // Billing cycles and cash flow run to the Gantt's A. end (user 2027-01-02): the same as the
+        // planned end until progress changes the project duration. Project card only without a schedule.
+        $gs = self::cfGanttSpan($pid);
+        if ($gs) { $days = (int)round((strtotime($gs['a_end']) - $base) / 86400) + 1; if ($days > 0) return $days; }
         $ps = (string)Yii::$app->db->createCommand("SELECT start_date FROM projects WHERE Project_Id = :p", [':p' => (int)$pid])->queryScalar();
         if ($ps !== '' && substr($ps, 0, 10) !== '0000-00-00' && (int)$duration > 0) {
             $days = (int)round((strtotime(substr($ps, 0, 10)) + ((int)$duration - 1) * 86400 - $base) / 86400) + 1;
@@ -7537,6 +7521,13 @@ class ProjectsmainController extends Controller
 
         $budgeted = (int)$proj['duration'];
         $startDay = substr($proj['start_date'], 0, 10);
+        // Target = the Gantt's B. Duration, Actual = its A. Duration (user 2027-01-02).
+        $gs = self::cfGanttSpan($pid);
+        if ($gs) {
+            return ['error' => 'No', 'project_name' => $proj['Name'], 'budgeted' => $gs['b_days'], 'actual' => $gs['a_days'],
+                    'delay' => max(0, $gs['a_days'] - $gs['b_days']), 'b_start_date' => $gs['b_start'], 'b_end_date' => $gs['b_end'],
+                    'proj_end_date' => $gs['a_end'], 'actual_start' => $actualStart ? substr($actualStart, 0, 10) : ''];
+        }
         $endDay   = (!empty($forecastEnd) && $forecastEnd !== '0000-00-00 00:00:00')
             ? substr($forecastEnd, 0, 10) : '';
         $actual = $endDay
@@ -8414,8 +8405,10 @@ class ProjectsmainController extends Controller
         // Plan duration and dates are the project's own (Project creation panel):
         // the end date stays fixed unless it is changed manually.
         // Plan duration and dates = the project schedule (user 2026-12-13); project card only as fallback.
-        $schSpan = null;   // project card duration and dates (user 2026-12-13, 2nd decision)
-        $proj_budgeted    = $schSpan ? (int)self::cfScheduleDays($pid)
+        // The Gantt's B. span (user 2027-01-02); project card only without a schedule.
+        $gsSnap = self::cfGanttSpan($pid);
+        $schSpan = $gsSnap ? [$gsSnap['b_start'], $gsSnap['b_end']] : null;
+        $proj_budgeted    = $schSpan ? (int)$gsSnap['b_days']
             : (($project && (int)($project['duration'] ?? 0) > 0) ? (int)$project['duration'] : max(1, (int)($dur_row['budgeted']  ?? 0)));
         $proj_actual      = max(0, (int)($dur_row['actual']    ?? 0));
         $proj_b_start_raw = $dur_row['b_start_date'] ?? '';
@@ -8423,6 +8416,7 @@ class ProjectsmainController extends Controller
             ? substr($project['end_date'], 0, 10)
             : ($dur_row['b_end_date'] ?? ''));
         $proj_a_end_date  = $dur_row['a_end_date'] ?? '';
+        if ($gsSnap) { $proj_actual = $gsSnap['a_days']; $proj_a_end_date = $gsSnap['a_end']; }
 
         // Project delay = DATEDIFF(actual_end, planned_end) of critical activities
         // actual_end comes from projected end (anchor_overrun applied to planned end)
@@ -9608,8 +9602,9 @@ class ProjectsmainController extends Controller
                         "SELECT MAX(end_date) FROM scheduleactivities WHERE projectId = :p AND status = 0", [':p' => $pid]
                     )->queryScalar();
                     $fcEndTs = ($fcEnd !== '' && substr($fcEnd, 0, 10) !== '0000-00-00') ? strtotime(substr($fcEnd, 0, 10)) : 0;
-                    // Project card duration (user 2026-12-13).
-                    $supportResActualDuration = $plannedDuration;
+                    // The Gantt's A. Duration (user 2027-01-02); project card only without a schedule.
+                    $gsSr = self::cfGanttSpan($pid);
+                    $supportResActualDuration = $gsSr ? $gsSr['a_days'] : $plannedDuration;
                 }
             }
 
@@ -15415,7 +15410,47 @@ class ProjectsmainController extends Controller
     // just created before that convention settled on 17).
     public function actionGanttitems()
     {
-        $projectId = (int)$_POST['projectid'];
+        return json_encode(['result' => self::ganttItemRows((int)$_POST['projectid']), 'error' => 'No']);
+    }
+
+    // Project duration everywhere (user 2027-01-02) = the Gantt's project row:
+    //   B. Duration (planned; estimates and targets) = earliest planned start to latest
+    //   planned finish (act_start_date + old_duration, not moved by delays);
+    //   A. Duration (actual; work done, billing cycles, cash flow) = earliest actual/projected
+    //   start to latest projected finish (progress pace, start delays).
+    // Same IOW Group rows the Gantt draws (ganttItemRows), same roll-up as newganttview.php.
+    // Returns null when the project has no scheduled activities.
+    public static function cfGanttSpan($pid)
+    {
+        static $cache = [];
+        if (array_key_exists((int)$pid, $cache)) return $cache[(int)$pid];
+        $bs = $be = $as = $ae = null;
+        foreach (self::ganttItemRows((int)$pid) as $r) {
+            $s = $r['start_date'] ? substr($r['start_date'], 0, 10) : null;
+            $e = $r['end_date'] ? substr($r['end_date'], 0, 10) : null;
+            if ($s && $e) {
+                if (!$bs || $s < $bs) $bs = $s;
+                if (!$be || $e > $be) $be = $e;
+            }
+            if ($r['a_duration'] !== null && $r['a_min_start']) {
+                $a1 = substr($r['a_min_start'], 0, 10);
+                $a2 = date('Y-m-d', strtotime($a1 . ' + ' . ((int)$r['a_duration'] - 1) . ' days'));
+            } else { $a1 = $s; $a2 = $e; }
+            if ($a1 && $a2) {
+                if (!$as || $a1 < $as) $as = $a1;
+                if (!$ae || $a2 > $ae) $ae = $a2;
+            }
+        }
+        if (!$bs || !$be) return $cache[(int)$pid] = null;
+        $days = function($x, $y){ return (int)round((strtotime($y) - strtotime($x)) / 86400) + 1; };
+        if (!$as || !$ae) { $as = $bs; $ae = $be; }
+        return $cache[(int)$pid] = ['b_start' => $bs, 'b_end' => $be, 'b_days' => $days($bs, $be),
+                                      'a_start' => $as, 'a_end' => $ae, 'a_days' => $days($as, $ae)];
+    }
+
+    public static function ganttItemRows($projectId)
+    {
+        $projectId = (int)$projectId;
         $rows = \Yii::$app->db->createCommand("
             SELECT go.iow_group_id,
                    -- B. span = baseline (planned start + planned duration); A. span = the
@@ -15478,7 +15513,7 @@ class ProjectsmainController extends Controller
             GROUP BY go.iow_group_id
             ORDER BY COALESCE(go.sortorder, 999999) ASC, go.iow_group_id ASC
         ", [':projectId' => $projectId])->queryAll();
-        return json_encode(['result' => $rows, 'error' => 'No']);
+        return $rows;
     }
 
     public function actionGanttactivities()

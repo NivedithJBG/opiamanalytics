@@ -4002,9 +4002,9 @@ class ProjectsController extends Controller
             $sql="UPDATE projects SET Name='".$_POST['projectname']."',start_date='".$_POST['startdate']."',end_date='".$_POST['enddates']."',duration='".$_POST['duration']."',project_value='".$_POST['projectvalue']."',client_name='".$_POST['clientname']."',location='".$location."',wrkhours='".$_POST['wrkhrs']."' where Project_Id=".$projectid." ";
             $command = $connection->createCommand($sql);
             $dataReader = $command->query();
-            // Project Overhead (unit Days) quantity follows the Gantt's planned days (user 2027-01-02),
+            // Project Overhead (unit Days) quantity follows the Gantt's B. Duration (user 2027-01-02),
             // or the project duration when there is no schedule yet.
-            $ohDays = \app\controllers\ProjectsmainController::cfPlannedDays((int)$projectid) ?: (int)$_POST['duration'];
+            $ohDays = \app\controllers\ProjectsmainController::cfGanttSpan((int)$projectid)['b_days'] ?? (int)$_POST['duration'];
             $connection->createCommand(
                 "UPDATE pricing_estimate_new pe JOIN workgroup_activities_new wa ON wa.id = pe.activity_Id AND wa.project_Id = pe.project_Id
                  SET pe.activity_qty = :d

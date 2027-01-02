@@ -134,16 +134,15 @@ class EstimatereportController extends Controller
             if ($r['activity_row_id'] === null) continue;
 
             $qty    = (float)$r['quantity'];
-            // Project Overhead in Days: planned quantity = the Gantt's planned days (baseline span,
-            // user 2027-01-02; the project card duration when there is no schedule); its actual cost
-            // uses the live schedule's days.
+            // Project Overhead in Days (user 2027-01-02): estimated quantity = the Gantt's B. Duration,
+            // actual = its A. Duration; the project card only when there is no schedule.
             $ohActDays = null;
             if (!$r['sched_id'] && in_array(strtolower(trim((string)$r['unit'])), ['day', 'days', 'dys', 'dy'], true)) {
-                if (!isset($schedDays)) $schedDays = \app\controllers\ProjectsmainController::cfScheduleDays($projectId);
+                if (!isset($gSpan)) $gSpan = \app\controllers\ProjectsmainController::cfGanttSpan($projectId);
+                $schedDays = $gSpan ? $gSpan['a_days'] : null;   // actual: the Gantt's A. Duration
                 if (!isset($cardDays)) $cardDays = (int)$db->createCommand("SELECT duration FROM projects WHERE Project_Id = :p", [':p' => $projectId])->queryScalar();
-                // Actual: the schedule's forecast days, so finishing early shows a saving (user 2026-12-13).
                 $ohActDays = $schedDays ?: ($cardDays > 0 ? $cardDays : null);
-                if (!isset($planDays)) $planDays = \app\controllers\ProjectsmainController::cfPlannedDays($projectId) ?: ($cardDays > 0 ? $cardDays : null);
+                $planDays = $gSpan ? $gSpan['b_days'] : ($cardDays > 0 ? $cardDays : null);   // estimate: the Gantt's B. Duration
                 if ($planDays > 0 && abs($planDays - $qty) > 0.001) {
                     $qty = (float)$planDays;
                     // keep the stored quantity in step, so every other screen uses the same days
