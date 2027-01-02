@@ -130,8 +130,8 @@
 #estreport-win .er-sheet-hdr h2 { font-size:15px; }
 #estreport-win .er-sheet-hdr .er-sheet-sub { font-size:10px; }
 /* Entry fields (Unit, Quantity, Qtd Rate) in a light tint; text cursor (user 2027-01-02). */
-.er-table td.er-editable, .er-table tbody tr:hover td.er-editable{cursor:text;background:#fff6d6;}
-.er-table td.er-editable:hover, .er-table tbody tr:hover td.er-editable:hover{background:#ffeeb0;outline:1px dashed #c9a227;outline-offset:-2px;}
+.er-table td.er-editable, .er-table tbody tr:hover td.er-editable{cursor:text;background:#f0f1f3;}
+.er-table td.er-editable:hover, .er-table tbody tr:hover td.er-editable:hover{background:#e4e6ea;outline:1px dashed #9aa3ae;outline-offset:-2px;}
 .er-table td.er-editable input{
   width:100%;box-sizing:border-box;border:1px solid #7ba3d0;border-radius:3px;
   padding:2px 4px;font-size:12px;font-family:inherit;
