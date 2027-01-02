@@ -129,8 +129,9 @@
 #estreport-win .er-table tr.er-grand-row td { font-size:12px; padding:4px 7px; }
 #estreport-win .er-sheet-hdr h2 { font-size:15px; }
 #estreport-win .er-sheet-hdr .er-sheet-sub { font-size:10px; }
-.er-table td.er-editable{cursor:pointer;}
-.er-table td.er-editable:hover{background:#eef4fb;outline:1px dashed #7ba3d0;outline-offset:-2px;}
+/* Entry fields (Unit, Quantity, Qtd Rate) in a light tint; text cursor (user 2027-01-02). */
+.er-table td.er-editable, .er-table tbody tr:hover td.er-editable{cursor:text;background:#fff6d6;}
+.er-table td.er-editable:hover, .er-table tbody tr:hover td.er-editable:hover{background:#ffeeb0;outline:1px dashed #c9a227;outline-offset:-2px;}
 .er-table td.er-editable input{
   width:100%;box-sizing:border-box;border:1px solid #7ba3d0;border-radius:3px;
   padding:2px 4px;font-size:12px;font-family:inherit;
@@ -141,7 +142,7 @@
 #estreport-empty { text-align:center; color:#aaa; padding:30px 0; font-size:13px; }
 
 /* ── Resource breakdown tooltip (hover on activity name) ─────────── */
-.er-act-name { cursor:default; border-bottom:1px dotted #999; }
+.er-act-name { cursor:help; border-bottom:1px dotted #999; }   /* hover shows the resource popup (user 2027-01-02) */
 #er-restip {
   display:none; position:fixed; z-index:200200;
   background:#fff; border-radius:6px; box-shadow:0 6px 24px rgba(0,0,0,.28);
