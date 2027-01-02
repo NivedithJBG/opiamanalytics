@@ -3561,12 +3561,9 @@ class ProjectsmainController extends Controller
             $vendorAcc = array_flip(array_map('intval', $db->createCommand("SELECT DISTINCT account_id FROM vendors WHERE account_id > 0")->queryColumn()));
             $brIds = $db->createCommand("SELECT id FROM accounts_item WHERE name='Bills Receivable'")->queryColumn();
         }
-        // Bank starts from the Opening Balance entered in the Bank box (Lakhs, + or -);
-        // every bank receipt and payment is added to / taken from it.
-        static $opening = [];
-        if (!isset($opening[$pid])) $opening[$pid] = 100000 * (float)$db->createCommand(
-            "SELECT target_value FROM cf_dashboard_targets WHERE project_id = :p AND metric_key = 'bank_opening'", [':p' => $pid])->queryScalar();
-        $g = ['bank' => $opening[$pid], 'cash' => 0.0, 'adv' => 0.0, 'wip_cost' => 0.0, 'received' => 0.0, 'refunds' => 0.0, 'wip_acc' => [], 'adv_acc' => []];
+        // Bank = this project's own bank receipts less payments, from zero (user 2027-01-02): no
+        // opening balance; the Overdraft Amount on the project card is the limit allowed for this project.
+        $g = ['bank' => 0.0, 'cash' => 0.0, 'adv' => 0.0, 'wip_cost' => 0.0, 'received' => 0.0, 'refunds' => 0.0, 'wip_acc' => [], 'adv_acc' => []];
         foreach ($cash as $id => $b) {
             $id = (int)$id; $b = (float)$b; $t = (int)($types[$id] ?? 0);
             if ($t === 2)      { $g['bank'] += $b; }
